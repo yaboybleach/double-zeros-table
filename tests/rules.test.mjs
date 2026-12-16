@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal } from '../site/rules.js';
 const R = JSON.parse(fs.readFileSync(new URL('../site/rules.json', import.meta.url))), mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
@@ -20,3 +20,7 @@ test('assigning rolls swaps, and survives a save', () => { const d = clean({ met
 test('faked rolls are thrown out', () => { assert.equal(clean({ method: 'rolled', rolls: Array(6).fill([9, 9, 9, 9]) }, R).rolls, null); });
 test('HP dice by skillset', () => { assert.deepEqual(rollHp('Bruiser', n => n)[0], [12, 12, 12]); assert.deepEqual(rollHp('Handler', n => n)[0], [8, 8, 8]); });
 test('carried items are kept and tidied', () => assert.deepEqual(clean({ items: [{ n: ' Keycard ', q: 2, t: 'Vault' }, { n: '' }, 7] }, R).items, [{ n: 'Keycard', q: 2, t: 'Vault' }]));
+
+test('damage, downed HP and death', () => { const d = clean({ skillset: 'Infiltrator', st: [8, 14, 8, 8, 8, 8] }, R), x = () => derive(d, R); d.state.tmp = 3; hurt(d, 5, R); assert.deepEqual([x().hp, d.state.tmp], [15, 0]); hurt(d, 99, R); assert.deepEqual([x().hp, x().downLeft, x().dead, x().conds.has('Downed')], [0, 13, false, true]); hurt(d, 12, R); assert.equal(x().downLeft, 1); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); hurt(d, 4, R); assert.ok(x().dead); heal(d, 1, R); assert.deepEqual([x().hp, x().dead, x().downLeft], [1, false, 13]); });
+test('bleeding adds up and shows as a condition', () => { const d = clean({ state: { wounds: [{ l: 'Arm', b: 3 }, { v: 1, b: 5 }, { b: 99 }, 4], conds: ['Stunned', 'Nonsense', 'Stunned', 'Bleeding'] } }, R), x = derive(d, R); assert.equal(x.bleed, 14); assert.deepEqual([...x.conds], ['Stunned', 'Bleeding']); d.state.wounds = []; assert.deepEqual([...derive(d, R).conds], ['Stunned']); });
+test('old cover text is kept', () => { const d = clean({ covers: 'Elena, Canadian' }, R); assert.equal(d.aliases[0].s, 'Elena, Canadian'); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); });

@@ -27,20 +27,25 @@ export function assign(d, stat, roll) { const other = d.pick.indexOf(roll); d.pi
 const okRolls = x => Array.isArray(x) && x.length === 6 && x.every(q => Array.isArray(q) && q.length === 4 && q.every(v => Number.isInteger(v) && v >= 2 && v <= 6));
 const okPick = x => Array.isArray(x) && x.length === 6 && [...x].sort().join() === '0,1,2,3,4,5';
 
+export const CONDITIONS = ['Bleeding', 'Stunned', 'Downed', 'Unconscious', 'Frightened', 'Captured'];
+export const MEDALS = [0, 0, 3, 7, 13, 19, 27, 35, 45, 55, 67]; // total medals spent to reach each Clearance Level
+
 // Accepts anything that was ever saved and returns a complete, safe sheet.
 export function clean(x, R) {
   x = x && typeof x === 'object' ? x : {};
   const s = x.state && typeof x.state === 'object' ? x.state : {}, known = (l, o) => [...new Set(arr(l))].filter(k => k in o);
   const skillset = SKILLSETS.includes(x.skillset) ? x.skillset : 'Infiltrator', C = R.cls[skillset];
+  // Covers used to be one block of text. It becomes the first alias's story.
+  const aliases = [0, 1, 2].map(i => { const a = Array.isArray(x.aliases) ? x.aliases[i] : !i && x.covers ? { s: x.covers } : null; return { a: str(a?.a, 60), n: str(a?.n, 40), s: str(a?.s, 400) }; });
   const rolls = x.method === 'rolled' && okRolls(x.rolls) ? x.rolls.map(q => [...q].sort((a, b) => b - a)) : null, pick = rolls && okPick(x.pick) ? [...x.pick] : [0, 1, 2, 3, 4, 5];
   return {
-    v: 1, real: str(x.real, 80), covers: str(x.covers, 1500), skillset, cl: num(x.cl, 1, 10, 1), medals: num(x.medals, 0, 999, 0),
+    v: 1, real: str(x.real, 80), det: str(x.det, 24), aliases, skillset, cl: num(x.cl, 1, 10, 1), medals: num(x.medals, 0, 999, 0),
     method: x.method === 'rolled' ? 'rolled' : 'buy', st: rolls ? pick.map(i => total(rolls[i])) : AB.map((_, i) => num(x.st?.[i], 3, 18, 8)), rolls, pick, rolled: num(x.rolled, 0, 999, 0), hpRolled: num(x.hpRolled, 0, 999, 0), inc: AB.map((_, i) => num(x.inc?.[i], 0, 4, 0)), hpRoll: +x.hpRoll > 0 ? num(x.hpRoll, 3, 36, 0) : 0,
     skills: known(x.skills, SKILL), specs: arr(x.specs).filter(k => C.specs.includes(k)), feats: arr(x.feats).filter(k => C.feats.includes(k)),
     variant: x.variant in VARIANT ? x.variant : 'Low Profile', armor: x.armor in R.armor && x.armor !== 'Riot shield' ? x.armor : '', shield: !!x.shield,
     weapons: known(x.weapons, R.weapon), gadgets: known(x.gadgets, R.gadget), special: known(x.special, R.special), kit: x.kit in R.kit ? x.kit : '', kits: known(x.kits, R.kit),
     items: (Array.isArray(x.items) ? x.items : []).filter(i => i && typeof i === 'object' && str(i.n, 60).trim()).slice(0, 60).map(i => ({ n: str(i.n, 60).trim(), q: num(i.q, 1, 999, 1), t: str(i.t, 300) })),
-    state: { hurt: num(s.hurt, 0, 999, 0), tmp: num(s.tmp, 0, 99, 0), sp: num(s.sp, 0, 6, 0), aid: num(s.aid, 0, 3, 0), med: num(s.med, 0, 10, 0), mags: num(s.mags, 0, 20, 0), used: Object.fromEntries(Object.entries(s.used && typeof s.used === 'object' ? s.used : {}).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), num(v, 0, 99, 0)])) },
+    state: { hurt: num(s.hurt, 0, 999, 0), tmp: num(s.tmp, 0, 99, 0), down: num(s.down, 0, 99, 0), conds: arr(s.conds).filter((c, i, l) => CONDITIONS.includes(c) && l.indexOf(c) === i), wounds: (Array.isArray(s.wounds) ? s.wounds : []).filter(w => w && typeof w === 'object').slice(0, 12).map(w => ({ l: str(w.l, 40), v: !!w.v, b: num(w.b, 0, 6, 0) })), sp: num(s.sp, 0, 6, 0), aid: num(s.aid, 0, 3, 0), med: num(s.med, 0, 10, 0), mags: num(s.mags, 0, 20, 0), used: Object.fromEntries(Object.entries(s.used && typeof s.used === 'object' ? s.used : {}).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), num(v, 0, 99, 0)])) },
   };
 }
 // state counts what has been spent, so a level-up or new gear never leaves stale totals behind.
@@ -67,7 +72,7 @@ export function derive(d, R) {
   const feature = (group, n) => {
     const text = C.f[n] || '', plain = text.replace(/<[^>]*>/g, ' '), uses = [];
     for (const x of plain.matchAll(/\b(Once|once|\d+) per (phase|mission)/g)) { const max = (/once/i.test(x[1]) ? 1 : +x[1]) + (x[2] === 'mission' ? bonusUse : 0); if (!uses.some(u => u.per === x[2])) uses.push({ key: `${n}/${x[2]}`, per: x[2], max }); }
-    features.push({ group, n, text, uses });
+    features.push({ group, n, text, uses, extra: uses.some(u => u.per === 'mission') ? bonusUse : 0 });
   };
   C.core.filter(([l]) => l <= d.cl).forEach(([, n]) => feature('Core features', n)); d.specs.forEach(n => feature('Specializations', n)); d.feats.forEach(n => feature('Feats', n)); if (d.cl >= 10) feature('Capstone', C.cap);
 
@@ -91,6 +96,13 @@ export function derive(d, R) {
   const kits = allKits.filter(k => k !== 'MedKit').map(k => { const s = AB.indexOf(R.kit[k].Stat), p = kitOk(k), ch = parseInt(R.kit[k].Charges, 10) || 0; return { n: k, stat: AB[s], prof: p, mod: m[s] + (p ? pb : 0), max: ch, key: `kit/${k}` }; });
 
   const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), sp = 2 + Math.floor((d.cl - 1) / 2), hp = Math.max(0, max - d.state.hurt);
-  return { st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
+  const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(ac, d.state.down), conds = new Set(d.state.conds.filter(c => c !== 'Bleeding' && c !== 'Downed')); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed');
+  return { bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
 }
+// Damage comes off temporary HP, then HP. Once an agent is downed it eats into their downed HP instead.
+export function hurt(d, n, R) {
+  const s = d.state, x = derive(d, R); s.hurt = Math.min(s.hurt, x.max); const soak = Math.min(s.tmp, n); s.tmp -= soak; n -= soak;
+  if (x.hp > 0) { s.hurt = Math.min(x.max, s.hurt + n); s.down = 0; if (s.hurt >= x.max) s.tmp = 0; } else s.down = Math.min(x.ac, s.down + n);
+}
+export function heal(d, n, R) { const s = d.state; s.hurt = Math.max(0, Math.min(s.hurt, derive(d, R).max) - n); s.down = 0; }
 export const card = (d, x) => ({ hp: x.hp, max: x.max, ac: x.ac });

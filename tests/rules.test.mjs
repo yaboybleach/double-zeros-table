@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign } from '../site/rules.js';
 const R = JSON.parse(fs.readFileSync(new URL('../site/rules.json', import.meta.url))), mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
@@ -14,3 +14,9 @@ test('per-mission uses grow at CL5 and CL9', () => { const u = cl => mk({ skills
 test('every skillset has full text at every level', () => { for (const s of SKILLSETS) for (let cl = 1; cl <= 10; cl++) { const C = R.cls[s], [, x] = mk({ skillset: s, cl, specs: C.specs, feats: C.feats }); for (const f of x.features) assert.ok(f.text.length > 20, s + f.n); assert.ok(x.list.length >= 6 && x.freeKits.length, s); assert.ok([x.max, x.ac, x.speed, ...x.saves].every(Number.isFinite)); } });
 test('junk data is made safe', () => { for (const j of [null, 5, [], { st: 'x', state: 3, cl: 1e99, weapons: [{}], used: 1 }, { state: { used: { a: 'b' } } }]) assert.ok(Number.isFinite(mk(j)[1].max)); });
 test('saving and reloading never changes a sheet', () => { for (const s of SKILLSETS) { const a = clean({ skillset: s, cl: 5 }, R); assert.deepEqual(clean(JSON.parse(JSON.stringify(a)), R), a); assert.equal(derive(clean(a, R), R).max, derive(a, R).max); } });
+
+test('stat rolls: 4d6, no 1s, drop the lowest', () => { const seq = [1, 6, 1, 1, 2, 3, 4]; let i = 0; const q = rollStats(() => seq[i++ % seq.length])[0]; assert.deepEqual(q, [6, 4, 3, 2]); assert.equal(total(q), 13); const die = n => 1 + Math.floor(Math.random() * n); let sum = 0; for (let k = 0; k < 5000; k++) for (const r of rollStats(die)) { assert.ok(r.every(v => v > 1)); sum += total(r); } assert.ok(Math.abs(sum / 30000 - 13.43) < 0.1, sum / 30000); });
+test('assigning rolls swaps, and survives a save', () => { const d = clean({ method: 'rolled', rolls: [[6, 6, 6, 2], [5, 5, 5, 2], [4, 4, 4, 2], [3, 3, 3, 2], [3, 3, 2, 2], [2, 2, 2, 2]], rolled: 1 }, R); assign(d, 1, 0); assert.deepEqual(d.st, [15, 18, 12, 9, 8, 6]); assign(d, 1, 0); assert.deepEqual(d.st, [15, 18, 12, 9, 8, 6]); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); });
+test('faked rolls are thrown out', () => { assert.equal(clean({ method: 'rolled', rolls: Array(6).fill([9, 9, 9, 9]) }, R).rolls, null); });
+test('HP dice by skillset', () => { assert.deepEqual(rollHp('Bruiser', n => n)[0], [12, 12, 12]); assert.deepEqual(rollHp('Handler', n => n)[0], [8, 8, 8]); });
+test('carried items are kept and tidied', () => assert.deepEqual(clean({ items: [{ n: ' Keycard ', q: 2, t: 'Vault' }, { n: '' }, 7] }, R).items, [{ n: 'Keycard', q: 2, t: 'Vault' }]));

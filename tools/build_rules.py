@@ -36,7 +36,7 @@ I['tier']={r['Tier']:r for t in la for r in t if 'Tier' in r and 'Spare mags' in
 I['skill']={r['Skill']:r['Covers']+'.<br><i>At DC 15:</i> '+r['Example at DC 15']+'.' for r in tabs(rd('Character Creation/Skills.md'))[0]}
 a=rd('Features/Actions and Abilities.md'); I['act']={r['Action']:r['What it does'] for r in tabs(a)[0]}
 arrow=lambda t:{md(k):md(v) for k,v in re.findall(r'(?m)^- (.+?) → (.*)$',t)}
-I['bonus']=arrow(a[a.index('## Bonus'):a.index('## Spycraft')]); I['spy']=arrow(a[a.index('### 1 Point'):])
+I['bonus']=arrow(a[a.index('## Bonus'):a.index('## Reactions')]); I['react']=arrow(a[a.index('## Reactions'):a.index('## Spycraft')]); I['spy']=arrow(a[a.index('### 1 Point'):])
 I['cond']={re.sub('<.*?>','',r['Condition']):r['Effect']+'. <i>Ends:</i> '+r['Ends when']+'.' for r in tabs(rd('Rules/Conditions.md'))[0]}
 I['med']={r['Action']:r['Cost']+'. '+r['Effect']+'.' for r in tabs(rd('Inventory Items/MedKit.md'))[0]}
 I['boni']={k:dict((a,int(n)) for n,a in re.findall(r'\+(\d) ([A-Z]{3})',v['p']['Stat bonus'].split('.')[0])) for k,v in X.items()}

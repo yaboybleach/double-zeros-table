@@ -815,7 +815,7 @@
   "Interact": "Use an object: a door, a switch, a radio",
   "Help": "Give an ally advantage on their next roll",
   "Dash / Escape": "Move again, or break free of a grapple",
-  "Disengage": "Move away without provoking attacks",
+  "Disengage": "Move away without provoking attacks of opportunity",
   "Render Aid": "Use a MedKit or first aid kit",
   "Spycraft maneuver": "Spend Spycraft Points (see below)"
  },
@@ -826,6 +826,9 @@
   "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
   "Whisper Comms": "Relay tactical info over a headset or earpiece.",
   "Search/Scan": "Actively search for threats, traps, surveillance."
+ },
+ "react": {
+  "Attack of Opportunity": "When an enemy moves out of your melee reach without Disengaging, make one melee attack against them with a melee weapon or an unarmed strike."
  },
  "spy": {
   "Dramatic Entrance": "Burst in, gain advantage on first roll.",

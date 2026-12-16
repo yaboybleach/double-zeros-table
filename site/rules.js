@@ -30,6 +30,9 @@ const okPick = x => Array.isArray(x) && x.length === 6 && [...x].sort().join() =
 export const CONDITIONS = ['Bleeding', 'Stunned', 'Downed', 'Unconscious', 'Frightened', 'Captured'];
 export const MEDALS = [0, 0, 3, 7, 13, 19, 27, 35, 45, 55, 67]; // total medals spent to reach each Clearance Level
 
+// '1d6, burst 2d6' with +3 becomes '1d6+3, burst 2d6+3'. '+1d4 to unarmed strikes' stays as it is: the strike already has the modifier.
+export const withMod = (t, m) => (m ? t.replace(/(^|[^+\d])(\d+d\d+)/g, `$1$2${sign(m)}`) : t);
+
 // Accepts anything that was ever saved and returns a complete, safe sheet.
 export function clean(x, R) {
   x = x && typeof x === 'object' ? x : {};
@@ -83,7 +86,7 @@ export function derive(d, R) {
   if (at > t) problems.push(`The ${d.armor} doesn't fit a ${tier} loadout`);
   if (d.variant === 'Overcoat' && at === 1 && d.armor !== 'Tactical vest') problems.push('An Overcoat only hides the Tactical vest or light armor');
   let ac = 10 + m[1]; if (armored) { const x = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); ac = +x[1] + (x[2] ? Math.min(m[1], x[3] ? +x[3] : 99) : 0); } if (d.shield && K.tier === 2) ac += 2;
-  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); return { n, w, prof: p, hit: m[1] + (p ? pb : 0) }; });
+  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); return { n, w, prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
   const slots = weapons.length + (d.shield && tier !== 'Heavy' ? 1 : 0);
   if (slots > caps.w) problems.push(`${slots} weapons, but this loadout holds ${caps.w}`); if (d.gadgets.length > caps.g) problems.push(`${d.gadgets.length} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
   if (['Low Profile', 'Overcoat', 'Black Tie'].includes(d.variant)) weapons.filter(x => !/Concealable/.test(x.w.Properties)).forEach(x => problems.push(`The ${x.n} can't be concealed in ${d.variant}`));

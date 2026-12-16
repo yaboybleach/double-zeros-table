@@ -24,3 +24,11 @@ test('carried items are kept and tidied', () => assert.deepEqual(clean({ items: 
 test('damage, downed HP and death', () => { const d = clean({ skillset: 'Infiltrator', st: [8, 14, 8, 8, 8, 8] }, R), x = () => derive(d, R); d.state.tmp = 3; hurt(d, 5, R); assert.deepEqual([x().hp, d.state.tmp], [15, 0]); hurt(d, 99, R); assert.deepEqual([x().hp, x().downLeft, x().dead, x().conds.has('Downed')], [0, 13, false, true]); hurt(d, 12, R); assert.equal(x().downLeft, 1); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); hurt(d, 4, R); assert.ok(x().dead); heal(d, 1, R); assert.deepEqual([x().hp, x().dead, x().downLeft], [1, false, 13]); });
 test('bleeding adds up and shows as a condition', () => { const d = clean({ state: { wounds: [{ l: 'Arm', b: 3 }, { v: 1, b: 5 }, { b: 99 }, 4], conds: ['Stunned', 'Nonsense', 'Stunned', 'Bleeding'] } }, R), x = derive(d, R); assert.equal(x.bleed, 14); assert.deepEqual([...x.conds], ['Stunned', 'Bleeding']); d.state.wounds = []; assert.deepEqual([...derive(d, R).conds], ['Stunned']); });
 test('old cover text is kept', () => { const d = clean({ covers: 'Elena, Canadian' }, R); assert.equal(d.aliases[0].s, 'Elena, Canadian'); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); });
+
+test('weapons add the right stat to hit and damage', () => {
+  const w = (o, n) => { const x = derive(clean({ weapons: [n], cl: 3, ...o }, R), R).weapons[0]; return [x.stat, x.hit, x.dmg]; }, bruiser = { skillset: 'Bruiser', st: [15, 8, 8, 8, 8, 8] }, shooter = { skillset: 'Sharpshooter', st: [8, 14, 8, 8, 8, 8] };
+  assert.deepEqual(w(bruiser, 'M1014'), ['STR', 5, '2d8+3']); assert.deepEqual(w(bruiser, 'AKM'), ['STR', 5, '1d12+3']); assert.deepEqual(w(bruiser, 'M24'), ['DEX', 1, '2d10−1']);
+  assert.deepEqual(w(shooter, 'AKM'), ['DEX', 5, '1d12+3']); assert.deepEqual(w(shooter, 'M1014'), ['STR', -1, '2d8−1']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'M1014'), ['DEX', 5, '2d8+3']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'MP5'), ['DEX', 5, '1d6+3, burst 2d6+3']);
+  assert.equal(w(bruiser, 'Throwing knives (3)')[2], '1d6+3 melee, 1d4+3 thrown'); assert.equal(w(bruiser, 'Brass knuckles')[2], '+1d4 to unarmed strikes'); assert.equal(w(bruiser, 'Garrote')[2], 'Grapple only');
+  assert.equal(w({ skillset: 'Bruiser', st: [9, 10, 8, 8, 8, 8] }, 'M4')[2], '1d10');
+});

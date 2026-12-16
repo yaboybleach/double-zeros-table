@@ -1,0 +1,187 @@
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { AB, SKILL, COST, MANEUVERS, SKILLSETS, VARIANT, clean, derive, card, sign } from './rules.js';
+const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
+let R, me = null, S = {}, turn = 0; // S: what the current screen shows. turn: drops answers that arrive after you've moved on.
+const ui = { tab: 'Combat', find: '', open: {} };
+const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (e.hidden = true), 3500); };
+const ask = async q => { const { data, error } = await q; if (error) throw new Error(/fetch|network/i.test(error.message) ? "Can't reach the server. Check your connection" : error.message); return data; };
+const go = h => { if (location.hash === h) route(); else location.hash = h; };
+const b = (a, v, t, c = '', x = '') => `<button type="button" id="b-${esc(a + '-' + v).replace(/[^\w-]/g, '')}" data-a="${a}" data-x="${esc(v)}" class="${c}" ${x}>${t}</button>`;
+const opts = (l, v) => l.map(([k, t]) => `<option value="${esc(k)}" ${k == v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const show = (h, keep) => { const id = document.activeElement?.id, y = scrollY; $('#app').innerHTML = h; if (keep) { scrollTo(0, y); if (id) document.getElementById(id)?.focus({ preventScroll: true }); } else scrollTo(0, 0); };
+const top = (left, right = '') => `<header><a href="#" style="color:inherit;text-decoration:none"><b>Double Zeros</b></a>${left}<span class="sp row">${right}${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : ''}<small>${esc(me.name)}</small>${b('out', 1, 'Log out', 'txt')}</span></header>`;
+
+/* Screens */
+function login(msg) {
+  const inv = sessionStorage.getItem('join');
+  show(`<div class="login"><div><h1>Double Zeros</h1><p>${inv ? 'You\'ve been invited to a campaign. Log in to join it.' : 'Run campaigns and keep your agents in one place.'}</p>${b('in', 1, 'Log in with Discord', 'go')}${msg ? `<p class="bad">${esc(msg)}</p>` : ''}<small>The app gets your Discord name, picture and email. It can't read your messages or servers.</small></div>
+  <div class="art"><svg viewBox="0 0 400 300" aria-hidden="true"><g fill="none" stroke="#1d1c1a" stroke-width="30"><circle cx="118" cy="150" r="78"/><circle cx="282" cy="150" r="78"/></g><g stroke="#b3281b" stroke-width="7"><path d="M282 34v76M282 190v76M166 150h76M322 150h76"/></g><circle cx="282" cy="150" r="9" fill="#b3281b"/></svg></div></div>`);
+}
+async function home() {
+  const n = ++turn, rows = await ask(db.from('campaign_members').select('role, campaigns(id, name)').eq('user_id', me.id).order('joined_at')); if (n !== turn) return;
+  S = { at: 'home' };
+  show(top('') + `<main><h1>Your campaigns</h1><div class="cols"><section>${rows.length ? rows.map(r => `<div class="li"><div><b>${esc(r.campaigns.name)}</b><br><small>${r.role === 'sm' ? 'You are the Spy Master' : 'You are a player'}</small></div>${b('open', r.campaigns.id, 'Open', 'go')}</div>`).join('') : '<p>You\'re not in a campaign yet. Enter a code from your Spy Master, or start your own.</p>'}</section>
+  <aside><h2>Join a campaign</h2><form data-f="join"><label class="f"><span>Code from your Spy Master</span><input id="code" autocomplete="off" maxlength="20" required></label><p style="margin-top:10px"><button class="go">Join</button></p></form>
+  <h2 style="margin-top:32px">Start a campaign</h2><form data-f="make"><label class="f"><span>Campaign name</span><input id="cname" maxlength="80" required></label><p style="margin-top:10px"><button>Start as Spy Master</button></p></form></aside></div></main>`);
+}
+async function campaign(id, keep) {
+  const n = ++turn, [c, members, party, code] = await Promise.all([ask(db.from('campaigns').select('id, name').eq('id', id).maybeSingle()), ask(db.from('campaign_members').select('user_id, role, profiles(name)').eq('campaign_id', id).order('joined_at')), ask(db.rpc('campaign_party', { cid: id })).catch(() => []), ask(db.from('campaign_codes').select('code').eq('campaign_id', id).maybeSingle())]);
+  if (n !== turn) return; if (!c) { toast("That campaign doesn't exist, or you're not in it"); return go('#'); }
+  const sm = members.some(m => m.user_id === me.id && m.role === 'sm'), k = code?.code; S = { at: 'camp', id, sm, code: k, name: c.name };
+  const line = (p, mine) => `<div class="li"><div><b>${esc(p.codename)}</b><br><small>${esc([p.skillset, p.level && 'Clearance Level ' + p.level, !mine && p.player].filter(Boolean).join(', '))}</small></div>${p.max_hp ? `<span>HP ${p.hp} / ${p.max_hp}, AC ${p.ac}</span>` : ''}${mine || sm ? b('agent', p.id, mine ? 'Open sheet' : 'View sheet') : ''}</div>`;
+  const own = party.filter(p => p.owner_id === me.id), rest = party.filter(p => p.owner_id !== me.id);
+  show(top('') + `<main><h1>${esc(c.name)}</h1><div class="cols"><section>${sm ? '' : `<h2>Your agents</h2>${own.map(p => line(p, 1)).join('') || '<p style="margin:10px 0">You don\'t have an agent here yet.</p>'}<p style="margin:14px 0 34px">${b('new', id, 'Create an agent', own.length ? '' : 'go')}</p>`}
+  <h2>${sm ? 'Agents' : 'The rest of the team'}</h2>${rest.map(p => line(p)).join('') || `<p style="margin-top:10px">${sm ? 'No agents yet. Share the code, and they\'ll appear here as players create them.' : 'No one else has made an agent yet.'}</p>`}</section>
+  <aside>${k ? `<div class="code"><small>Join code</small><b>${esc(k.slice(0, 4))}-${esc(k.slice(4))}</b><div class="row">${b('link', k, 'Copy invite link')}${b('newcode', id, 'New code')}</div></div>` : ''}<h3>People</h3>${members.map(m => `<div class="li"><div>${esc(m.profiles?.name)}<br><small>${m.role === 'sm' ? 'Spy Master' : 'Player'}</small></div>${sm && m.role !== 'sm' ? b('kick', m.user_id, 'Remove', 'txt') : ''}</div>`).join('')}<p style="margin-top:14px">${sm ? b('delcamp', id, 'Delete campaign', 'txt') : b('leave', id, 'Leave campaign', 'txt')}</p></aside></div></main>`, keep);
+}
+async function agent(id, edit) {
+  const n = ++turn, c = await ask(db.from('characters').select('id, campaign_id, owner_id, codename, data, updated_at').eq('id', id).maybeSingle()); if (n !== turn) return;
+  if (!c) { toast("That sheet doesn't exist, or you can't see it"); return go('#'); }
+  const mine = c.owner_id === me.id, note = mine ? await ask(db.from('character_notes').select('body').eq('character_id', id).maybeSingle()) : null; if (n !== turn) return;
+  S = { at: 'agent', id, cid: c.campaign_id, mine, name: c.codename, d: clean(c.data, R), stamp: c.updated_at, notes: note?.body || '', edit: mine && edit, status: 'Saved' }; ui.find = ''; ui.open = {}; draw();
+}
+function draw(keep) { show(S.edit ? builder() : sheet(), keep); }
+
+/* Saving: waits for a pause, saves one at a time, and refuses to overwrite a newer copy from another tab. */
+let timer, busy = false, dirty = false;
+function changed(redraw = true) { dirty = true; setStatus('Saving…'); clearTimeout(timer); timer = setTimeout(save, 700); if (redraw) draw(true); }
+const setStatus = t => { S.status = t; const e = $('#status'); if (e) { e.textContent = t; e.className = /^(Not|This)/.test(t) ? 'bad' : ''; } };
+async function save() {
+  clearTimeout(timer); if (!dirty || busy || S.at !== 'agent' || !S.mine || S.stale) return; busy = true; dirty = false; const s = S;
+  try {
+    const data = { ...s.d, card: card(s.d, derive(s.d, R)) }, rows = await ask(db.from('characters').update({ codename: s.name.trim() || 'Agent', data }).eq('id', s.id).eq('updated_at', s.stamp).select('updated_at'));
+    if (!rows.length) { s.stale = true; if (S === s) setStatus('This sheet was changed in another tab. Reload the page to continue'); }
+    else { s.stamp = rows[0].updated_at; if (s.noteDirty) { s.noteDirty = false; try { await ask(db.from('character_notes').upsert({ character_id: s.id, body: s.notes })); } catch (e) { s.noteDirty = true; throw e; } } if (S === s && !dirty) setStatus('Saved'); }
+  } catch (e) { dirty = true; if (S === s) setStatus('Not saved. Trying again'); timer = setTimeout(save, 4000); } finally { busy = false; }
+  if (dirty && !s.stale) { clearTimeout(timer); timer = setTimeout(save, 700); }
+}
+async function flush() { for (let i = 0; i < 40 && (dirty || busy) && !S.stale; i++) { await save(); await new Promise(r => setTimeout(r, busy ? 100 : 20)); } return !dirty; }
+addEventListener('beforeunload', e => { if ((dirty || busy) && !S.stale) { save(); e.preventDefault(); } });
+const tail = () => `<a href="#c=${S.cid}">Back to campaign</a>`;
+const stateLine = () => (S.mine ? `<small id="status" class="${/^(Not|This)/.test(S.status) ? 'bad' : ''}">${S.status}</small>` : '<small>Read-only</small>');
+
+/* The sheet */
+const kv = o => Object.entries(o).filter(([, v]) => v && v !== '—').map(([k, v]) => `<b>${k}:</b> ${v}`).join('<br>');
+function counter(key, max, label) { const left = Math.max(0, max - (S.d.state.used[key] || 0)); return `<span class="row"><small>${left} of ${max}${label ? ' ' + label : ''}</small>${S.mine ? b('use', key, 'Use', '', left ? '' : 'disabled') + b('unuse', key, 'Undo', 'txt', left < max ? '' : 'disabled') : ''}</span>`; }
+function entries(x) {
+  const d = S.d, C = R.cls[d.skillset], out = [], e = (t, g, n, s, bt, dt) => out.push({ t, g, n, s, bt, d: dt, k: t + g + n });
+  for (const { n, w, hit, prof } of x.weapons) e('Combat', 'Weapons', n, `${sign(hit)} to hit, ${w.Damage}`, '', `${w.Class}. ${prof ? `DEX ${sign(x.m[1])}, proficiency +${x.pb}` : `DEX ${sign(x.m[1])}, not proficient`}.<br>` + kv({ Damage: w.Damage, Range: w.Range !== '—' && `${w.Range} yards. Disadvantage past the first number, no hits past the second`, Mag: w.Mag && `${w.Mag} attacks before you reload` }) + w.Properties.split(/[,.] /).map(p => R.prop[p] || R.prop[p + ' (garrote)'] ? `<br><b>${p}:</b> ${R.prop[p] || R.prop[p + ' (garrote)']}.` : `<br>${p}.`).join(''));
+  for (const [n, t] of Object.entries(R.act)) e('Combat', 'Actions, one per turn', n, '', '', t + '.');
+  for (const [n, t] of Object.entries(R.bonus)) e('Combat', 'Bonus actions, one per turn', n, '', '', t);
+  for (const [n, t] of Object.entries(R.cond)) e('Combat', 'Conditions', n, '', '', t);
+  for (const p of [true, false]) for (const n of Object.keys(SKILL)) if (x.prof.has(n) === p) e('Skills', p ? 'Proficient skills' : 'Other skills', n, AB[SKILL[n]] + (x.expert.has(n) ? ', expertise' : ''), `<b>${sign(x.skill(n))}</b>`, `${R.skill[n]}<br><b>Bonus:</b> ${AB[SKILL[n]]} ${sign(x.m[SKILL[n]])}${p ? `, proficiency +${x.pb * (x.expert.has(n) ? 2 : 1)}` : ', not proficient'}.`);
+  for (const f of x.features) e('Abilities', f.group, f.n, f.uses.length ? '' : 'No limit on uses', f.uses.map(u => counter(u.key, u.max, `left this ${u.per}`)).join(''), f.text);
+  for (const [n, c] of Object.entries(MANEUVERS)) e('Abilities', `Spycraft maneuvers, ${x.spLeft} of ${x.sp} points left`, n, `${c} point${c > 1 ? 's' : ''}`, S.mine ? b('spend', n, 'Spend ' + c, '', x.spLeft < c ? 'disabled' : '') : '', R.spy[n]);
+  for (const k of x.kits) e('Gear', 'Kits', k.n, `${k.stat} check${k.prof ? '' : ', not proficient'}`, `<b>${sign(k.mod)}</b>${k.max ? counter(k.key, k.max, 'charges') : ''}`, kv({ Use: R.kit[k.n].Use, Charges: R.kit[k.n].Charges }));
+  if (x.medkit) e('Gear', 'Kits', 'MedKit', `Heals ${x.medHeal} HP per charge`, counter('medkit', 10, 'charges'), kv(R.med));
+  for (const n of d.gadgets) { const g = R.gadget[n], u = parseInt(g.Uses, 10); e('Gear', 'Gadgets', n, u ? '' : 'Unlimited use', u ? counter('gadget/' + n, u, 'left') : '', g.Effect + '.<br>Gadget saves use DC 13 unless the gadget says otherwise.'); }
+  if (d.armor) e('Gear', 'Armor and special gear', d.armor, `${R.armor[d.armor].Class} armor`, '', kv({ AC: R.armor[d.armor].AC, Properties: R.armor[d.armor].Properties }));
+  if (d.shield) e('Gear', 'Armor and special gear', 'Riot shield', '+2 AC', '', R.armor['Riot shield'].Properties + '.');
+  for (const n of d.special) e('Gear', 'Armor and special gear', n, '', '', R.special[n].Effect + '.');
+  const L = R.load[d.variant]; e('Gear', 'Loadout', `${x.tier}, ${d.variant}`, `${x.mags} of ${x.caps.m} spare magazines left`, S.mine ? b('mag', 1, 'Use a mag', '', x.mags ? '' : 'disabled') + b('mag', -1, 'Undo', 'txt', d.state.mags ? '' : 'disabled') : '', kv({ Traits: L.Traits, 'Changes from base': L['Changes from base'] }) + `<br>Holds ${x.caps.w} weapons, ${x.caps.g} gadgets and ${x.caps.s} special gear.`);
+  for (const [n, t] of [['Agency badge', 'Grants your Clearance Level.'], ['Team cellphone', 'Unencrypted communication.'], ['First aid kit', "Each use stops bleeding as an action. It can't heal HP or stabilize a downed agent: that needs a MedKit."], ['Agency briefcase', 'Stores mission items and looks professional.'], ['Impounded car', '<b>Speed</b> +0, <b>Handling</b> +1, <b>Durability</b> 25, <b>AC</b> 12, 4 seats. Blends in anywhere.'], ['Handheld radio', 'Puts you on the comm net, but enemies with the right gear can hack it or listen in. Calling on it takes an action.']]) e('Gear', 'Standard issue', n, '', n === 'First aid kit' ? counter('firstaid', 3, 'uses') : '', t);
+  AB.forEach((a, i) => e('Profile', 'Stats', `${a} ${x.st[i]}`, `Modifier ${sign(x.m[i])}, save ${sign(x.saves[i])}`, '', `${x.saveProf.includes(i) ? `Your save includes +${x.pb} proficiency.` : 'You aren\'t proficient in this save.'}<br><b>Skills:</b> ${Object.keys(SKILL).filter(s => SKILL[s] === i).join(', ')}.`));
+  for (const [n, s, t] of [['Hit points', x.max, `${C.p.HP}. HP comes back from a MedKit, a long rest, or abilities that say so.`], ['Armor Class', x.ac, d.armor ? `${d.armor}: ${R.armor[d.armor].AC}.` : '10 + DEX, no armor.'], ['Downed HP', x.ac, 'Equal to your AC. At 0 HP you fall unconscious with this many temporary HP, and you die when they run out.'], ['Speed', x.speed + ' yards', '5 yards, plus 5 for every 2 DEX above 10. Heavy armor takes off 5.'], ['Initiative', sign(x.init), 'd20 + DEX. Ties go to the higher DEX, then to the agent.'], ['Proficiency bonus', '+' + x.pb, 'Added to the skills, saves, kits and weapons you\'re proficient with.']]) e('Profile', 'Numbers', n, '', `<b>${s}</b>`, t);
+  for (const k of ['Armor', 'Weapons', 'Kits']) e('Profile', 'Proficiencies', k, '', '', C.p[k] + '.');
+  return out;
+}
+const item = (i, open) => { const o = open || ui.open[i.k]; return `<div class="it"><div class="r"><button type="button" class="inf" id="i-${esc(i.k.replace(/\W/g, ''))}" data-a="inf" data-x="${esc(i.k)}" aria-expanded="${!!o}"><span>${i.n}</span>${i.s ? `<small>${i.s}</small>` : ''}</button>${i.bt}</div>${o ? `<div class="det">${i.d}</div>` : ''}</div>`; };
+function body() {
+  const x = derive(S.d, R), all = entries(x), q = ui.find.trim().toLowerCase();
+  if (q) { const m = all.filter(i => `${i.n} ${i.s} ${i.g} ${i.d.replace(/<[^>]*>/g, ' ')}`.toLowerCase().includes(q)).sort((p, r) => r.n.toLowerCase().includes(q) - p.n.toLowerCase().includes(q)); return `<h3>${m.length ? `${m.length} match${m.length > 1 ? 'es' : ''}` : 'Nothing on this sheet matches'}</h3>${m.slice(0, 30).map(i => item(i, m.length < 9)).join('')}`; }
+  let h = '', g = ''; for (const i of all.filter(i => i.t === ui.tab)) { if (i.g !== g) h += `<h3>${g = i.g}</h3>`; h += item(i); }
+  if (ui.tab === 'Profile') h += `${S.d.real ? `<h3>Real name</h3><p>${esc(S.d.real)}</p>` : ''}<h3>Cover identities</h3><p style="white-space:pre-wrap">${esc(S.d.covers) || 'None written yet.'}</p><h3>Notes</h3>${S.mine ? `<textarea id="notes" rows="7" maxlength="19000" aria-label="Notes" placeholder="Contacts, suspicions, things to remember">${esc(S.notes)}</textarea><small>Only you can read these.</small>` : '<small>Private to the player.</small>'}`;
+  return h;
+}
+function sheet() {
+  const d = S.d, x = derive(d, R), s = d.state;
+  return top(tail(), stateLine()) + `<main><div class="row"><span class="av">${esc([...S.name][0] || '?')}</span><div><h1>${esc(S.name)}</h1><small>${esc([d.skillset, ...d.specs].join(', '))}. Clearance Level ${d.cl}</small></div><span class="sp row">${S.mine ? b('edit', 1, 'Edit agent') : ''}</span></div>
+  ${S.mine && x.problems.length ? `<div class="todo"><b>${x.problems.length === 1 ? '1 thing' : x.problems.length + ' things'} to finish on this agent</b><ul>${x.problems.slice(0, 4).map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+  <div class="cols"><section><input id="find" type="search" value="${esc(ui.find)}" placeholder="Search this sheet" aria-label="Search this sheet" autocomplete="off" style="width:100%"><div class="tabs">${['Combat', 'Skills', 'Abilities', 'Gear', 'Profile'].map(t => b('tab', t, t, ui.tab === t && !ui.find ? 'on' : '')).join('')}</div><small>Select any name to see what it does</small><div id="body">${body()}</div></section>
+  <aside style="order:${innerWidth < 821 ? -1 : 0}"><div class="vit" style="margin-top:0"><div><small>HP</small><b>${x.hp} / ${x.max}</b></div><div><small>AC</small><b>${x.ac}</b></div><div><small>Speed</small><b>${x.speed} yd</b></div><div><small>Spycraft</small><b>${x.spLeft} / ${x.sp}</b></div><div><small>Initiative</small><b>${sign(x.init)}</b></div></div>
+  ${s.tmp ? `<p class="good">${s.tmp} temporary HP</p>` : ''}${S.mine ? `<div class="row"><input id="amt" type="number" min="1" max="99" value="${ui.amt || 1}" aria-label="Amount" style="width:76px">${b('hp', 'dmg', 'Damage')}${b('hp', 'heal', 'Heal')}${b('hp', 'tmp', 'Temp HP')}</div>` : ''}
+  <h3>Saving throws</h3><div class="ab">${AB.map((a, i) => `<div><small>${a}</small><b>${sign(x.saves[i])}</b></div>`).join('')}</div>
+  ${S.mine ? `<h3>Rests and missions</h3><div class="row">${b('rest', 'short', 'Short rest, 1 hour')}${b('rest', 'long', 'Long rest')}${b('rest', 'phase', 'New phase')}${b('rest', 'mission', 'New mission')}</div><small>A short rest gives back 1 Spycraft Point. A long rest restores all HP and points. A new mission refills everything else.</small>` : ''}</aside></div></main>`;
+}
+
+/* The builder */
+const check = (f, v, on, dis, title, text) => `<label><input type="checkbox" id="k-${esc(f + v).replace(/\W/g, '')}" data-c="${f}" value="${esc(v)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><b>${esc(v)}</b>${title ? ` <span>${title}</span>` : ''}<small>${text}</small></label>`;
+function builder() {
+  const d = S.d, x = derive(d, R), C = R.cls[d.skillset], cost = o => (parseInt(o.Cost, 10) ? `${o.Cost} pt` : 'free');
+  const sect = (t, n, h) => `<h2 style="margin-top:36px">${t}</h2>${n ? `<p style="margin:4px 0 12px"><small>${n}</small></p>` : ''}${h}`;
+  return top(tail(), stateLine()) + `<main><div class="row"><h1>${esc(S.name)}</h1><span class="sp">${b('done', 1, 'Open sheet', 'go')}</span></div><div class="cols"><section>
+  ${sect('Identity', '', `<label class="f" style="margin-top:8px"><span>Codename</span><input id="name" data-t="name" maxlength="40" value="${esc(S.name)}"></label><label class="f"><span>Real name</span><input id="real" data-t="real" maxlength="80" value="${esc(d.real)}"></label><label class="f"><span>Cover identities, up to three</span><textarea id="covers" data-t="covers" rows="3" maxlength="1500" placeholder="Alias, nationality and a story that holds up for a few questions">${esc(d.covers)}</textarea></label>`)}
+  ${sect('Skillset', '', `<div class="ch">${SKILLSETS.map(s => `<label><input type="radio" name="skillset" id="s-${s.replace(/\W/g, '')}" data-c="skillset" value="${s}" ${s === d.skillset ? 'checked' : ''}><b>${s}</b><small>${R.cls[s].about}</small></label>`).join('')}</div><label class="f"><span>Clearance Level</span><select id="cl" data-t="cl">${opts([...Array(10)].map((_, i) => [i + 1, 'Clearance Level ' + (i + 1)]), d.cl)}</select></label>`)}
+  ${sect('Stats', `${d.method === 'buy' ? `<b class="${x.points < 0 ? 'bad' : ''}">${x.points} of 27 points left.</b> ` : 'Enter what you rolled: 4d6, reroll 1s, drop the lowest. '}Your ${d.skillset} bonus (${C.p['Stat bonus'].split('.')[0]}) is added for you.`, `<div class="row" style="margin-bottom:10px">${b('method', 'buy', 'Point buy', d.method === 'buy' ? 'on' : '')}${b('method', 'rolled', 'Rolled', d.method === 'rolled' ? 'on' : '')}</div><div class="ab ed">${AB.map((a, i) => `<div><small>${a}</small><b>${x.st[i]} <small style="display:inline">${sign(x.m[i])}</small></b><div class="row">${b('st', i + ' -1', '−', '', d.st[i] <= (d.method === 'buy' ? 8 : 3) ? 'disabled' : '')}${b('st', i + ' 1', '+', '', d.st[i] >= (d.method === 'buy' ? 15 : 18) || (d.method === 'buy' && (COST[d.st[i] + 1] ?? 99) - (COST[d.st[i]] ?? 0) > x.points) ? 'disabled' : '')}</div></div>`).join('')}</div>${x.incs ? `<h3>Stat increases, ${x.incLeft} of ${x.incs * 2} left</h3><div class="row">${AB.map((a, i) => b('inc', i, `${a}${d.inc[i] ? ' +' + d.inc[i] : ''}`, d.inc[i] ? 'on' : '')).join('')}</div><small>Each press adds 1. Pressing again at the limit clears it. No stat goes above 18 this way.</small>` : ''}<label class="f"><span>Starting HP</span><input id="hpRoll" data-t="hpRoll" type="number" min="3" max="36" value="${d.hpRoll || ''}" placeholder="${x.baseHp}, or your best of three rolls"></label>`)}
+  ${sect('Skills', `${x.chosen.length} of ${x.picks} chosen.`, `<div class="ch">${x.list.map(n => check('skills', n, x.chosen.includes(n), !x.chosen.includes(n) && x.chosen.length >= x.picks, `${AB[SKILL[n]]} ${sign(x.skill(n))}`, R.skill[n].split('<br>')[0])).join('')}</div>`)}
+  ${sect('Features', 'You get these automatically.', x.features.filter(f => f.group === 'Core features' || f.group === 'Capstone').map(f => item({ k: 'b' + f.n, n: f.n, s: '', bt: '', d: f.text })).join(''))}
+  ${x.nSpec ? sect('Specialization', `${d.specs.length} of ${x.nSpec} chosen.`, `<div class="ch">${C.specs.map(n => check('specs', n, d.specs.includes(n), !d.specs.includes(n) && d.specs.length >= x.nSpec, '', C.f[n])).join('')}</div>`) : ''}
+  ${x.nFeat ? sect('Feats', `${d.feats.length} of ${x.nFeat} chosen.`, `<div class="ch">${C.feats.map(n => check('feats', n, d.feats.includes(n), !d.feats.includes(n) && d.feats.length >= x.nFeat, '', C.f[n])).join('')}</div>`) : ''}
+  ${sect('Loadout and armor', `${d.skillset}s can use up to a ${x.maxTier} loadout.`, `<label class="f"><span>Loadout</span><select id="variant" data-t="variant">${opts(Object.entries(VARIANT).map(([k, [t]]) => [k, `${t}: ${k}`]), d.variant)}</select></label><p style="margin-top:6px"><small>${R.load[d.variant].Traits}. Holds ${x.caps.w} weapons, ${x.caps.m} spare mags, ${x.caps.g} gadgets and ${x.caps.s} special gear.</small></p><label class="f"><span>Armor</span><select id="armor" data-t="armor">${opts([['', 'None, AC 10 + DEX'], ...Object.values(R.armor).filter(a => a.Armor !== 'Riot shield').map(a => [a.Armor, `${a.Armor}, ${a.Class}, AC ${a.AC}, ${a.Cost} pt`])], d.armor)}</select></label>${d.armor ? `<p style="margin-top:6px"><small>${R.armor[d.armor].Properties}.</small></p>` : ''}${x.maxTier === 'Heavy' ? `<div class="ch" style="margin-top:10px">${check('shield', 'Riot shield', d.shield, false, '2 pt', '+2 AC. Uses a weapon slot unless your loadout is Heavy.')}</div>` : ''}`)}
+  ${sect('Weapons', `${x.slots} of ${x.caps.w} slots used.`, `<div class="ch">${Object.values(R.weapon).map(w => check('weapons', w.Weapon, d.weapons.includes(w.Weapon), false, cost(w), `${w.Class}, ${w.Damage}. ${w.Properties}`)).join('')}</div>`)}
+  ${sect('Gadgets', `${d.gadgets.length} of ${x.caps.g} slots used.`, `<div class="ch">${Object.values(R.gadget).map(g => check('gadgets', g.Gadget, d.gadgets.includes(g.Gadget), false, cost(g), g.Effect)).join('')}</div>`)}
+  ${sect('Special gear', `${d.special.length} of ${x.caps.s} slots used. Team items come out of the shared pool.`, `<div class="ch">${Object.values(R.special).map(g => check('special', g.Item, d.special.includes(g.Item), false, cost(g), g.Effect)).join('')}</div>`)}
+  ${sect('Kits', 'One kit you\'re proficient with is free. Extra kits cost 2 points each.', `<label class="f"><span>Free kit</span><select id="kit" data-t="kit">${opts([['', 'Choose one'], ...x.freeKits.map(k => [k, k])], d.kit)}</select></label><div class="ch" style="margin-top:12px">${Object.values(R.kit).filter(k => k.Kit !== d.kit).map(k => check('kits', k.Kit, d.kits.includes(k.Kit), false, '2 pt', k.Use)).join('')}</div>`)}
+  <p style="margin-top:44px">${b('del', S.id, 'Delete this agent', 'txt')}</p></section>
+  <aside><h2>${esc(S.name)}</h2><div class="vit"><div><small>HP</small><b>${x.max}</b></div><div><small>AC</small><b>${x.ac}</b></div><div><small>Speed</small><b>${x.speed} yd</b></div></div><p>Requisition: <b>${x.spent} of ${x.budget}</b> points</p>${x.over ? `<small>${x.over} over your own budget. Agree with your team to take ${x.over === 1 ? 'it' : 'them'} from the shared pool.</small>` : ''}${x.problems.length ? `<div class="todo"><b>Still to sort out</b><ul>${x.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : '<p class="good" style="margin-top:12px">This agent is ready to play.</p>'}</aside></div></main>`;
+}
+
+/* Actions */
+const sure = (t, yes) => confirm(t) && yes();
+const st = () => S.d.state, used = (k, n) => { const u = st().used; u[k] = Math.max(0, (u[k] || 0) + n); if (!u[k]) delete u[k]; changed(); };
+const A = {
+  in: async () => { const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
+  out: async () => { if (S.at === 'agent' && !(await flush()) && !confirm('Your last change hasn\'t been saved. Log out anyway?')) return; dirty = false; await db.auth.signOut(); },
+  open: x => go('#c=' + x), agent: x => go('#a=' + x),
+  new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); const r = await ask(db.from('characters').insert({ campaign_id: x, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
+  link: async x => { const u = `${location.origin}/?join=${x}`; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { prompt('Copy this link', u); } },
+  newcode: x => sure('Make a new code? The old code and invite link will stop working.', async () => { await ask(db.rpc('reset_join_code', { cid: x })); await campaign(x, true); }),
+  kick: x => sure('Remove this player? Their agents stop showing here until they rejoin.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
+  leave: x => sure('Leave this campaign? You\'ll need the code to come back.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
+  delcamp: async x => { const t = prompt(`This permanently deletes the campaign and every agent in it. Type its name to confirm: ${S.name}`); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
+  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; await ask(db.from('characters').delete().eq('id', x)); go('#c=' + c); }),
+  edit: async () => { if (await flush()) go('#e=' + S.id); }, done: async () => { if (await flush()) go('#a=' + S.id); },
+  tab: x => { ui.tab = x; ui.find = ''; draw(true); }, inf: x => { ui.open[x] = !ui.open[x]; draw(true); },
+  use: x => used(x, 1), unuse: x => used(x, -1), mag: x => { st().mags = Math.max(0, st().mags + +x); changed(); }, spend: x => { st().sp += MANEUVERS[x]; toast(`${x}: ${MANEUVERS[x]} Spycraft spent`); changed(); },
+  hp: x => { const n = Math.round(+$('#amt').value), s = st(), max = derive(S.d, R).max; if (!(n > 0 && n < 100)) return toast('Enter an amount from 1 to 99'); ui.amt = n; s.hurt = Math.min(s.hurt, max); if (x === 'heal') s.hurt = Math.max(0, s.hurt - n); else if (x === 'tmp') s.tmp = Math.max(s.tmp, n); else { const t = Math.min(s.tmp, n); s.tmp -= t; s.hurt = Math.min(max, s.hurt + n - t); } changed(); },
+  rest: x => { const s = st(), drop = per => { for (const k in s.used) if (k.endsWith('/' + per)) delete s.used[k]; }; if (x === 'short') s.sp = Math.max(0, Math.min(s.sp, derive(S.d, R).sp) - 1); if (x === 'long' || x === 'mission') { s.sp = 0; s.tmp = 0; } if (x === 'long') s.hurt = 0; if (x === 'phase') drop('phase'); if (x === 'mission') { s.used = {}; s.mags = 0; } toast({ short: '1 Spycraft Point regained', long: 'HP and Spycraft restored', phase: 'Per-phase abilities are ready', mission: 'Uses, charges and Spycraft refilled' }[x]); changed(); },
+  method: x => { S.d.method = x; if (x === 'buy') S.d.st = S.d.st.map(v => Math.min(15, Math.max(8, v))); changed(); },
+  st: x => { const [i, n] = x.split(' ').map(Number); S.d.st[i] += n; changed(); },
+  inc: x => { const d = S.d, y = derive(d, R); if (y.incLeft > 0 && y.st[x] < 18 && d.inc[x] < 4) d.inc[x]++; else d.inc[x] = 0; changed(); },
+};
+const run = async f => { try { await f(); } catch (e) { toast(e.message); } };
+document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) run(() => A[t.dataset.a](t.dataset.x)); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, btn = f.querySelector('button'); btn.disabled = true; run(async () => { try { if (f.dataset.f === 'join') go('#c=' + (await ask(db.rpc('join_campaign', { join_code: $('#code').value })))); else go('#c=' + (await ask(db.rpc('create_campaign', { campaign_name: $('#cname').value })))); } finally { btn.disabled = false; } }); });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'find') { ui.find = t.value; $('#body').innerHTML = body(); } else if (t.id === 'notes') { S.notes = t.value; S.noteDirty = true; changed(false); } else if (t.dataset.t && /^(name|real|covers)$/.test(t.dataset.t)) { if (t.dataset.t === 'name') S.name = t.value; else S.d[t.dataset.t] = t.value; changed(false); } });
+document.addEventListener('change', e => {
+  const t = e.target, d = S.d, f = t.dataset.c || t.dataset.t; if (!f || !d || /^(real|covers)$/.test(f)) return;
+  if (f === 'name') { if (!S.name.trim()) S.name = 'Agent'; } else if (f === 'skillset') { const keep = clean({ ...d, skillset: t.value, specs: [], feats: [], skills: [], hpRoll: 0 }, R), x = derive(keep, R); if (!x.freeKits.includes(keep.kit)) keep.kit = t.value === 'Tech Operative' ? 'Hacking rig' : x.freeKits[0]; S.d = keep; }
+  else if (f === 'cl') d.cl = +t.value; else if (f === 'hpRoll') d.hpRoll = t.value ? Math.min(36, Math.max(3, Math.round(+t.value) || 3)) : 0; else if (f === 'shield') d.shield = t.checked;
+  else if (f === 'kit') { d.kit = t.value; d.kits = d.kits.filter(k => k !== t.value); } else if (t.dataset.c) d[f] = t.checked ? [...d[f], t.value] : d[f].filter(v => v !== t.value); else d[f] = t.value;
+  changed();
+});
+
+/* Routing and login */
+async function route() {
+  if (!me) return login(); if (S.at === 'agent' && (dirty || busy) && !S.stale) await flush(); dirty = false; clearTimeout(timer);
+  const m = location.hash.match(/^#([cae])=([0-9a-f-]{36})$/);
+  try { if (!m) await home(); else if (m[1] === 'c') await campaign(m[2]); else await agent(m[2], m[1] === 'e'); } catch (e) { show(`${top('')}<main><h1>That didn't load</h1><p style="margin:12px 0">${esc(e.message)}</p>${b('retry', 1, 'Try again', 'go')}</main>`); }
+}
+A.retry = route;
+addEventListener('hashchange', route);
+addEventListener('focus', () => { if (S.at === 'camp') campaign(S.id, true).catch(() => {}); });
+async function enter(user) {
+  if (me?.id === user?.id) return; if (!user) { me = null; S = {}; return login(); }
+  me = { id: user.id, name: 'Agent' }; try { me = (await ask(db.from('profiles').select('id, name, avatar_url').eq('id', user.id).maybeSingle())) || me; } catch { /* the name is cosmetic */ }
+  const j = sessionStorage.getItem('join'); if (j) { sessionStorage.removeItem('join'); try { history.replaceState(null, '', '/#c=' + (await ask(db.rpc('join_campaign', { join_code: j })))); } catch (e) { toast(e.message); } }
+  await route();
+}
+(async () => {
+  const q = new URLSearchParams(location.search), err = q.get('error_description'); if (q.get('join')) sessionStorage.setItem('join', q.get('join').slice(0, 20));
+  try { R = await (await fetch('/rules.json')).json(); } catch { $('#app').innerHTML = '<p class="wait">The rules didn\'t load. Refresh the page to try again.</p>'; return; }
+  const { data } = await db.auth.getSession(); if (location.search) history.replaceState(null, '', '/' + location.hash);
+  if (data.session) await enter(data.session.user); else login(err);
+  // Supabase warns against awaiting its own calls inside this callback, so the work is pushed out of it.
+  db.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') setTimeout(() => enter(s?.user)); });
+})();

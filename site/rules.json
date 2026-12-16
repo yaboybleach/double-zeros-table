@@ -1,0 +1,865 @@
+{
+ "cls": {
+  "Bruiser": {
+   "f": {
+    "Grizzly Strength": "Your grapples need no contested roll. A creature grappled by you escapes only on a STR save against DC 8 + proficiency + STR. You can carry a grappled enemy or a downed ally at full speed.",
+    "Combat Stunts": "Once per phase, choose one:<br><i>Tough It Out</i> (bonus action): gain 1d10 + CON temporary HP and stop your own bleeding.<br><i>Feat of Strength</i>: automatically pass a STR check of DC 15 or lower, like tearing a door off its hinges.",
+    "Adrenaline Surge": "2 per mission, lasting 5 rounds. Resistance to bludgeoning, piercing and slashing damage, plus +2 melee damage. Vital hits and headshots ignore the resistance.",
+    "Bodyguard": "3 per mission, as a reaction, take an attack aimed at an ally within 5 yards. Advantage on STR saves. <i>Muscle:</i> advantage on Intimidation and Deception checks to pass as security or a bodyguard.",
+    "Heavy Hitter": "3 per mission, as a reaction, counterattack an enemy who attacks you in melee. A creature hit by your unarmed strike makes a DEX save or is knocked prone.",
+    "Iron Fist": "Your unarmed strikes deal 1d6. A creature you grapple takes damage equal to your STR modifier at the start of each of its turns.",
+    "Shock and Awe": "When you drop an enemy to 0 HP, you can Intimidate every enemy within 5 yards. Each one that fails is frightened until the end of your next turn.",
+    "Unstoppable Charge": "As a bonus action, Dash in a straight line. If you move at least 5 yards before striking, your melee damage gets +1d8.",
+    "Last Man Standing": "Once per mission, when you're downed, keep acting normally while your downed HP last, instead of falling."
+   },
+   "p": {
+    "HP": "25 fixed, or 3d12 rolled three times keeping the best. +4 per Conditioning",
+    "Stat bonus": "+1 STR, +2 CON. Save proficiencies: STR, CON",
+    "Armor": "Light, medium, heavy",
+    "Weapons": "Firearms, melee, heavy, improvised. Max loadout: Heavy",
+    "Kits": "Land vehicles, athletics kit",
+    "Skills (3 of 7)": "Athletics, Breaching, Endurance, Intimidation, Medicine, Perception, Survival"
+   },
+   "feats": [
+    "Iron Fist",
+    "Shock and Awe",
+    "Unstoppable Charge"
+   ],
+   "core": [
+    [
+     1,
+     "Grizzly Strength"
+    ],
+    [
+     2,
+     "Combat Stunts"
+    ],
+    [
+     3,
+     "Adrenaline Surge"
+    ]
+   ],
+   "specs": [
+    "Bodyguard",
+    "Heavy Hitter"
+   ],
+   "cap": "Last Man Standing",
+   "about": "The team's muscle. The Bruiser holds the line, carries the fallen and plays the heavy when the mission calls for a cover."
+  },
+  "Faceman": {
+   "f": {
+    "Cover Identity": "You keep up to 3 aliases. Advantage on Deception checks while posing as one of them.",
+    "Silver Tongue": "When a fight breaks out while you're in cover, use CHA instead of DEX for initiative. 3 per mission, allies in a conversation with you add +1d4 to a social check.",
+    "Center of Attention": "As an action, choose one hostile who can see you. They have disadvantage on Perception checks until the start of your next turn.",
+    "Con Artist": "Advantage on Intimidation and Sleight of Hand checks. Once per mission, plant an item on someone you're talking to, or lift one from them, without a roll.",
+    "Agent Provocateur": "Advantage on Performance and Persuasion checks. You gain Seduction proficiency, or expertise if you already have it. Once per mission, automatically succeed on a social check against a non-hostile NPC.",
+    "Smooth Recovery": "Once per phase, reroll a failed Persuasion or Deception check.",
+    "Improvised Cover Story": "Spend 1 Spycraft Point to rewrite your cover identity mid-scene. The target makes a WIS save against DC 8 + proficiency + CHA or believes the new story.",
+    "Center Stage": "As a bonus action, give an ally who can hear you advantage on their next social check.",
+    "Anyone, Anywhere": "Once per mission, for one scene, anyone who doesn't know you personally accepts your cover identity without a roll."
+   },
+   "p": {
+    "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
+    "Stat bonus": "+2 CHA, +1 INT. Save proficiencies: CHA, WIS",
+    "Armor": "Light",
+    "Weapons": "Small firearms, knives, concealed weapons. Max loadout: Light",
+    "Kits": "Disguise kit, forgery kit, cheating set",
+    "Skills (3 of 6)": "Deception, Insight, Performance, Persuasion, Seduction, Sleight of Hand"
+   },
+   "feats": [
+    "Smooth Recovery",
+    "Improvised Cover Story",
+    "Center Stage"
+   ],
+   "core": [
+    [
+     1,
+     "Cover Identity"
+    ],
+    [
+     2,
+     "Silver Tongue"
+    ],
+    [
+     3,
+     "Center of Attention"
+    ]
+   ],
+   "specs": [
+    "Con Artist",
+    "Agent Provocateur"
+   ],
+   "cap": "Anyone, Anywhere",
+   "about": "The team's voice. The Faceman leads on Cover missions, and when shooting starts, keeps every eye in the room on themselves."
+  },
+  "Handler": {
+   "f": {
+    "Agency Support": "<i>Tactical Intel</i>: once per phase, allies have advantage on their next Perception or Investigation check. <i>Field Extraction</i>: once per mission, secure an extraction route in the fiction.",
+    "Command Presence": "As a bonus action, give an ally within 10 yards +1d4 to an attack roll, save or skill check. 3 per mission, rising to 4 at CL5 and 5 at CL9.",
+    "Read the Room": "Once per phase, ask the Spy Master one question about the current scene and get a true answer.",
+    "Spymaster": "Advantage on Insight, Perception and Surveillance checks. Once per mission, automatically pass a WIS check.",
+    "Mission Control": "Allies on your comm net, at any distance, gain +1 to initiative and saves. Once per mission, give up to 2 of them an extra action.",
+    "Battlefield Tactician": "Once per phase, use your action to mark a target. Allies deal +1d4 damage to it until the start of your next turn.",
+    "Emergency Extraction": "Spend 2 Spycraft Points to call in outside help, such as a sniper shot, a diversion or a vehicle. You and the Spy Master narrate it together.",
+    "Network of Assets": "Declare a contact in any major city or organization. Once per mission, that contact provides intel, equipment or safe passage without a roll.",
+    "Total Control": "Once per mission, every agent on your comm net gets an extra action, whichever specialization you have."
+   },
+   "p": {
+    "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
+    "Stat bonus": "+2 WIS, +1 CHA. Save proficiencies: WIS, CHA",
+    "Armor": "Light, medium",
+    "Weapons": "Small firearms, batons, knives. Max loadout: Medium",
+    "Kits": "Communication kit, forgery kit",
+    "Skills (5 of 20)": "Any skill on the master list"
+   },
+   "feats": [
+    "Battlefield Tactician",
+    "Emergency Extraction",
+    "Network of Assets"
+   ],
+   "core": [
+    [
+     1,
+     "Agency Support"
+    ],
+    [
+     2,
+     "Command Presence"
+    ],
+    [
+     3,
+     "Read the Room"
+    ]
+   ],
+   "specs": [
+    "Spymaster",
+    "Mission Control"
+   ],
+   "cap": "Total Control",
+   "about": "The team's flexible skillset and its voice on comms. The Handler fills whatever gaps the team has and can run the mission from a van three blocks away."
+  },
+  "Infiltrator": {
+   "f": {
+    "Ghost Entry": "Advantage on Stealth checks. A failed lockpick leaves no trace unless it fails by 5 or more.",
+    "Cunning Action": "As a bonus action, Dash, Disengage or Hide.",
+    "Silent Takedown": "Against an unaware enemy you're hidden from, roll your Stealth against their Perception. If you win, they're neutralized silently: a chokehold, a suppressed shot, a broken neck. If you lose, make a normal attack. The target becomes aware but can't call out until its next turn. Named NPCs can't be taken down this way.",
+    "Assassin": "Proficiency with a poisoner's kit. Advantage on attacks against an enemy from behind. Once per mission, attempt a Silent Takedown on an aware enemy, rolling your Athletics against their Athletics or Acrobatics.",
+    "Thief": "Expertise in Stealth (double your proficiency bonus). Once per mission, bypass a physical alarm or lock without a roll.",
+    "Ghost Walk": "If you start your turn in cover, you can move through enemy-occupied spaces without provoking attacks of opportunity. You can sneak at full speed.",
+    "Master of Shadows": "Once per phase, become invisible for 1 round after using a smoke pellet or flashbang. Advantage on Deception checks while disguised.",
+    "Silent Eliminator": "Your melee attacks against an unaware enemy deal +2d6 damage. If the attack drops the target to 0 HP, drag them into cover as a free action.",
+    "Ghost": "Once per mission, cross an entire scene unseen with no Stealth rolls."
+   },
+   "p": {
+    "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
+    "Stat bonus": "+2 DEX, +1 CHA. Save proficiencies: DEX, CHA",
+    "Armor": "Light",
+    "Weapons": "Small firearms (pistols, SMGs), knives, garrotes, improvised. Max loadout: Light",
+    "Kits": "Disguise kit, forgery kit, lockpicking kit. Assassins add a poisoner's kit",
+    "Skills (3 of 6)": "Acrobatics, Athletics, Deception, Perception, Sleight of Hand, Stealth"
+   },
+   "feats": [
+    "Ghost Walk",
+    "Master of Shadows",
+    "Silent Eliminator"
+   ],
+   "core": [
+    [
+     1,
+     "Ghost Entry"
+    ],
+    [
+     2,
+     "Cunning Action"
+    ],
+    [
+     3,
+     "Silent Takedown"
+    ]
+   ],
+   "specs": [
+    "Assassin",
+    "Thief"
+   ],
+   "cap": "Ghost",
+   "about": "The team's ghost. The Infiltrator leads on Ghost missions: in through the vents, past the guards and into the back rooms without anyone knowing."
+  },
+  "Sharpshooter": {
+   "f": {
+    "Overwatch": "Ready a reaction to shoot an enemy who targets an ally.",
+    "Sniper's Nest": "Advantage on attacks if you were hidden and stationary for one round before combat began.",
+    "Deadeye Shot": "3 per mission. After an Aim action, if your shot hits, roll the impact die twice and keep either result.",
+    "Marksman": "No disadvantage on attacks at long range. Once per mission, a ranged attack automatically hits.",
+    "Close Quarters": "Proficiency with SMGs and shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus the weapon's modifier. The second deals only its rolled damage. Each hit rolls its own impact. Either attack can be a burst, following the normal Burst rules.",
+    "Ricochet": "Once per phase, bounce a shot off a surface to hit a hiding enemy. A ricochet can't land a vital hit or headshot: impact results above 3 count as 3.",
+    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll.",
+    "Dry Fire Expert": "Reloading doesn't take your bonus action. Advantage on initiative if your first attack is with a handgun.",
+    "One Shot": "Once per mission, after a hit, choose the impact result instead of rolling it."
+   },
+   "p": {
+    "HP": "21 fixed, or 3d10 rolled three times keeping the best. +3 per Conditioning",
+    "Stat bonus": "+2 DEX, +1 INT. Save proficiencies: DEX, INT",
+    "Armor": "Light, medium, camouflage gear",
+    "Weapons": "Rifles, pistols, bows, thrown. Close Quarters adds SMGs and shotguns. Max loadout: Medium",
+    "Kits": "Scope calibration tools, land navigation kit",
+    "Skills (3 of 6)": "Athletics, Driving, Insight, Perception, Stealth, Survival"
+   },
+   "feats": [
+    "Ricochet",
+    "Kill Zone",
+    "Dry Fire Expert"
+   ],
+   "core": [
+    [
+     1,
+     "Overwatch"
+    ],
+    [
+     2,
+     "Sniper's Nest"
+    ],
+    [
+     3,
+     "Deadeye Shot"
+    ]
+   ],
+   "specs": [
+    "Marksman",
+    "Close Quarters"
+   ],
+   "cap": "One Shot",
+   "about": "The team's long gun. The Sharpshooter watches over every approach from a rooftop or a parked car, and a patient shot from them ends a fight."
+  },
+  "Tech Operative": {
+   "f": {
+    "Codebreaker": "Advantage on checks to hack or decode.",
+    "MacGyver": "3 per mission, improvise a gadget at no Spycraft Point cost. Your improvised gadgets last the whole phase, while other agents' last one use.",
+    "Combat Tech": "Once per phase, as an action, take control of environmental tech: lights, sprinklers, doors, alarms, elevators. The effect lasts until you take damage or the phase ends.",
+    "Hacker": "2 per mission, choose one: pull sensitive data from a system, or take over a building's security and CCTV.",
+    "Engineer": "2 per mission, choose one: get a building's full layout and schematics, or draw up a demolition plan whose demolitions kit checks automatically succeed.",
+    "Overclock": "Once per phase, upgrade a gadget mid-mission for longer range, more uses or a stronger effect.",
+    "Remote Hijack": "Once per phase, remotely disable or control an electronic device such as a camera, door or car. It costs 1 Spycraft Point if the device is especially secure.",
+    "Combat Hacker": "As an action, jam one enemy carrying a radio, earpiece or electronic sight. They have disadvantage on attack rolls until your next turn.",
+    "Own the Building": "Once per mission, control every security system in one building for a full phase."
+   },
+   "p": {
+    "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
+    "Stat bonus": "+2 INT, +1 WIS. Save proficiencies: INT, WIS",
+    "Armor": "Light",
+    "Weapons": "Small firearms, light melee. Max loadout: Light",
+    "Kits": "Electronics kit, demolitions kit, tinker's tools. A hacking kit is in the base loadout",
+    "Skills (3 of 7)": "Analysis, Hacking, Insight, Investigation, Medicine, Perception, Surveillance"
+   },
+   "feats": [
+    "Overclock",
+    "Remote Hijack",
+    "Combat Hacker"
+   ],
+   "core": [
+    [
+     1,
+     "Codebreaker"
+    ],
+    [
+     2,
+     "MacGyver"
+    ],
+    [
+     3,
+     "Combat Tech"
+    ]
+   ],
+   "specs": [
+    "Hacker",
+    "Engineer"
+   ],
+   "cap": "Own the Building",
+   "about": "The team's hands on the wires. The Tech Operative owns cameras, locks and networks, and builds whatever the plan forgot to bring."
+  }
+ },
+ "weapon": {
+  "Colt 9mm": {
+   "Weapon": "Colt 9mm",
+   "Class": "Small firearm (SMG)",
+   "Damage": "1d6+6",
+   "Range": "60/100",
+   "Mag": "5",
+   "Properties": "Concealable. Takes Glock 17 magazines",
+   "Cost": "2"
+  },
+  "MP5": {
+   "Weapon": "MP5",
+   "Class": "Small firearm (SMG)",
+   "Damage": "1d6+6, burst 3d4+4",
+   "Range": "60/100",
+   "Mag": "5",
+   "Properties": "Concealable, Burst",
+   "Cost": "2"
+  },
+  "FN P90": {
+   "Weapon": "FN P90",
+   "Class": "Small firearm (SMG)",
+   "Damage": "1d6+6",
+   "Range": "80/120",
+   "Mag": "8",
+   "Properties": "Concealable, Armor-piercing",
+   "Cost": "3"
+  },
+  "M4": {
+   "Weapon": "M4",
+   "Class": "Rifle (assault)",
+   "Damage": "1d8+8",
+   "Range": "100/600",
+   "Mag": "6",
+   "Properties": "Overt",
+   "Cost": "3"
+  },
+  "AKM": {
+   "Weapon": "AKM",
+   "Class": "Rifle (assault)",
+   "Damage": "1d10+10",
+   "Range": "120/800",
+   "Mag": "6",
+   "Properties": "Overt",
+   "Cost": "4"
+  },
+  "SCAR": {
+   "Weapon": "SCAR",
+   "Class": "Rifle (assault)",
+   "Damage": "1d10+10",
+   "Range": "140/800",
+   "Mag": "4",
+   "Properties": "Overt",
+   "Cost": "4"
+  },
+  "M1014": {
+   "Weapon": "M1014",
+   "Class": "Heavy (shotgun)",
+   "Damage": "1d10+10",
+   "Range": "30/60",
+   "Mag": "4",
+   "Properties": "Overt, Spread",
+   "Cost": "3"
+  },
+  "Spaz-12": {
+   "Weapon": "Spaz-12",
+   "Class": "Heavy (shotgun)",
+   "Damage": "1d10+10",
+   "Range": "30/60",
+   "Mag": "4",
+   "Properties": "Overt, Spread",
+   "Cost": "3"
+  },
+  "AA-12": {
+   "Weapon": "AA-12",
+   "Class": "Heavy (shotgun)",
+   "Damage": "1d10+10",
+   "Range": "15/30",
+   "Mag": "6",
+   "Properties": "Overt, Spread, Burst",
+   "Cost": "4"
+  },
+  "SV-98": {
+   "Weapon": "SV-98",
+   "Class": "Rifle (sniper)",
+   "Damage": "1d12+12",
+   "Range": "600/1200",
+   "Mag": "5",
+   "Properties": "Overt, Scoped",
+   "Cost": "5"
+  },
+  "M24": {
+   "Weapon": "M24",
+   "Class": "Rifle (sniper)",
+   "Damage": "1d12+12",
+   "Range": "600/1400",
+   "Mag": "5",
+   "Properties": "Overt, Scoped",
+   "Cost": "5"
+  },
+  "L96A1": {
+   "Weapon": "L96A1",
+   "Class": "Rifle (sniper)",
+   "Damage": "1d12+12",
+   "Range": "800/2000",
+   "Mag": "5",
+   "Properties": "Overt, Scoped",
+   "Cost": "6"
+  },
+  "Glock 17": {
+   "Weapon": "Glock 17",
+   "Class": "Small firearm (pistol)",
+   "Damage": "1d6+6",
+   "Range": "45/90",
+   "Mag": "6",
+   "Properties": "Concealable. Standard issue",
+   "Cost": "0"
+  },
+  "Walther PPK": {
+   "Weapon": "Walther PPK",
+   "Class": "Small firearm (pistol)",
+   "Damage": "1d6+6",
+   "Range": "30/60",
+   "Mag": "3",
+   "Properties": "Concealable, Suppressed",
+   "Cost": "2"
+  },
+  "Suppressed pistol": {
+   "Weapon": "Suppressed pistol",
+   "Class": "Small firearm (pistol)",
+   "Damage": "1d6+6",
+   "Range": "40/80",
+   "Mag": "5",
+   "Properties": "Concealable, Suppressed",
+   "Cost": "2"
+  },
+  "Polymer9": {
+   "Weapon": "Polymer9",
+   "Class": "Small firearm (pistol)",
+   "Damage": "1d6+6",
+   "Range": "15/30",
+   "Mag": "2",
+   "Properties": "Concealable, Undetectable",
+   "Cost": "2"
+  },
+  "Throwing knives (3)": {
+   "Weapon": "Throwing knives (3)",
+   "Class": "Knife",
+   "Damage": "1d6+6 melee, 1d4+4 thrown",
+   "Range": "15/30 thrown",
+   "Properties": "Concealable, Reusable",
+   "Cost": "1"
+  },
+  "Brass knuckles": {
+   "Weapon": "Brass knuckles",
+   "Class": "Improvised",
+   "Damage": "+1d4+4 to unarmed strikes",
+   "Range": "—",
+   "Properties": "Concealable",
+   "Cost": "1"
+  },
+  "Printed knife": {
+   "Weapon": "Printed knife",
+   "Class": "Knife",
+   "Damage": "1d6+6",
+   "Range": "—",
+   "Properties": "Concealable, Undetectable. Can't be thrown",
+   "Cost": "2"
+  },
+  "Garrote": {
+   "Weapon": "Garrote",
+   "Class": "Garrote",
+   "Damage": "Grapple only",
+   "Range": "—",
+   "Properties": "Concealable, Silent kill",
+   "Cost": "2"
+  }
+ },
+ "prop": {
+  "Concealable": "Hides under clothes. Finding it takes a search: the searcher's Perception against your Sleight of Hand",
+  "Overt": "Can't be hidden. Carrying it openly breaks any civilian disguise",
+  "Undetectable": "Passes metal detectors and casual pat-downs",
+  "Suppressed": "Shots can't be heard beyond 5 yards. Allows a ranged Silent Takedown",
+  "Burst": "Uses 2 Mag for one attack, made with disadvantage. On a hit, deal the burst damage, or roll damage twice and keep the higher if no burst damage is listed. Roll impact once: the whole burst lands in one spot",
+  "Armor-piercing": "+2 to attack rolls against targets in a Kevlar vest or medium or heavy armor",
+  "Spread": "Advantage on attacks within 3 yards",
+  "Scoped": "After an Aim action, no disadvantage at long range. Disadvantage on attacks within 3 yards, unless you have Close Quarters",
+  "Reusable": "Can be picked up and used again after the fight",
+  "Silent kill (garrote)": "From hiding, any agent can use it as a Silent Takedown. Against an aware target, it's a grapple: the target makes a STR or DEX save against DC 8 + proficiency + STR at the start of its turn. It dies on a failure and breaks free on a success"
+ },
+ "gadget": {
+  "Tracking bug": {
+   "Gadget": "Tracking bug",
+   "Uses": "1",
+   "Effect": "A receiver shows its direction and distance out to 2 km. Advanced setups can triangulate it",
+   "Cost": "1"
+  },
+  "Lockpick set": {
+   "Gadget": "Lockpick set",
+   "Uses": "Unlimited",
+   "Effect": "Non-metallic, disguised as a cigarette case. Counts as a lockpicking kit and passes metal detectors",
+   "Cost": "1"
+  },
+  "Smoke pellet pack": {
+   "Gadget": "Smoke pellet pack",
+   "Uses": "3",
+   "Effect": "Each fills a 3-yard sphere with smoke that blocks sight for 3 rounds",
+   "Cost": "1"
+  },
+  "Grappling hook watch": {
+   "Gadget": "Grappling hook watch",
+   "Uses": "Unlimited",
+   "Effect": "Fires a wire up to 20 yards that holds 200 lbs",
+   "Cost": "2"
+  },
+  "Flashbang pack": {
+   "Gadget": "Flashbang pack",
+   "Uses": "3",
+   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded and stunned until the end of their next turn",
+   "Cost": "2"
+  },
+  "Tranquilizer syringe": {
+   "Gadget": "Tranquilizer syringe",
+   "Uses": "1",
+   "Effect": "A melee hit or grapple delivers it. The target makes a CON save at DC 15 or falls unconscious for 1 hour",
+   "Cost": "2"
+  },
+  "Explosive pen": {
+   "Gadget": "Explosive pen",
+   "Uses": "2",
+   "Effect": "Blows a quarter-sized hole through 4 inches of steel. Used on a person, 2d6 damage within 1 yard",
+   "Cost": "3"
+  },
+  "EMP lighter": {
+   "Gadget": "EMP lighter",
+   "Uses": "1",
+   "Effect": "Knocks out electronics within 10 yards for up to 30 rounds (1 minute)",
+   "Cost": "3"
+  }
+ },
+ "special": {
+  "Secure comms headset": {
+   "Item": "Secure comms headset",
+   "Effect": "Replaces the standard radio with an encrypted earpiece. Enemies can't hack it or listen in, and calling on it is a bonus action (Whisper Comms) instead of an action. If every agent on the comm net has one, the whole net is secure",
+   "Cost": "1"
+  },
+  "Bug detector": {
+   "Item": "Bug detector",
+   "Effect": "Sweeps a room for hidden devices",
+   "Cost": "1"
+  },
+  "Briefcase safe": {
+   "Item": "Briefcase safe",
+   "Effect": "Stores or carries sensitive items securely. Pickpocketing it automatically fails",
+   "Cost": "1"
+  },
+  "Night-vision goggles": {
+   "Item": "Night-vision goggles",
+   "Effect": "No darkness penalties. Disadvantage on saves against flashbangs while worn",
+   "Cost": "2"
+  },
+  "Agency credit card": {
+   "Item": "Agency credit card",
+   "Effect": "Covers bribes, luxury access and borrowed lifestyles. Advantage on Persuasion when money helps",
+   "Cost": "3"
+  },
+  "State Department ID": {
+   "Item": "State Department ID",
+   "Effect": "Diplomatic immunity for the team. Doesn't work in hostile countries",
+   "Cost": "3, per team"
+  },
+  "Agency car": {
+   "Item": "Agency car",
+   "Effect": "An armored vehicle with extra features. Cover from small arms. Advantage on Driving in a chase",
+   "Cost": "5, per team"
+  }
+ },
+ "kit": {
+  "Lockpicking kit": {
+   "Kit": "Lockpicking kit",
+   "Stat": "DEX",
+   "Charges": "Unlimited",
+   "Use": "Advanced mechanical locks and safes",
+   "Proficient skillsets": "Infiltrator"
+  },
+  "Forgery kit": {
+   "Kit": "Forgery kit",
+   "Stat": "INT",
+   "Charges": "3",
+   "Use": "Fake IDs, documents and passports. One charge covers the whole team",
+   "Proficient skillsets": "Faceman, Handler, Infiltrator"
+  },
+  "Disguise kit": {
+   "Kit": "Disguise kit",
+   "Stat": "CHA",
+   "Charges": "3",
+   "Use": "Wigs, makeup, prosthetics",
+   "Proficient skillsets": "Faceman, Infiltrator"
+  },
+  "Surveillance kit": {
+   "Kit": "Surveillance kit",
+   "Stat": "WIS",
+   "Charges": "3",
+   "Use": "Microphones, cameras, wiretaps",
+   "Proficient skillsets": "Tech Operative"
+  },
+  "Communication kit": {
+   "Kit": "Communication kit",
+   "Stat": "WIS",
+   "Charges": "Unlimited",
+   "Use": "Encrypted radio, jamming, call tracing. Runs the comm net",
+   "Proficient skillsets": "Handler"
+  },
+  "Demolitions kit": {
+   "Kit": "Demolitions kit",
+   "Stat": "INT",
+   "Charges": "3",
+   "Use": "Plant and disarm charges safely",
+   "Proficient skillsets": "Tech Operative"
+  },
+  "Hacking rig": {
+   "Kit": "Hacking rig",
+   "Stat": "INT",
+   "Charges": "Unlimited",
+   "Use": "Field terminal for getting into systems",
+   "Proficient skillsets": "Tech Operative (standard issue)"
+  },
+  "Electronics kit and tinker's tools": {
+   "Kit": "Electronics kit and tinker's tools",
+   "Stat": "INT",
+   "Charges": "Unlimited",
+   "Use": "Build, fix and rewire devices",
+   "Proficient skillsets": "Tech Operative"
+  },
+  "Poisoner's kit": {
+   "Kit": "Poisoner's kit",
+   "Stat": "INT",
+   "Charges": "3",
+   "Use": "Prepare and apply poisons",
+   "Proficient skillsets": "Infiltrator (Assassin)"
+  },
+  "Cheating set": {
+   "Kit": "Cheating set",
+   "Stat": "DEX",
+   "Charges": "Unlimited",
+   "Use": "Rig cards, dice and games",
+   "Proficient skillsets": "Faceman"
+  },
+  "Athletics kit": {
+   "Kit": "Athletics kit",
+   "Stat": "STR",
+   "Charges": "Unlimited",
+   "Use": "Climbing gear and ropes",
+   "Proficient skillsets": "Bruiser"
+  },
+  "Scope calibration and land navigation": {
+   "Kit": "Scope calibration and land navigation",
+   "Stat": "WIS",
+   "Charges": "Unlimited",
+   "Use": "Zeroing scopes, map and terrain work",
+   "Proficient skillsets": "Sharpshooter"
+  },
+  "MedKit": {
+   "Kit": "MedKit",
+   "Stat": "WIS",
+   "Charges": "10",
+   "Use": "Treat wounds and stabilize downed agents",
+   "Proficient skillsets": "Anyone with Medicine"
+  }
+ },
+ "armor": {
+  "Armored suit lining": {
+   "Armor": "Armored suit lining",
+   "Class": "Light",
+   "AC": "11 + DEX",
+   "Properties": "Invisible under formal wear",
+   "Cost": "1"
+  },
+  "Kevlar vest": {
+   "Armor": "Kevlar vest",
+   "Class": "Light",
+   "AC": "12 + DEX",
+   "Properties": "Visible under thin clothes. Torso hits (4–5 on impact) from firearms deal non-vital damage and don't cause bleeding",
+   "Cost": "3"
+  },
+  "Tactical vest": {
+   "Armor": "Tactical vest",
+   "Class": "Medium",
+   "AC": "13 + DEX (max +2)",
+   "Properties": "Overt",
+   "Cost": "3"
+  },
+  "Plate carrier": {
+   "Armor": "Plate carrier",
+   "Class": "Medium",
+   "AC": "14 + DEX (max +2)",
+   "Properties": "Overt. Same torso protection as the Kevlar vest",
+   "Cost": "4"
+  },
+  "Riot gear": {
+   "Armor": "Riot gear",
+   "Class": "Heavy",
+   "AC": "15",
+   "Properties": "Overt. Disadvantage on Stealth. −5 yards speed",
+   "Cost": "4"
+  },
+  "Assault armor": {
+   "Armor": "Assault armor",
+   "Class": "Heavy",
+   "AC": "17",
+   "Properties": "Overt. Disadvantage on Stealth. −5 yards speed. <i>Helmet:</i> the first headshot each mission becomes a vital hit instead",
+   "Cost": "6"
+  },
+  "Riot shield": {
+   "Armor": "Riot shield",
+   "Class": "Shield",
+   "AC": "+2",
+   "Properties": "Uses one weapon slot",
+   "Cost": "2"
+  }
+ },
+ "load": {
+  "Low Profile": {
+   "Variant": "Low Profile",
+   "Changes from base": "Weapons must be Concealable",
+   "Traits": "Worn under regular clothes or a suit. Passes as a civilian. Finding hidden gear takes a search"
+  },
+  "Black Tie": {
+   "Variant": "Black Tie",
+   "Changes from base": "1 weapon, which must be Concealable or Undetectable. +1 special gear",
+   "Traits": "Formal wear. Advantage on Deception and Persuasion at formal events. If every item is Undetectable, you pass security screening"
+  },
+  "Stealth Suit": {
+   "Variant": "Stealth Suit",
+   "Changes from base": "+1 gadget",
+   "Traits": "Advantage on Stealth in dim light or darkness. Can't pass as a civilian: anyone who sees you knows you're an intruder"
+  },
+  "Tactical": {
+   "Variant": "Tactical",
+   "Changes from base": "None",
+   "Traits": "Reads as police, security or military. Passes only with a matching uniform and disguise kit"
+  },
+  "Overcoat": {
+   "Variant": "Overcoat",
+   "Changes from base": "2 weapons, both Concealable. Armor capped at the medium tier's lowest piece",
+   "Traits": "Medium armor under a long coat. Passes as a civilian at a glance. A close look or search reveals it: their Perception against your Sleight of Hand"
+  },
+  "Recon": {
+   "Variant": "Recon",
+   "Changes from base": "−1 gadget. +2 spare mags",
+   "Traits": "Camouflage. Advantage on Stealth outdoors while stationary. Pairs with Sniper's Nest"
+  },
+  "Assault": {
+   "Variant": "Assault",
+   "Changes from base": "None",
+   "Traits": "Overt and loud. No disguise works. Heavy armor penalties apply"
+  },
+  "Breacher": {
+   "Variant": "Breacher",
+   "Changes from base": "−2 spare mags. +1 gadget",
+   "Traits": "Advantage on Breaching checks. Breaching charges and door rams don't use gadget slots"
+  }
+ },
+ "tier": {
+  "Light": {
+   "Tier": "Light",
+   "Armor": "Light",
+   "Weapons": "2",
+   "Spare mags": "2",
+   "Gadgets": "3",
+   "Special gear": "2"
+  },
+  "Medium": {
+   "Tier": "Medium",
+   "Armor": "Up to medium",
+   "Weapons": "3",
+   "Spare mags": "4",
+   "Gadgets": "4",
+   "Special gear": "2"
+  },
+  "Heavy": {
+   "Tier": "Heavy",
+   "Armor": "Up to heavy",
+   "Weapons": "3, plus a shield",
+   "Spare mags": "6",
+   "Gadgets": "5",
+   "Special gear": "3"
+  }
+ },
+ "skill": {
+  "Athletics": "Climbing, swimming, sprinting, carrying a body.<br><i>At DC 15:</i> Climb a drainpipe to the third floor in the rain.",
+  "Breaching": "Forcing doors, windows and barriers by hand or with a ram.<br><i>At DC 15:</i> Take a reinforced door off its hinges in one hit.",
+  "Acrobatics": "Parkour, balance, landing falls, slipping restraints.<br><i>At DC 15:</i> Drop from a balcony onto a moving truck.",
+  "Driving": "Chases, evasive driving, tailing a car without being seen.<br><i>At DC 15:</i> Lose a pursuit car in Tverskaya traffic.",
+  "Sleight of Hand": "Pickpocketing, palming, planting bugs, swapping items.<br><i>At DC 15:</i> Plant a tracker in a guard's coat.",
+  "Stealth": "Moving unseen and unheard, hiding, shadowing on foot.<br><i>At DC 15:</i> Cross a lit lobby behind the guard's back.",
+  "Endurance": "Resisting interrogation, poison, drugs, cold and exhaustion.<br><i>At DC 15:</i> Hold your cover story through a night of questioning.",
+  "Analysis": "Making sense of data, documents, codes and patterns.<br><i>At DC 15:</i> Crack the A=1 cipher on a pager log.",
+  "Hacking": "Getting into computers, networks and security systems.<br><i>At DC 15:</i> Get into a hotel's guest database.",
+  "Investigation": "Searching a scene, finding hidden things, reconstructing events.<br><i>At DC 15:</i> Find the safe behind the office panelling.",
+  "Insight": "Reading people: lies, nerves, intentions.<br><i>At DC 15:</i> Tell that the clerk is stalling for time.",
+  "Medicine": "Treating wounds, stopping bleeding, stabilizing a downed ally.<br><i>At DC 15:</i> Stop an arterial bleed mid-firefight.",
+  "Perception": "Noticing things: ambushes, details, sounds.<br><i>At DC 15:</i> Spot the second shooter on the rooftop.",
+  "Surveillance": "Watching a target over time, running and spotting surveillance detection routes.<br><i>At DC 15:</i> Notice that the same van has passed twice.",
+  "Survival": "Navigating, tracking and living rough outside the city.<br><i>At DC 15:</i> Track a car's route by its tire marks on a dirt road.",
+  "Deception": "Lying, holding a cover identity, bluffing.<br><i>At DC 15:</i> Convince the doorman you're on the list.",
+  "Intimidation": "Threats, coercion, forceful questioning.<br><i>At DC 15:</i> Make a contractor give up his employer.",
+  "Performance": "Acting, music, playing a role in front of a crowd.<br><i>At DC 15:</i> Pass as the lounge's replacement pianist.",
+  "Persuasion": "Negotiation, bribes, honest appeals.<br><i>At DC 15:</i> Talk a hotel manager into a room swap.",
+  "Seduction": "Charm aimed at desire or affection.<br><i>At DC 15:</i> Get a guest to bring you into the private booth."
+ },
+ "act": {
+  "Attack": "One attack with a weapon",
+  "Aim": "Steady your shot. Needed for scoped weapons at long range and for Deadeye Shot",
+  "Grapple / Takedown": "Seize or subdue someone. Contested, except for the Bruiser",
+  "Interact": "Use an object: a door, a switch, a radio",
+  "Help": "Give an ally advantage on their next roll",
+  "Dash / Escape": "Move again, or break free of a grapple",
+  "Disengage": "Move away without provoking attacks",
+  "Render Aid": "Use a MedKit or first aid kit",
+  "Spycraft maneuver": "Spend Spycraft Points (see below)"
+ },
+ "bonus": {
+  "Quick Draw": "Swap weapon/gadget instantly.",
+  "Reload": "Reload a firearm. Uses a spare mag.",
+  "Duck &amp; Cover": "Dive into cover or go prone.",
+  "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
+  "Whisper Comms": "Relay tactical info over a headset or earpiece.",
+  "Search/Scan": "Actively search for threats, traps, surveillance."
+ },
+ "spy": {
+  "Dramatic Entrance": "Burst in, gain advantage on first roll.",
+  "Escape Plan": "Retroactively reveal a rope, smoke bomb, or exit route.",
+  "Big Picture": "Gain key info on how to continue with a mission during social encounters.",
+  "Counter-Surveillance": "Auto-detect bug/camera/tail.",
+  "Adrenaline Burst": "Regain 1d8 + Constitution HP.",
+  "Perfect Shot": "Auto-hit (still roll for crit).",
+  "Seductive Distraction": "Distracts a single NPC for the duration of a social encounter",
+  "Improvised Gadget": "Declare you had a single-use gadget ready. - not locked to Tech Operative",
+  "Martial Frenzy": "Two melee attacks as bonus action.",
+  "Shadow": "Disappear into cover/crowd.",
+  "Extraction Call": "Be provided with a hot Exfil plan, ie a helicopter pulling up to the window, vehicle ram etc.",
+  "Inside Man": "Retroactively plant a contact in the enemy group.",
+  "Ghost Protocol": "Team cannot be tracked for remainder of the mission.",
+  "Impossible Stunt": "Physics-breaking cinematic move - Spymaster Rules limitation on this"
+ },
+ "cond": {
+  "Bleeding": "Each wound deals its bleed roll (1d4 non-vital, 1d6 vital, rolled once) at the end of each round, starting the round after the hit. Wounds stack. <i>Ends:</i> Someone spends an action with a first aid kit or MedKit, which stops every bleed.",
+  "Stunned": "Can't move, act or react. Attacks against you have advantage. <i>Ends:</i> The end of your next turn.",
+  "Downed": "Unconscious, with temporary HP equal to your Armor Class. You die when they run out, or if an enemy executes you. <i>Ends:</i> You're stabilized with a MedKit.",
+  "Unconscious": "Can't move or act. <i>Ends:</i> A knocked-out NPC wakes after 10 minutes, or 1 hour if tranquilized.",
+  "Frightened": "Can't move closer to the source. Disadvantage on attacks while you can see it. <i>Ends:</i> The effect that caused it says so.",
+  "Captured": "Held by the enemy and open to interrogation. <i>Ends:</i> You're released, traded, rescued or escape."
+ },
+ "med": {
+  "Stop bleeding": "1 action, no charge. Ends the Bleeding condition.",
+  "Treat wounds": "1 action + 1 charge each. Heal 5 HP per action, plus your proficiency bonus with Medicine. Also stops bleeding.",
+  "Stabilize a downed agent": "1 action + 1 charge. Medicine check DC 10, DC 15 under fire. On a success, they wake at 1 HP. On a failure, the charge is spent and they're still downed."
+ },
+ "boni": {
+  "Bruiser": {
+   "STR": 1,
+   "CON": 2
+  },
+  "Faceman": {
+   "CHA": 2,
+   "INT": 1
+  },
+  "Handler": {
+   "WIS": 2,
+   "CHA": 1
+  },
+  "Infiltrator": {
+   "DEX": 2,
+   "CHA": 1
+  },
+  "Sharpshooter": {
+   "DEX": 2,
+   "INT": 1
+  },
+  "Tech Operative": {
+   "INT": 2,
+   "WIS": 1
+  }
+ }
+}

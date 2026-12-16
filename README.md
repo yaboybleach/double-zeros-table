@@ -12,6 +12,8 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
   - `rules.js` turns a saved sheet into numbers. `app.js` draws the screens and saves.
 - `supabase/migrations/` is the database. Row level security decides who can see what:
   - Players edit their own sheets. The Spy Master can read every sheet in their campaign, but not change them.
+  - Agents belong to their player, with or without a campaign. They go back to the player if they leave or the campaign is deleted.
+  - A Spy Master's premades are hidden from players until they're given out.
   - Teammates see only codename, skillset, level, HP and AC.
   - Notes can be read only by the player who wrote them.
 - The key in `site/config.js` is Supabase's publishable key, which is meant to be public. Never commit a secret key or the database password.
@@ -24,7 +26,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 
     node --test tests/*.mjs
 
-`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migration, then `security.sql`.
+`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`.
 
 ## Not covered yet
 

@@ -52,8 +52,34 @@ select pg_temp.denied('oversized sheet', $$update characters set data=jsonb_buil
 update characters set data='{"card":{"hp":"lots","ac":1e300}}'; select pg_temp.ok('odd numbers do not break the party list', (select hp is null and ac=99 from campaign_party(:'cid')));
 do $$ begin for i in 1..11 loop insert into characters (campaign_id,codename,data) select campaign_id,'x','{}' from characters limit 1; end loop; end $$;
 select pg_temp.denied('13th agent', $$insert into characters (campaign_id,codename,data) select campaign_id,'x','{}' from characters limit 1$$);
-select pg_temp.act(:'a'); delete from campaign_members where user_id=:'b'; select pg_temp.denied('spy master removes self', format('delete from campaign_members where user_id=%L', :'a'));
-select pg_temp.act(:'b'); select pg_temp.ok('removed player loses access', (select count(*)=0 from characters) and (select count(*)=0 from character_notes));
+-- handing out premades
+select pg_temp.act(:'a'); insert into characters (campaign_id,codename,data) values (:'cid','Premade','{"cl":3}') returning id as pid \gset
+insert into character_notes values (:'pid','spoilers');
+select pg_temp.act(:'c'); select pg_temp.ok('premades are hidden from players', (select count(*)=0 from campaign_party(:'cid') where codename='Premade') and (select count(*)=0 from characters));
+select pg_temp.denied('player hands out the premade', format('select give_character(%L,%L)', :'pid', :'c'));
+select pg_temp.act(:'a');
+select pg_temp.denied('give to a stranger', format('select give_character(%L,%L)', :'pid', :'d')); select pg_temp.denied('give to self', format('select give_character(%L,%L)', :'pid', :'a'));
+select pg_temp.denied('give away a player''s agent', format('select give_character(%L,%L)', :'wid', :'c'));
+select pg_temp.denied('give past the player''s limit', format('select give_character(%L,%L,true)', :'pid', :'b'));
+select give_character(:'pid', :'c', true); select give_character(:'pid', :'c');
+select pg_temp.ok('spy master kept nothing after giving it outright', (select count(*)=0 from characters where owner_id=:'a'));
+select pg_temp.act(:'c'); select pg_temp.ok('player owns the copy and the original, without the notes', (select count(*)=2 from characters where owner_id=:'c') and (select count(*)=0 from character_notes));
+update characters set codename='Mine now' where id=:'pid'; select pg_temp.ok('player can edit it', (select codename='Mine now' from characters where id=:'pid'));
+-- agents without a campaign
+select pg_temp.act(:'d'); insert into characters (codename,data) values ('Solo','{}') returning id as sid, updated_at as ts \gset
+insert into character_notes values (:'sid','mine');
+select pg_temp.ok('agent without a campaign', (select count(*)=1 from characters) and (select count(*)=1 from character_notes));
+select pg_temp.denied('slip an agent into a campaign you are not in', format('update characters set campaign_id=%L', :'cid'));
+select pg_temp.act(:'a'); select pg_temp.ok('spy master cannot see it', (select count(*)=0 from characters where id=:'sid'));
+select pg_temp.act(:'d'); select join_campaign(:'code'); update characters set campaign_id=:'cid' where id=:'sid';
+select pg_temp.ok('bringing it in is not an edit', (select updated_at=:'ts' from characters where id=:'sid'));
+select pg_temp.act(:'a'); select pg_temp.ok('spy master sees it once it is brought in', (select count(*)=1 from characters where id=:'sid'));
+delete from campaign_members where user_id=:'b'; select pg_temp.denied('spy master removes self', format('delete from campaign_members where user_id=%L', :'a'));
+select pg_temp.ok('removed player''s sheets leave with them', (select count(*)=0 from characters where owner_id=:'b'));
+select pg_temp.act(:'b'); select pg_temp.ok('removed player keeps all 12 agents and notes', (select count(*)=12 and bool_and(campaign_id is null) from characters) and (select count(*)=1 from character_notes));
+select pg_temp.act(:'a'); delete from campaigns where id=:'cid';
+select pg_temp.act(:'c'); select pg_temp.ok('deleting the campaign keeps players'' agents', (select count(*)=2 and bool_and(campaign_id is null) from characters));
+select pg_temp.denied('spy master powers without a campaign', format('select give_character(%L,%L)', :'pid', :'d'));
 select pg_temp.act(null); set role anon;
 select pg_temp.denied('visitor reads profiles', 'select * from profiles'); select pg_temp.denied('visitor creates campaign', $$select create_campaign('x')$$); select pg_temp.denied('visitor calls party', format('select * from campaign_party(%L)', :'cid'));
 reset role; select pg_temp.ok('done', true);

@@ -19,20 +19,25 @@ function login(msg) {
   show(`<div class="login"><div><h1>Double Zeros</h1><p>${inv ? 'You\'ve been invited to a campaign. Log in to join it.' : 'Run campaigns and keep your agents in one place.'}</p>${b('in', 1, 'Log in with Discord', 'go')}${msg ? `<p class="bad">${esc(msg)}</p>` : ''}<small>The app gets your Discord name, picture and email. It can't read your messages or servers.</small></div>
   <div class="art"><svg viewBox="0 0 400 300" aria-hidden="true"><g fill="none" stroke="#1d1c1a" stroke-width="30"><circle cx="118" cy="150" r="78"/><circle cx="282" cy="150" r="78"/></g><g stroke="#b3281b" stroke-width="7"><path d="M282 34v76M282 190v76M166 150h76M322 150h76"/></g><circle cx="282" cy="150" r="9" fill="#b3281b"/></svg></div></div>`);
 }
+const summary = c => { const d = clean(c.data, R), x = derive(d, R); return { id: c.id, owner_id: me.id, campaign_id: c.campaign_id, codename: c.codename, skillset: d.skillset, level: d.cl, hp: x.hp, max_hp: x.max, ac: x.ac }; };
+const myAgents = async () => (await ask(db.from('characters').select('id, campaign_id, codename, data').eq('owner_id', me.id).order('created_at'))).map(summary);
+const agentLine = (p, sub, btns) => `<div class="li"><div><b>${esc(p.codename)}</b><br><small>${esc([p.skillset, p.level && 'Clearance Level ' + p.level, sub].filter(Boolean).join(', '))}</small></div>${p.max_hp ? `<span>HP ${p.hp} / ${p.max_hp}, AC ${p.ac}</span>` : ''}${btns}</div>`;
 async function home() {
-  const n = ++turn, rows = await ask(db.from('campaign_members').select('role, campaigns(id, name)').eq('user_id', me.id).order('joined_at')); if (n !== turn) return;
-  S = { at: 'home' };
-  show(top('') + `<main><h1>Your campaigns</h1><div class="cols"><section>${rows.length ? rows.map(r => `<div class="li"><div><b>${esc(r.campaigns.name)}</b><br><small>${r.role === 'sm' ? 'You are the Spy Master' : 'You are a player'}</small></div>${b('open', r.campaigns.id, 'Open', 'go')}</div>`).join('') : '<p>You\'re not in a campaign yet. Enter a code from your Spy Master, or start your own.</p>'}</section>
+  const n = ++turn, [rows, own] = await Promise.all([ask(db.from('campaign_members').select('role, campaigns(id, name)').eq('user_id', me.id).order('joined_at')), myAgents()]); if (n !== turn) return;
+  S = { at: 'home' }; const where = p => { const r = rows.find(r => r.campaigns.id === p.campaign_id); return r ? 'in ' + r.campaigns.name : 'not in a campaign'; };
+  show(top('') + `<main><div class="cols" style="margin-top:0"><section><h1>Your agents</h1><div style="margin:12px 0 40px">${own.map(p => agentLine(p, where(p), b('agent', p.id, 'Open sheet'))).join('') || '<p>You don\'t have an agent yet. You can build one now and bring it into a campaign later.</p>'}<p style="margin-top:14px">${b('new', '', 'Create an agent', own.length ? '' : 'go')}</p></div>
+  <h1>Your campaigns</h1><div style="margin-top:12px">${rows.map(r => `<div class="li"><div><b>${esc(r.campaigns.name)}</b><br><small>${r.role === 'sm' ? 'You are the Spy Master' : 'You are a player'}</small></div>${b('open', r.campaigns.id, 'Open', 'go')}</div>`).join('') || '<p>You\'re not in a campaign yet. Enter a code from your Spy Master, or start your own.</p>'}</div></section>
   <aside><h2>Join a campaign</h2><form data-f="join"><label class="f"><span>Code from your Spy Master</span><input id="code" autocomplete="off" maxlength="20" required></label><p style="margin-top:10px"><button class="go">Join</button></p></form>
   <h2 style="margin-top:32px">Start a campaign</h2><form data-f="make"><label class="f"><span>Campaign name</span><input id="cname" maxlength="80" required></label><p style="margin-top:10px"><button>Start as Spy Master</button></p></form></aside></div></main>`);
 }
 async function campaign(id, keep) {
-  const n = ++turn, [c, members, party, code] = await Promise.all([ask(db.from('campaigns').select('id, name').eq('id', id).maybeSingle()), ask(db.from('campaign_members').select('user_id, role, profiles(name)').eq('campaign_id', id).order('joined_at')), ask(db.rpc('campaign_party', { cid: id })).catch(() => []), ask(db.from('campaign_codes').select('code').eq('campaign_id', id).maybeSingle())]);
-  if (n !== turn) return; if (!c) { toast("That campaign doesn't exist, or you're not in it"); return go('#'); }
+  const n = ++turn, [c, members, party, code, lib] = await Promise.all([ask(db.from('campaigns').select('id, name').eq('id', id).maybeSingle()), ask(db.from('campaign_members').select('user_id, role, profiles(name)').eq('campaign_id', id).order('joined_at')), ask(db.rpc('campaign_party', { cid: id })).catch(() => []), ask(db.from('campaign_codes').select('code').eq('campaign_id', id).maybeSingle()), myAgents()]);
+  if (n !== turn) return; if (S.id !== id) ui.give = null; if (!c) { toast("That campaign doesn't exist, or you're not in it"); return go('#'); }
   const sm = members.some(m => m.user_id === me.id && m.role === 'sm'), k = code?.code; S = { at: 'camp', id, sm, code: k, name: c.name };
-  const line = (p, mine) => `<div class="li"><div><b>${esc(p.codename)}</b><br><small>${esc([p.skillset, p.level && 'Clearance Level ' + p.level, !mine && p.player].filter(Boolean).join(', '))}</small></div>${p.max_hp ? `<span>HP ${p.hp} / ${p.max_hp}, AC ${p.ac}</span>` : ''}${mine || sm ? b('agent', p.id, mine ? 'Open sheet' : 'View sheet') : ''}</div>`;
-  const own = party.filter(p => p.owner_id === me.id), rest = party.filter(p => p.owner_id !== me.id);
-  const yours = `<div style="margin-bottom:34px"><h2>Your agents</h2>${own.map(p => line(p, 1)).join('') || `<p style="margin:10px 0">${sm ? 'Make an agent to try out the builder, or to keep one ready for a one-shot. Your players will see it in the team list.' : 'You don\'t have an agent here yet.'}</p>`}<p style="margin-top:14px">${b('new', id, 'Create an agent', own.length || sm ? '' : 'go')}</p></div>`;
+  const players = members.filter(m => m.role !== 'sm'), giving = sm && ui.give;
+  const line = (p, mine) => agentLine(p, mine ? '' : p.player, (mine && sm ? b('give', p.id, giving === p.id ? 'Cancel' : 'Give to a player') : '') + (mine || sm ? b('agent', p.id, mine ? 'Open sheet' : 'View sheet') : '')) + (mine && giving === p.id ? `<div class="todo">${players.length ? `<label class="f" style="margin:0"><span>Who gets ${esc(p.codename)}?</span><select id="to" style="color:var(--ink)">${opts(players.map(m => [m.user_id, m.profiles?.name || 'Player']), '')}</select></label><div class="row" style="margin-top:10px">${b('handover', p.id, 'Give it to them')}${b('handcopy', p.id, 'Give a copy, keep mine')}</div>` : 'No players have joined yet. Share your join code first.'}</div>` : '');
+  const free = lib.filter(p => !p.campaign_id), own = party.filter(p => p.owner_id === me.id), rest = party.filter(p => p.owner_id !== me.id);
+  const yours = `<div style="margin-bottom:34px"><h2>${sm ? 'Your premades' : 'Your agents'}</h2>${own.map(p => line(p, 1)).join('') || `<p style="margin:10px 0">${sm ? 'Build premade agents here, then give them to players. Players don\'t see them until you do.' : 'You don\'t have an agent here yet.'}</p>`}<p style="margin-top:14px">${b('new', id, sm ? 'Create a premade' : 'Create an agent', own.length || sm ? '' : 'go')}</p>${free.length ? `<h3>Not in a campaign</h3>${free.map(p => agentLine(p, '', b('bring', p.id, 'Bring in'))).join('')}` : ''}</div>`;
   const team = `<div style="margin-bottom:34px"><h2>${sm ? 'Players\' agents' : 'The rest of the team'}</h2>${rest.map(p => line(p)).join('') || `<p style="margin-top:10px">${sm ? 'No agents yet. Share the code, and they\'ll appear here as players create them.' : 'No one else has made an agent yet.'}</p>`}</div>`;
   show(top('') + `<main><h1>${esc(c.name)}</h1><div class="cols"><section>${sm ? team + yours : yours + team}</section>
   <aside>${k ? `<div class="code"><small>Join code</small><b>${esc(k.slice(0, 4))}-${esc(k.slice(4))}</b><div class="row">${b('link', k, 'Copy invite link')}${b('newcode', id, 'New code')}</div></div>` : ''}<h3>People</h3>${members.map(m => `<div class="li"><div>${esc(m.profiles?.name)}<br><small>${m.role === 'sm' ? 'Spy Master' : 'Player'}</small></div>${sm && m.role !== 'sm' ? b('kick', m.user_id, 'Remove', 'txt') : ''}</div>`).join('')}<p style="margin-top:14px">${sm ? b('delcamp', id, 'Delete campaign', 'txt') : b('leave', id, 'Leave campaign', 'txt')}</p></aside></div></main>`, keep);
@@ -40,8 +45,8 @@ async function campaign(id, keep) {
 async function agent(id, edit) {
   const n = ++turn, c = await ask(db.from('characters').select('id, campaign_id, owner_id, codename, data, updated_at').eq('id', id).maybeSingle()); if (n !== turn) return;
   if (!c) { toast("That sheet doesn't exist, or you can't see it"); return go('#'); }
-  const mine = c.owner_id === me.id, note = mine ? await ask(db.from('character_notes').select('body').eq('character_id', id).maybeSingle()) : null; if (n !== turn) return;
-  S = { at: 'agent', id, cid: c.campaign_id, mine, name: c.codename, d: clean(c.data, R), stamp: c.updated_at, notes: note?.body || '', edit: mine && edit, status: 'Saved' }; ui.find = ''; ui.open = {}; ui.hp = ''; draw(); if (ui.toGear) { ui.toGear = false; $('#shop')?.scrollIntoView(); }
+  const mine = c.owner_id === me.id, [note, camps] = mine ? await Promise.all([ask(db.from('character_notes').select('body').eq('character_id', id).maybeSingle()), ask(db.from('campaign_members').select('role, campaigns(id, name)').eq('user_id', me.id).order('joined_at'))]) : [null, []]; if (n !== turn) return;
+  S = { at: 'agent', id, cid: c.campaign_id, mine, camps, name: c.codename, d: clean(c.data, R), stamp: c.updated_at, notes: note?.body || '', edit: mine && edit, status: 'Saved' }; ui.find = ''; ui.open = {}; ui.hp = ''; draw(); if (ui.toGear) { ui.toGear = false; $('#shop')?.scrollIntoView(); }
 }
 function draw(keep) { show(S.edit ? builder() : sheet(), keep); }
 
@@ -64,7 +69,7 @@ async function save() {
 }
 async function flush() { for (let i = 0; i < 40 && (dirty || busy) && !S.stale; i++) { await save(); await new Promise(r => setTimeout(r, busy ? 100 : 20)); } return !dirty; }
 addEventListener('beforeunload', e => { if ((dirty || busy) && !S.stale) { save(); e.preventDefault(); } });
-const tail = () => `<a href="#c=${S.cid}">Back to campaign</a>`;
+const tail = () => (S.cid ? `<a href="#c=${S.cid}">Back to campaign</a>` : '<a href="#">Back to your agents</a>');
 const stateLine = () => (S.mine ? `<small id="status" class="${/^(Not|This)/.test(S.status) ? 'bad' : ''}">${S.status}</small>` : '<small>Read-only</small>');
 
 /* The sheet */
@@ -110,7 +115,7 @@ function sheet() {
   <aside style="order:${innerWidth < 821 ? -1 : 0}"><div class="vit" style="margin-top:0"><div><small>HP</small><b>${x.hp} / ${x.max}</b></div><div><small>AC</small><b>${x.ac}</b></div><div><small>Speed</small><b>${x.speed} yd</b></div><div><small>Spycraft</small><b>${x.spLeft} / ${x.sp}</b></div><div><small>Initiative</small><b>${sign(x.init)}</b></div></div>
   ${s.tmp ? `<p class="good">${s.tmp} temporary HP</p>` : ''}${S.mine ? `<div class="row"><input id="amt" type="number" min="1" max="99" value="${ui.amt || 1}" aria-label="Amount" style="width:76px">${b('hp', 'dmg', 'Damage')}${b('hp', 'heal', 'Heal')}${b('hp', 'tmp', 'Temp HP')}</div>` : ''}
   <h3>Saving throws</h3><div class="ab">${AB.map((a, i) => `<div><small>${a}</small><b>${sign(x.saves[i])}</b></div>`).join('')}</div>
-  ${S.mine ? `<h3>Rests and missions</h3><div class="row">${b('rest', 'short', 'Short rest, 1 hour')}${b('rest', 'long', 'Long rest')}${b('rest', 'phase', 'New phase')}${b('rest', 'mission', 'New mission')}</div><small>A short rest gives back 1 Spycraft Point. A long rest restores all HP and points. A new mission refills everything else.</small>` : ''}</aside></div></main>`;
+  ${S.mine ? `<h3>Rests and missions</h3><div class="row">${b('rest', 'short', 'Short rest, 1 hour')}${b('rest', 'long', 'Long rest')}${b('rest', 'phase', 'New phase')}${b('rest', 'mission', 'New mission')}</div><small>A short rest gives back 1 Spycraft Point. A long rest restores all HP and points. A new mission refills everything else.</small><h3>Campaign</h3><select id="camp" aria-label="Campaign" style="width:100%">${opts([['', 'Not in a campaign'], ...S.camps.map(r => [r.campaigns.id, r.campaigns.name])], S.cid || '')}</select><small>${S.cid ? 'This campaign\'s Spy Master can read this sheet.' : 'Only you can see this sheet.'}</small>` : ''}</aside></div></main>`;
 }
 
 /* The builder */
@@ -162,13 +167,16 @@ const A = {
   in: async () => { const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
   out: async () => { if (S.at === 'agent' && !(await flush()) && !confirm('Your last change hasn\'t been saved. Log out anyway?')) return; dirty = false; await db.auth.signOut(); },
   open: x => go('#c=' + x), agent: x => go('#a=' + x),
-  new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); const r = await ask(db.from('characters').insert({ campaign_id: x, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
+  new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); const r = await ask(db.from('characters').insert({ campaign_id: x || null, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
   link: async x => { const u = `${location.origin}/?join=${x}`; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { prompt('Copy this link', u); } },
   newcode: x => sure('Make a new code? The old code and invite link will stop working.', async () => { await ask(db.rpc('reset_join_code', { cid: x })); await campaign(x, true); }),
-  kick: x => sure('Remove this player? Their agents stop showing here until they rejoin.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
-  leave: x => sure('Leave this campaign? You\'ll need the code to come back.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
-  delcamp: async x => { const t = prompt(`This permanently deletes the campaign and every agent in it. Type its name to confirm: ${S.name}`); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
-  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; await ask(db.from('characters').delete().eq('id', x)); go('#c=' + c); }),
+  kick: x => sure('Remove this player? They keep their agents, which leave this campaign with them.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
+  leave: x => sure('Leave this campaign? You keep your agents, and you\'ll need the code to come back.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
+  delcamp: async x => { const t = prompt(`This permanently deletes the campaign. Players keep their agents. Type its name to confirm: ${S.name}`); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
+  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; await ask(db.from('characters').delete().eq('id', x)); go(c ? '#c=' + c : '#'); }),
+  give: x => { ui.give = ui.give === x ? null : x; return campaign(S.id, true); },
+  handover: x => hand(x, false), handcopy: x => hand(x, true),
+  bring: async x => { await ask(db.from('characters').update({ campaign_id: S.id }).eq('id', x).select('id')); toast('Your agent is in this campaign now'); await campaign(S.id, true); },
   edit: async () => { if (await flush()) go('#e=' + S.id); }, done: async () => { if (await flush()) go('#a=' + S.id); },
   tab: x => { ui.tab = x; ui.find = ''; draw(true); }, inf: x => { ui.open[x] = !ui.open[x]; draw(true); },
   use: x => used(x, 1), unuse: x => used(x, -1), mag: x => { st().mags = Math.max(0, st().mags + +x); changed(); }, spend: x => { st().sp += MANEUVERS[x]; toast(`${x}: ${MANEUVERS[x]} Spycraft spent`); changed(); },
@@ -186,12 +194,13 @@ const A = {
   inc: x => { const d = S.d, y = derive(d, R); if (y.incLeft > 0 && y.st[x] < 18 && d.inc[x] < 4) d.inc[x]++; else d.inc[x] = 0; changed(); },
 };
 function gear(t, n) { const d = S.d, k = SHOP[t].key; if (t === 'Armor') { if (n === 'Riot shield') d.shield = !d.shield; else d.armor = d.armor === n ? '' : n; } else d[k] = d[k].includes(n) ? d[k].filter(v => v !== n) : [...d[k], n]; changed(); }
+async function hand(id, copy) { const t = $('#to'), who = t.selectedOptions[0].text; if (!copy && !confirm(`Give this agent to ${who}? It becomes theirs, and only they can edit it.`)) return; await ask(db.rpc('give_character', { chid: id, player: t.value, keep_mine: copy })); ui.give = null; toast(copy ? `${who} has a copy` : `${who} has the agent now`); await campaign(S.id, true); }
 const run = async f => { try { await f(); } catch (e) { toast(e.message); } };
 document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) run(() => A[t.dataset.a](t.dataset.x)); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, btn = f.querySelector('button'); btn.disabled = true; run(async () => { try { if (f.dataset.f === 'item') { if (S.d.items.length >= 60) throw new Error('That\'s the limit of 60 items'); S.d.items.push({ n: $('#itn').value.trim() || 'Item', q: 1, t: $('#itt').value.trim() }); changed(); } else if (f.dataset.f === 'join') go('#c=' + (await ask(db.rpc('join_campaign', { join_code: $('#code').value })))); else go('#c=' + (await ask(db.rpc('create_campaign', { campaign_name: $('#cname').value })))); } finally { btn.disabled = false; } }); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'shopfind') { ui.shopFind = t.value; const c = t.selectionStart; $('#shop').innerHTML = shop(derive(S.d, R)); $('#shopfind').focus(); try { $('#shopfind').setSelectionRange(c, c); } catch { /* not supported on this input type */ } } else if (t.id === 'find') { ui.find = t.value; $('#body').innerHTML = body(); } else if (t.id === 'notes') { S.notes = t.value; S.noteDirty = true; changed(false); } else if (t.dataset.t && /^(name|real|covers)$/.test(t.dataset.t)) { if (t.dataset.t === 'name') S.name = t.value; else S.d[t.dataset.t] = t.value; changed(false); } });
 document.addEventListener('change', e => {
-  const t = e.target, d = S.d, f = t.dataset.c || t.dataset.t; if (t.dataset.as && d) { assign(d, +t.dataset.as, +t.value); return changed(); } if (!f || !d || /^(real|covers)$/.test(f)) return;
+  const t = e.target, d = S.d, f = t.dataset.c || t.dataset.t; if (t.id === 'camp' && d) { const to = t.value || null; return run(async () => { try { if (!(await flush())) throw new Error('Wait until the sheet has saved'); const rows = await ask(db.from('characters').update({ campaign_id: to }).eq('id', S.id).select('id')); if (!rows.length) throw new Error('That didn\'t work. Reload the page'); S.cid = to; toast(to ? 'Moved into the campaign' : 'Taken out of the campaign'); } finally { draw(true); } }); } if (t.dataset.as && d) { assign(d, +t.dataset.as, +t.value); return changed(); } if (!f || !d || /^(real|covers)$/.test(f)) return;
   if (f === 'name') { if (!S.name.trim()) S.name = 'Agent'; } else if (f === 'skillset') { const keep = clean({ ...d, skillset: t.value, specs: [], feats: [], skills: [], hpRoll: 0, hpRolled: 0 }, R), x = derive(keep, R); if (!x.freeKits.includes(keep.kit)) keep.kit = t.value === 'Tech Operative' ? 'Hacking rig' : x.freeKits[0]; S.d = keep; }
   else if (f === 'cl') d.cl = +t.value; else if (f === 'hpRoll') d.hpRoll = t.value ? Math.min(36, Math.max(3, Math.round(+t.value) || 3)) : 0; 
   else if (f === 'kit') { d.kit = t.value; d.kits = d.kits.filter(k => k !== t.value); } else if (t.dataset.c) d[f] = t.checked ? [...d[f], t.value] : d[f].filter(v => v !== t.value); else d[f] = t.value;
@@ -206,7 +215,7 @@ async function route() {
 }
 A.retry = route;
 addEventListener('hashchange', route);
-addEventListener('focus', () => { if (S.at === 'camp') campaign(S.id, true).catch(() => {}); });
+addEventListener('focus', () => { if (S.at === 'camp' && !ui.give) campaign(S.id, true).catch(() => {}); });
 async function enter(user) {
   if (me?.id === user?.id) return; if (!user) { me = null; S = {}; return login(); }
   me = { id: user.id, name: 'Agent' }; try { me = (await ask(db.from('profiles').select('id, name, avatar_url').eq('id', user.id).maybeSingle())) || me; } catch { /* the name is cosmetic */ }

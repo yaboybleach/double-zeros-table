@@ -16,6 +16,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
   - A Spy Master's premades are hidden from players until they're given out.
   - Teammates see only codename, skillset, level, HP and AC.
   - Notes can be read only by the player who wrote them.
+- Agents built without logging in are kept in the browser's local storage (`dz-drafts`). They're copied to the player's account at their next login, then removed from the browser.
 - The key in `site/config.js` is Supabase's publishable key, which is meant to be public. Never commit a secret key or the database password.
 
 ## After changing the rules in Obsidian

@@ -7,16 +7,32 @@ const ui = { page: 1, card: null, find: '', open: {}, shop: 'Weapons', shopFind:
 const die = n => { const a = new Uint32Array(1), lim = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return 1 + (a[0] % n); };
 const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (e.hidden = true), 3500); };
 const ask = async q => { const { data, error } = await q; if (error) throw new Error(/fetch|network/i.test(error.message) ? "Can't reach the server. Check your connection" : error.message); return data; };
-const go = h => { if (location.hash === h) route(); else location.hash = h; };
+const go = h => { if ((location.hash || '#') === h) route(); else location.hash = h; };
 const b = (a, v, t, c = '', x = '') => `<button type="button" id="b-${esc(a + '-' + v).replace(/[^\w-]/g, '')}" data-a="${a}" data-x="${esc(v)}" class="${c}" ${x}>${t}</button>`;
 const opts = (l, v) => l.map(([k, t]) => `<option value="${esc(k)}" ${k == v ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const show = (h, keep) => { const id = document.activeElement?.id, y = scrollY; $('#app').innerHTML = h; if (keep) { scrollTo(0, y); if (id) document.getElementById(id)?.focus({ preventScroll: true }); } else scrollTo(0, 0); };
-const top = (left, right = '') => `<header><a href="#" style="color:inherit;text-decoration:none"><b>Double Zeros</b></a>${left}<span class="sp row">${right}${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : ''}<small>${esc(me.name)}</small>${b('out', 1, 'Log out', 'txt')}</span></header>`;
+const top = (left, right = '') => `<header><a href="#" style="color:inherit;text-decoration:none"><b>Double Zeros</b></a>${left}<span class="sp row">${right}${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : ''}<small>${esc(me.name)}</small>${me.guest ? b('in', 2, 'Log in', 'txt') : b('out', 1, 'Log out', 'txt')}</span></header>`;
+
+/* Guest drafts: agents built without an account. They live in this browser until the player logs in, then move to their account. */
+const GUEST = { id: 'guest', name: 'Guest', guest: true }, KEY = 'dz-drafts', cutNotes = t => (typeof t === 'string' ? t.slice(0, 19000) : '');
+const drafts = { all() { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } }, write(o) { try { if (Object.keys(o).length) localStorage.setItem(KEY, JSON.stringify(o)); else localStorage.removeItem(KEY); } catch { throw new Error('This browser is blocking storage, so drafts can\'t be saved. Log in to build an agent'); } }, put(id, c) { const o = this.all(); o[id] = c; this.write(o); }, drop(id) { const o = this.all(); delete o[id]; this.write(o); } };
+const draftList = () => Object.entries(drafts.all()).filter(([id, c]) => /^[0-9a-f-]{36}$/.test(id) && c && typeof c === 'object').map(([id, c]) => ({ id, codename: typeof c.name === 'string' ? c.name.slice(0, 60) : 'Agent', data: c.data, notes: cutNotes(c.notes), stamp: c.stamp, made: c.made }));
+async function adopt(cid) {
+  const work = async () => { let n = 0, id = null; for (const c of draftList()) {
+    const d = clean(c.data, R), row = await ask(db.from('characters').insert({ campaign_id: cid || null, codename: c.codename.trim() || 'Agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single());
+    drafts.drop(c.id); n++; id = row.id; if (c.notes) await ask(db.from('character_notes').upsert({ character_id: row.id, body: c.notes })); } return { n, id }; };
+  return navigator.locks ? navigator.locks.request('dz-adopt', work) : work(); // the lock stops two open tabs from both moving the same draft
+}
+function lobby() {
+  const l = draftList().map(summary), inv = sessionStorage.getItem('join'); S = { at: 'home' };
+  show(top('') + `<main><div class="cols" style="margin-top:0"><section><h1>Your agents</h1><div style="margin:12px 0">${l.map(p => agentLine(p, 'saved in this browser', b(p.todo ? 'finish' : 'agent', p.id, p.todo ? 'Finish building' : 'Open file', p.todo ? '' : 'go'))).join('') || '<p>You don\'t have an agent yet.</p>'}<p style="margin-top:14px">${b('new', '', l.length ? 'Create another agent' : 'Create an agent', l.length ? '' : 'go')}</p></div></section>
+  <aside><h2>${inv ? 'You\'ve been invited to a campaign' : 'Keep your agents'}</h2><p style="margin:10px 0 14px">${inv ? 'Log in to join it. Agents you built here come with you.' : 'These agents exist only in this browser, and clearing its data deletes them. Log in to move them to your account, play on any device and join a campaign.'}</p>${b('in', 1, 'Log in with Discord', 'go')}</aside></div></main>`);
+}
 
 /* Screens */
 function login(msg) {
   const inv = sessionStorage.getItem('join');
-  show(`<div class="login"><div><h1>Double Zeros</h1><p>${inv ? 'You\'ve been invited to a campaign. Log in to join it.' : 'Run campaigns and keep your agents in one place.'}</p>${b('in', 1, 'Log in with Discord', 'go')}${msg ? `<p class="bad">${esc(msg)}</p>` : ''}<small>The app gets your Discord name, picture and email. It can't read your messages or servers.</small></div>
+  show(`<div class="login"><div><h1>Double Zeros</h1><p>${inv ? 'You\'ve been invited to a campaign. Log in to join it.' : 'Run campaigns and keep your agents in one place.'}</p>${b('in', 1, 'Log in with Discord', 'go')}${b('guest', 1, 'Build an agent without logging in')}${msg ? `<p class="bad">${esc(msg)}</p>` : ''}<small>The app gets your Discord name, picture and email. It can't read your messages or servers. Agents you build without logging in move to your account when you do.</small></div>
   <div class="art"><svg viewBox="0 0 400 300" aria-hidden="true"><g fill="none" stroke="#1d1c1a" stroke-width="30"><circle cx="118" cy="150" r="78"/><circle cx="282" cy="150" r="78"/></g><g stroke="#b3281b" stroke-width="7"><path d="M282 34v76M282 190v76M166 150h76M322 150h76"/></g><circle cx="282" cy="150" r="9" fill="#b3281b"/></svg></div></div>`);
 }
 const summary = c => { const d = clean(c.data, R), x = derive(d, R); return { todo: x.problems.length, id: c.id, owner_id: me.id, campaign_id: c.campaign_id, codename: c.codename, skillset: d.skillset, level: d.cl, hp: x.hp, max_hp: x.max, ac: x.ac }; };
@@ -42,11 +58,13 @@ async function campaign(id, keep) {
   show(top('') + `<main><h1>${esc(c.name)}</h1><div class="cols"><section>${sm ? team + yours : yours + team}</section>
   <aside>${k ? `<div class="code"><small>Join code</small><b>${esc(k.slice(0, 4))}-${esc(k.slice(4))}</b><div class="row">${b('link', k, 'Copy invite link')}${b('newcode', id, 'New code')}</div></div>` : ''}<h3>People</h3>${members.map(m => `<div class="li"><div>${esc(m.profiles?.name)}<br><small>${m.role === 'sm' ? 'Spy Master' : 'Player'}</small></div>${sm && m.role !== 'sm' ? b('kick', m.user_id, 'Remove', 'txt') : ''}</div>`).join('')}<p style="margin-top:14px">${sm ? b('delcamp', id, 'Delete campaign', 'txt') : b('leave', id, 'Leave campaign', 'txt')}</p></aside></div></main>`, keep);
 }
+function openSheet(id, o) { S = { at: 'agent', id, status: me.guest ? 'Saved in this browser' : 'Saved', ...o }; ui.find = ''; ui.open = {}; ui.hp = ''; ui.card = null; if (ui.last !== id) ui.page = 1; ui.last = id; draw(); if (ui.toGear) { ui.toGear = false; $('#shop')?.scrollIntoView(); } }
 async function agent(id, edit) {
+  if (me.guest) { const c = draftList().find(c => c.id === id); if (!c) { toast("That agent isn't in this browser. Log in if it's in your account"); return go('#'); } ++turn; return openSheet(id, { cid: null, mine: true, camps: [], player: '', made: c.made, name: c.codename, d: clean(c.data, R), stamp: c.stamp, notes: c.notes, edit }); }
   const n = ++turn, c = await ask(db.from('characters').select('id, campaign_id, owner_id, codename, data, updated_at, created_at').eq('id', id).maybeSingle()); if (n !== turn) return;
   if (!c) { toast("That sheet doesn't exist, or you can't see it"); return go('#'); }
   const mine = c.owner_id === me.id, [note, camps] = mine ? await Promise.all([ask(db.from('character_notes').select('body').eq('character_id', id).maybeSingle()), ask(db.from('campaign_members').select('role, campaigns(id, name)').eq('user_id', me.id).order('joined_at'))]) : [null, []], player = mine ? me.name : (await ask(db.from('profiles').select('name').eq('id', c.owner_id).maybeSingle()))?.name || 'Player'; if (n !== turn) return;
-  S = { at: 'agent', id, cid: c.campaign_id, mine, camps, player, made: c.created_at, name: c.codename, d: clean(c.data, R), stamp: c.updated_at, notes: note?.body || '', edit: mine && edit, status: 'Saved' }; ui.find = ''; ui.open = {}; ui.hp = ''; ui.card = null; if (ui.last !== id) ui.page = 1; ui.last = id; draw(); if (ui.toGear) { ui.toGear = false; $('#shop')?.scrollIntoView(); }
+  openSheet(id, { cid: c.campaign_id, mine, camps, player, made: c.created_at, name: c.codename, d: clean(c.data, R), stamp: c.updated_at, notes: note?.body || '', edit: mine && edit });
 }
 function draw(keep) {
   const was = $('#stamp')?.textContent; show(S.edit ? builder() : sheet(), keep); drawCard();
@@ -63,6 +81,12 @@ function changed(redraw = true) { dirty = true; setStatus('Saving…'); clearTim
 const setStatus = t => { S.status = t; const e = $('#status'); if (e) { e.textContent = t; e.className = /^(Not|This)/.test(t) ? 'bad' : ''; } };
 async function save() {
   clearTimeout(timer); if (!dirty || busy || S.at !== 'agent' || !S.mine || S.stale) return; busy = true; dirty = false; const s = S;
+  if (me.guest) {
+    const old = drafts.all()[s.id]; busy = false;
+    if (!old || old.stamp !== s.stamp) { s.stale = true; return setStatus('This sheet was changed in another tab. Reload the page to continue'); }
+    try { const stamp = crypto.randomUUID(); drafts.put(s.id, { ...old, name: s.name, data: s.d, notes: s.notes, stamp }); s.stamp = stamp; setStatus('Saved in this browser'); } catch { dirty = true; setStatus('Not saved. This browser is blocking storage'); timer = setTimeout(save, 4000); }
+    return;
+  }
   try {
     const data = { ...s.d, card: card(s.d, derive(s.d, R)) }, rows = await ask(db.from('characters').update({ codename: s.name.trim() || 'Agent', data }).eq('id', s.id).eq('updated_at', s.stamp).select('updated_at'));
     if (!rows.length) { s.stale = true; if (S === s) setStatus('This sheet was changed in another tab. Reload the page to continue'); }
@@ -104,17 +128,32 @@ const item = i => { const o = ui.open[i.k]; return `<div class="it"><div class="
 
 /* The personnel file */
 // Any name on the file opens an index card with what it does. Cards come from entries(), so they always match the rules.
-const nm = (t, n, label) => `<button type="button" class="nm" id="n-${esc(t + n).replace(/\W/g, '')}" data-a="card" data-x="${esc(t + '|' + n)}">${label ?? n}</button>`;
+let pg = 1; // which page is being drawn, so the same name on two pages gets two ids
+const nm = (t, n, label) => `<button type="button" class="nm" id="n-${pg}${esc(t + n).replace(/\W/g, '')}" data-a="card" data-x="${esc(t + '|' + n)}">${label ?? n}</button>`;
 const box = (on, act, x, label) => (S.mine && act ? `<button type="button" class="ck" id="c-${esc(act + x).replace(/\W/g, '')}" data-a="${act}" data-x="${esc(x)}" role="checkbox" aria-checked="${!!on}" aria-label="${esc(label)}">${on ? '■' : ''}</button>` : `<span class="ck" role="img" aria-label="${esc(label)}: ${on ? 'yes' : 'no'}">${on ? '■' : ''}</span>`);
 // Spent uses are crossed off. Pressing an empty ring spends one, pressing a crossed one takes it back.
-function rings(left, max, act, key, what) { let h = ''; for (let i = 0; i < max; i++) { const spent = i >= left; h += S.mine ? `<button type="button" class="ring${spent ? ' x' : ''}" id="r-${esc(act + key + i).replace(/\W/g, '')}" data-a="${act}" data-x="${esc(key + '|' + (spent ? -1 : 1))}" aria-label="${esc(what)}: ${spent ? 'take back' : 'spend'} one">${spent ? '✕' : ''}</button>` : `<span class="ring${spent ? ' x' : ''}">${spent ? '✕' : ''}</span>`; } return `<span class="rings" role="group" aria-label="${esc(what)}, ${left} of ${max} left">${h}</span>`; }
+function rings(left, max, act, key, what) { let h = ''; for (let i = 0; i < max; i++) { const spent = i >= left; h += S.mine ? `<button type="button" class="ring${spent ? ' x' : ''}" id="r-${pg}${esc(act + key + i).replace(/\W/g, '')}" data-a="${act}" data-x="${esc(key + '|' + (spent ? -1 : 1))}" aria-label="${esc(what)}: ${spent ? 'take back' : 'spend'} one">${spent ? '✕' : ''}</button>` : `<span class="ring${spent ? ' x' : ''}">${spent ? '✕' : ''}</span>`; } return `<span class="rings" role="group" aria-label="${esc(what)}, ${left} of ${max} left">${h}</span>`; }
 const usesOf = (key, max, what) => rings(Math.max(0, max - (S.d.state.used[key] || 0)), max, 'ring', key, what);
 const ink = (f, v, max, ph = '') => (S.mine ? `<input class="ink" id="f-${f.replace(/\W/g, '')}" data-ink="${f}" maxlength="${max}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph || f)}" autocomplete="off">` : `<span class="ink">${esc(v)}</span>`);
 const field = (label, v, span = 1) => `<div class="s${span}"><div class="ln">${v || '&nbsp;'}</div><div class="lbl">${label}</div></div>`;
 const badge = () => 1000 + (parseInt(S.id.slice(0, 8), 16) % 9000);
 const head = (t, n = '') => `<h2 class="sec">${t}${n ? ` <small>${n}</small>` : ''}</h2>`;
 
+// Everything an agent can do in a fight. A class feature goes under the kind of action its own rules text names.
+const KIND = [['bonus', /as a bonus action|\(bonus action\)/i], ['react', /\ba reaction\b/i], ['act', /as an action|use your (attack )?action|after an aim action/i], ['also', /attack|damage|downed|initiative|reload|\bhit\b|\bshot\b|enemy|extra action|smoke|gadget|disable/i]];
+const kindOf = t => KIND.find(([, r]) => r.test(t.replace(/<[^>]*>/g, '')))?.[0];
+function combat(x) {
+  const d = S.d, mine = k => x.features.filter(f => kindOf(f.text) === k).map(f => `<div class="rw own">${nm('Abilities', f.n)}${f.uses.map(u => `<span class="us">${usesOf(u.key, u.max, f.n)}<small>/${u.per}</small></span>`).join('')}</div>`).join(''), std = o => Object.keys(o).map(n => `<div class="rw">${nm('Combat', n)}</div>`).join('');
+  const also = mine('also'), gad = d.gadgets.map(n => { const u = parseInt(R.gadget[n].Uses, 10); return `<div class="rw">${nm('Gear', n)}<span>${u ? usesOf('gadget/' + n, u, n) : '<small>unlimited</small>'}</span></div>`; }).join('');
+  return `${head('Section III — Combat', 'one action, one bonus action and your movement each turn')}
+  <table class="wt"><thead><tr><th>Weapon</th><th>To hit</th><th>Damage</th><th>Range</th><th>Mag</th><th>Properties</th></tr></thead><tbody>${x.weapons.map(({ n, w, hit, dmg }) => `<tr><td>${nm('Combat', n)}</td><td data-l="To hit">${sign(hit)}</td><td data-l="Damage">${dmg}</td><td data-l="Range">${w.Range}</td><td data-l="Mag">${w.Mag || '—'}</td><td>${w.Properties}</td></tr>`).join('') || '<tr><td colspan="6"><small>No weapons drawn from the armory.</small></td></tr>'}</tbody></table>
+  <div class="row ammo"><span class="row"><span class="lbl">Spare mags</span>${rings(x.mags, x.caps.m, 'mags', 'm', 'Spare magazines')}</span><span class="row"><span class="lbl">${nm('Gear', 'First aid kit', 'First aid')}</span>${usesOf('firstaid', 3, 'First aid kit')}</span>${x.medkit ? `<span class="row"><span class="lbl">${nm('Gear', 'MedKit')}</span>${usesOf('medkit', 10, 'MedKit')}</span>` : ''}</div>
+  <div class="g3"><div><div class="rw th"><span>Actions</span></div>${mine('act')}${std(R.act)}</div><div><div class="rw th"><span>Bonus actions</span></div>${mine('bonus')}${std(R.bonus)}</div>
+  <div><div class="rw th"><span>Reactions</span></div>${mine('react') || '<div class="rw"><small>None from your training.</small></div>'}<div class="rw th gap"><span>Gadgets</span><span>Uses</span></div>${gad || '<div class="rw"><small>None carried.</small></div>'}${also ? `<div class="rw th gap"><span>Also in a fight</span></div>${also}` : ''}</div></div>
+  <div><div class="rw th"><span>Spycraft maneuvers</span><span>max ${x.sp} at CL${d.cl}</span></div><div class="big">${rings(x.spLeft, x.sp, 'sp', 'sp', 'Spycraft Points')}</div><div class="mans">${[1, 2, 3].map(c => `<p><b>${c} pt</b> ${Object.keys(MANEUVERS).filter(n => MANEUVERS[n] === c).map(n => nm('Abilities', n)).join(' · ')}</p>`).join('')}</div></div>`;
+}
 function page1(x) {
+  pg = 1;
   const d = S.d, s = d.state, mark = x.dead ? 'K.I.A.' : !x.hp ? 'Agent down' : S.mine && x.problems.length ? 'Pending' : d.cl === 10 ? 'Double zero' : 'Confidential', made = new Date(S.made || Date.now());
   const v = [['HP max', x.max, 'Physical only', 'Hit points'], ['HP now', x.hp, s.tmp ? `+${s.tmp} temporary` : 'MedKit or long rest', 'Hit points'], ['Armor Class', x.ac, d.armor || '10 + DEX', 'Armor Class'], ['Downed HP', x.hp ? x.ac : x.downLeft, x.hp ? '= AC when downed' : 'Then it\'s over', 'Downed HP'], ['Speed', x.speed + ' yd', 'Yards per round', 'Speed'], ['Initiative', sign(x.init), 'd20 + DEX', 'Initiative']];
   return `<article class="paper" data-n="1"><div class="top"><div><b class="c00">C00-<span class="f">${badge()}-${d.skillset[0]}</span></b><p>EXEMPT from automatic declassification<br>E.O. 11652, Sec. 5(E)(2) · Detachment ${ink('det', d.det, 24, 'unassigned')}</p></div><div class="stamp${x.hp ? '' : ' dn'}">${mark}</div></div>
@@ -125,36 +164,34 @@ function page1(x) {
   <small>Evaluation: ${d.method === 'buy' ? 'point buy.' : d.rolls ? `rolled in the app, ${d.rolls.map(total).join(', ')}. ${d.rolled === 1 ? 'First set of rolls.' : `Set ${d.rolled} of rolls.`}` : "entered by hand from the player's own dice."}</small>
   ${head('Section II — Physical condition')}
   <div class="g6">${v.map(([k, val, note, e]) => `<div class="cell vi${k === 'HP now' && x.hp <= x.max / 3 ? ' low' : ''}">${nm('Profile', e, k)}<div class="val">${val}</div><small>${esc(note)}</small></div>`).join('')}</div>
-  ${S.mine ? `<div class="row act"><input id="amt" type="number" inputmode="numeric" min="1" max="99" value="${ui.amt || 1}" aria-label="Amount of HP">${b('hp', 'dmg', 'Take damage')}${b('hp', 'heal', 'Heal')}${b('hp', 'tmp', 'Temporary HP')}${x.bleed ? b('bleed', 1, `End of round: bleed ${x.bleed}`, 'go') : ''}</div>` : ''}
-  <div class="g2"><div><div class="lbl">Wounds · bleed 1d4, vital 1d6</div><div class="wr wh"><span>Location</span><span>Vital</span><span>Bleed</span><span></span></div>
-  ${s.wounds.map((w, i) => `<div class="wr">${S.mine ? `<input class="ink" id="w-${i}" data-wound="${i}" maxlength="40" value="${esc(w.l)}" aria-label="Where wound ${i + 1} is" placeholder="where?">` : `<span class="ink">${esc(w.l)}</span>`}${box(w.v, 'wv', i, 'Vital wound')}${S.mine ? `<input class="ink num" id="wb-${i}" data-bleed="${i}" type="number" min="0" max="6" value="${w.b}" aria-label="Bleed each round">` : `<span class="ink">${w.b}</span>`}${S.mine ? b('wx', i, '✕', 'mini', 'aria-label="Remove this wound"') : ''}</div>`).join('') || [1, 2].map(() => '<div class="wr"><span class="ink"></span><span class="ck"></span><span class="ink"></span><span></span></div>').join('')}
-  ${S.mine ? `<div class="row act">${b('wa', 4, '+ Wound, roll 1d4')}${b('wa', 6, '+ Vital, roll 1d6')}</div>` : ''}</div>
-  <div><div class="lbl">Conditions</div><div class="conds">${CONDITIONS.map(c => `<span>${box(x.conds.has(c), /Bleeding|Downed/.test(c) ? '' : 'cond', c, c)}${nm('Combat', c)}</span>`).join('')}</div><div class="lbl" style="margin-top:14px">Spycraft Points · max ${x.sp} at CL${d.cl}</div><div class="big">${rings(x.spLeft, x.sp, 'sp', 'sp', 'Spycraft Points')}</div></div></div>
-  ${head('Section III — Skills', '■ = proficient · ★ = expertise')}
+  ${S.mine ? `<div class="row act"><input id="amt" type="number" inputmode="numeric" min="1" max="99" value="${ui.amt || 1}" aria-label="Amount of HP">${b('hp', 'dmg', 'Take damage')}${b('hp', 'heal', 'Heal')}${b('hp', 'tmp', 'Temporary HP')}${s.tmp ? b('notmp', 1, `Clear ${s.tmp} temporary`) : ''}<span class="row sp">${b('wa', 4, '+ Wound 1d4')}${b('wa', 6, '+ Vital 1d6')}</span></div>` : ''}
+  <div class="conds line">${CONDITIONS.map(c => `<span>${box(x.conds.has(c), /Bleeding|Downed/.test(c) ? '' : 'cond', c, c)}${nm('Combat', c)}</span>`).join('')}</div>
+  ${s.wounds.length ? `<div class="wounds"><div class="wr wh"><span>Wound</span><span>Vital</span><span>Bleed</span><span></span></div>${s.wounds.map((w, i) => `<div class="wr">${S.mine ? `<input class="ink" id="w-${i}" data-wound="${i}" maxlength="40" value="${esc(w.l)}" aria-label="Where wound ${i + 1} is" placeholder="where?">` : `<span class="ink">${esc(w.l)}</span>`}${box(w.v, 'wv', i, 'Vital wound')}${S.mine ? `<input class="ink num" id="wb-${i}" data-bleed="${i}" type="number" min="0" max="6" value="${w.b}" aria-label="Bleed each round">` : `<span class="ink">${w.b}</span>`}${S.mine ? b('wx', i, '✕', 'mini', 'aria-label="Remove this wound"') : ''}</div>`).join('')}${S.mine && x.bleed ? `<div class="row act">${b('bleed', 1, `End of round: bleed ${x.bleed}`, 'go')}${b('patch', 1, x.medkit ? 'MedKit: stop the bleeding' : 'First aid: stop the bleeding')}</div>` : ''}</div>` : ''}
+  ${combat(x)}
+  ${head('Section IV — Skills', '■ = proficient · ★ = expertise')}
   <div class="skills">${Object.keys(SKILL).map(n => `<div><span class="ck">${x.expert.has(n) ? '★' : x.prof.has(n) ? '■' : ''}</span><span class="bn">${sign(x.skill(n))}</span>${nm('Skills', n)}<b>${AB[SKILL[n]]}</b></div>`).join('')}</div>
   <footer><div class="rel">APPROVED FOR RELEASE DATE: <span class="f">${made.getDate()} ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][made.getMonth()]} 1999</span></div><div class="pen">sheet 1 of 2</div></footer></article>`;
 }
 function page2(x) {
+  pg = 2;
   const d = S.d, C = R.cls[d.skillset], feat = n => x.features.find(f => f.n === n), T = [];
   const job = (cl, k, n) => { const f = n && feat(n); T.push(`<div class="tr"><div><b class="cl">CL${cl}</b>${f ? nm('Abilities', n) : `<span class="lbl">${k}</span>`}${f ? f.uses.map(u => `<span class="us">${usesOf(u.key, u.max, n)}<small>/${u.per}</small></span>`).join('') : ''}</div><p>${f ? f.text.replace(/<br>.*/, '').replace(/<[^>]*>/g, '').split('. ').slice(0, 2).join('. ').replace(/:$/, '. Press the name for the list.').replace(/([^.])$/, '$1.') + (f.extra ? ` <small>+${f.extra} from your Clearance Level.</small>` : '') : n === '' ? '' : '&nbsp;'}</p></div>`); };
   C.core.forEach(([l, n]) => job(l, 'Core feature', l <= d.cl ? n : null)); job(3, 'Specialization I', d.specs[0]); job(4, 'Feat', d.feats[0]); job(6, 'Specialization II', d.specs[1]); job(6, 'Feat', d.feats[1]); job(10, 'Feat', d.feats[2]); job(10, 'Capstone', d.cl >= 10 ? C.cap : null);
   const ln = (n, right) => `<div class="rw">${n}<span>${right}</span></div>`, pad = (l, n) => l.concat(Array(Math.max(0, n - l.length)).fill('<div class="rw">&nbsp;</div>')).join('');
-  const gad = d.gadgets.map(n => { const u = parseInt(R.gadget[n].Uses, 10); return ln(nm('Gear', n), u ? usesOf('gadget/' + n, u, n) : '<small>unlimited</small>'); });
   const spec = [...x.kits.map(k => ln(`${nm('Gear', k.n)}<small> ${k.stat} ${sign(k.mod)}${k.n === d.kit ? ', free' : ''}</small>`, k.max ? usesOf(k.key, k.max, k.n) : '<small>unlimited</small>')), ...d.special.map(n => ln(nm('Gear', n), '')), ...(d.shield ? [ln(nm('Gear', 'Riot shield'), '')] : [])];
   return `<article class="paper" data-n="2"><div class="title"><h1 style="font-size:clamp(20px,3.4vw,30px)">Field equipment &amp; tradecraft</h1><div class="stamp sm">Confidential</div></div>
-  ${head('Section IV — Loadout &amp; requisition')}
-  <div class="g4"><div class="s2"><div class="lbl">Tier</div><div class="conds" style="display:flex;gap:18px">${['Light', 'Medium', 'Heavy'].map(t => `<span><span class="ck">${t === x.tier ? '■' : ''}</span>${t}</span>`).join('')}</div></div>${field('Variant', nm('Gear', `${x.tier}, ${d.variant}`, d.variant))}${field('Personal req. pts', `${Math.min(x.spent, x.budget)} of ${x.budget} spent`)}${field('Armor · AC', `${d.armor ? nm('Gear', d.armor) : 'None'} · ${x.ac}`, 2)}${field('Weapons', `${d.weapons.length} of ${x.caps.w}`)}${field('From team pool', x.over ? x.over + ' pts' : 'none')}<div class="s4"><div class="lbl">Standard issue</div><div class="issue">${nm('Gear', 'Agency badge', 'Badge')} · ${nm('Gear', 'Team cellphone', 'Cellphone')} · ${nm('Gear', 'Agency briefcase', 'Briefcase')} · ${nm('Gear', 'Impounded car', 'Car')} · ${nm('Gear', 'Handheld radio', d.special.includes('Secure comms headset') ? 'Radio' : 'Radio (unsecured)')} · Glock 17${d.weapons.includes('Glock 17') ? '' : ' <small>(left in the armory)</small>'}<br>${nm('Gear', 'First aid kit', 'First aid')} ${usesOf('firstaid', 3, 'First aid kit')}</div></div></div>
-  <table class="wt"><thead><tr><th>Weapon</th><th>To hit</th><th>Damage</th><th>Range</th><th>Mag</th><th>Properties</th></tr></thead><tbody>${x.weapons.map(({ n, w, hit, dmg }) => `<tr><td>${nm('Combat', n)}</td><td data-l="To hit">${sign(hit)}</td><td data-l="Damage">${dmg}</td><td data-l="Range">${w.Range}</td><td data-l="Mag">${w.Mag || '—'}</td><td>${w.Properties}</td></tr>`).join('') || '<tr><td colspan="6"><small>No weapons drawn from the armory.</small></td></tr>'}</tbody></table>
-  <div class="row" style="gap:8px 22px"><span class="row"><span class="lbl">Spare mags</span>${rings(x.mags, x.caps.m, 'mags', 'm', 'Spare magazines')}</span>${x.medkit ? `<span class="row"><span class="lbl">${nm('Gear', 'MedKit')}</span>${usesOf('medkit', 10, 'MedKit')}</span>` : '<span class="row"><span class="lbl">MedKit</span><small>none carried</small></span>'}${S.mine && x.bleed ? b('patch', 1, x.medkit ? 'MedKit: stop the bleeding' : 'First aid: stop the bleeding', 'go') : ''}</div>
-  <div class="g2"><div><div class="rw th"><span>Gadgets</span><span>Uses</span></div>${pad(gad, 3)}</div><div><div class="rw th"><span>Special gear · toolkits</span><span>Charges</span></div>${pad(spec, 3)}</div></div>
+  ${head('Section V — Loadout &amp; requisition')}
+  <div class="g4"><div class="s2"><div class="lbl">Tier</div><div class="conds" style="display:flex;gap:18px">${['Light', 'Medium', 'Heavy'].map(t => `<span><span class="ck">${t === x.tier ? '■' : ''}</span>${t}</span>`).join('')}</div></div>${field('Variant', nm('Gear', `${x.tier}, ${d.variant}`, d.variant))}${field('Personal req. pts', `${Math.min(x.spent, x.budget)} of ${x.budget} spent`)}${field('Armor · AC', `${d.armor ? nm('Gear', d.armor) : 'None'} · ${x.ac}`, 2)}${field('Weapons', `${d.weapons.length} of ${x.caps.w}`)}${field('From team pool', x.over ? x.over + ' pts' : 'none')}<div class="s4"><div class="lbl">Standard issue</div><div class="issue">${nm('Gear', 'Agency badge', 'Badge')} · ${nm('Gear', 'Team cellphone', 'Cellphone')} · ${nm('Gear', 'Agency briefcase', 'Briefcase')} · ${nm('Gear', 'Impounded car', 'Car')} · ${nm('Gear', 'Handheld radio', d.special.includes('Secure comms headset') ? 'Radio' : 'Radio (unsecured)')} · Glock 17${d.weapons.includes('Glock 17') ? '' : ' <small>(left in the armory)</small>'} · ${nm('Gear', 'First aid kit', 'First aid')}</div></div></div>
+  <div class="g2"><div><div class="rw th"><span>Weapons · gadgets</span><span>In use on page 1</span></div>${pad([...x.weapons.map(w => ln(nm('Combat', w.n), '')), ...d.gadgets.map(n => ln(nm('Gear', n), ''))], 3)}</div><div><div class="rw th"><span>Special gear · toolkits</span><span>Charges</span></div>${pad(spec, 3)}</div></div>
   <div><div class="rw th"><span>Other items carried</span></div>${carried() || '<div class="rw">&nbsp;</div>'}</div>
   ${S.mine ? `<div class="row act">${b('edgear', 1, 'Visit the armory')}</div>` : ''}
-  ${head('Section V — Training record')}<div class="g2 trs">${T.join('')}</div>
-  ${head('Section VI — Cover identities &amp; contingencies')}<div class="cv cvh"><span>Alias</span><span>Nationality</span><span>Cover story</span></div>${d.aliases.map((a, i) => `<div class="cv">${ink(`a.${i}`, a.a, 60, 'Alias')}${ink(`n.${i}`, a.n, 40, 'Nationality')}${ink(`s.${i}`, a.s, 400, 'Cover story')}</div>`).join('')}
+  ${head('Section VI — Training record')}<div class="g2 trs">${T.join('')}</div>
+  ${head('Section VII — Cover identities &amp; contingencies')}<div class="cv cvh"><span>Alias</span><span>Nationality</span><span>Cover story</span></div>${d.aliases.map((a, i) => `<div class="cv">${ink(`a.${i}`, a.a, 60, 'Alias')}${ink(`n.${i}`, a.n, 40, 'Nationality')}${ink(`s.${i}`, a.s, 400, 'Cover story')}</div>`).join('')}
   <div class="memo"><div class="lbl">Contingencies · contacts · notes ${S.mine ? '<small>(your eyes only)</small>' : ''}</div>${S.mine ? `<textarea id="notes" rows="5" maxlength="19000" aria-label="Notes" placeholder="Contacts, suspicions, things to remember">${esc(S.notes)}</textarea>` : '<p class="redact" aria-label="Redacted"><i></i><i></i><i></i></p><small>Sealed by the agent. Their notes are private.</small>'}</div>
   <footer><div class="rel">REVIEWED BY HANDLER: <span class="f">H.O.</span></div><div class="pen">sheet 2 of 2</div></footer></article>`;
 }
 function page3(x) {
+  pg = 3;
   const all = entries(x), q = ui.find.trim().toLowerCase(), text = i => `${i.n} ${i.s} ${i.g} ${i.d.replace(/<[^>]*>/g, ' ')}`.toLowerCase();
   const l = q ? all.filter(i => text(i).includes(q)).sort((p, r) => r.n.toLowerCase().includes(q) - p.n.toLowerCase().includes(q)).slice(0, 40) : all.filter(i => i.t === 'Combat' && i.g !== 'Weapons' || /^Spycraft/.test(i.g)); let g = '', h = '';
   for (const i of l) { if (!q && i.g !== g) h += `<h3>${g = i.g}</h3>`; h += `<div class="rw">${nm(i.t, i.n)}<small>${i.s}</small></div>`; }
@@ -167,8 +204,8 @@ function drawCard() {
   e.innerHTML = `<div class="idx"><div class="row"><h2>${i.n}</h2>${b('uncard', 1, 'Close', 'txt sp')}</div><small>${i.g}${i.s ? ' · ' + i.s : ''}</small><p>${i.d}</p>${i.bt ? `<div class="row act">${i.bt}</div>` : ''}</div>`; if (!e.open) e.showModal();
 }
 function sheet() {
-  const d = S.d, x = derive(d, R), tabs = [[1, 'Personnel file'], [2, 'Equipment'], [3, 'Field manual']];
-  return top(tail(), stateLine()) + `<main class="desk"><div class="bar">${S.mine ? `${b('edit', 1, x.problems.length ? `Finish intake, ${x.problems.length} to go` : 'Amend file', x.problems.length ? 'go' : '')}<span class="row">${b('rest', 'short', 'Short rest')}${b('rest', 'long', 'Long rest')}${b('rest', 'phase', 'New phase')}${b('rest', 'mission', 'New mission')}</span><label class="row sp"><small>Assigned to</small><select id="camp">${opts([['', 'No campaign'], ...S.camps.map(r => [r.campaigns.id, r.campaigns.name])], S.cid || '')}</select></label>${S.cid ? '' : '<small>Only you can see this file.</small>'}` : `<small>You're reading ${esc(S.player)}'s file. Only they can change it.</small>`}</div>
+  const d = S.d, x = derive(d, R), tabs = [[1, 'Personnel file'], [2, 'Equipment & record'], [3, 'Field manual']];
+  return top(tail(), stateLine()) + `<main class="desk"><div class="bar">${S.mine ? `${b('edit', 1, x.problems.length ? `Finish intake, ${x.problems.length} to go` : 'Amend file', x.problems.length ? 'go' : '')}<span class="row">${b('rest', 'short', 'Short rest')}${b('rest', 'long', 'Long rest')}${b('rest', 'phase', 'New phase')}${b('rest', 'mission', 'New mission')}</span>${me.guest ? b('in', 3, 'Log in to keep this agent', 'sp') : `<label class="row sp"><small>Assigned to</small><select id="camp">${opts([['', 'No campaign'], ...S.camps.map(r => [r.campaigns.id, r.campaigns.name])], S.cid || '')}</select></label>`}${S.cid || me.guest ? '' : '<small>Only you can see this file.</small>'}` : `<small>You're reading ${esc(S.player)}'s file. Only they can change it.</small>`}</div>${me.guest ? '<p class="guest">This agent exists only in this browser until you log in.</p>' : ''}
   <div class="folder" data-p="${ui.page}"><div class="ftabs" role="tablist">${tabs.map(([n, t]) => `<button type="button" role="tab" id="p-${n}" data-a="page" data-x="${n}" aria-selected="${ui.page === n}">${t}</button>`).join('')}</div><div class="sheets">${page1(x)}${page2(x)}${page3(x)}</div></div></main>`;
 }
 
@@ -219,22 +256,24 @@ function builder() {
 const sure = (t, yes) => confirm(t) && yes();
 const st = () => S.d.state, used = (k, n) => { const u = st().used; u[k] = Math.max(0, (u[k] || 0) + n); if (!u[k]) delete u[k]; changed(); };
 const A = {
-  in: async () => { const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
+  guest: async () => { me = GUEST; if (draftList().length) return go('#'); await A.new(''); },
+  in: async () => { if (S.at === 'agent') await flush(); const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
   out: async () => { if (S.at === 'agent' && !(await flush()) && !confirm('Your last change hasn\'t been saved. Log out anyway?')) return; dirty = false; await db.auth.signOut(); },
   open: x => go('#c=' + x), agent: x => go('#a=' + x), finish: x => go('#e=' + x),
-  new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); const r = await ask(db.from('characters').insert({ campaign_id: x || null, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
+  new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); if (me.guest) { if (draftList().length >= 10) throw new Error('This browser can hold 10 drafts. Log in to make more'); const id = crypto.randomUUID(); drafts.put(id, { name: 'New agent', data: d, notes: '', stamp: id, made: Date.now() }); return go('#e=' + id); } const r = await ask(db.from('characters').insert({ campaign_id: x || null, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
   link: async x => { const u = `${location.origin}/?join=${x}`; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { prompt('Copy this link', u); } },
   newcode: x => sure('Make a new code? The old code and invite link will stop working.', async () => { await ask(db.rpc('reset_join_code', { cid: x })); await campaign(x, true); }),
   kick: x => sure('Remove this player? They keep their agents, which leave this campaign with them.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
   leave: x => sure('Leave this campaign? You keep your agents, and you\'ll need the code to come back.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
   delcamp: async x => { const t = prompt(`This permanently deletes the campaign. Players keep their agents. Type its name to confirm: ${S.name}`); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
-  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; await ask(db.from('characters').delete().eq('id', x)); go(c ? '#c=' + c : '#'); }),
+  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; if (me.guest) drafts.drop(x); else await ask(db.from('characters').delete().eq('id', x)); go(c ? '#c=' + c : '#'); }),
   give: x => { ui.give = ui.give === x ? null : x; return campaign(S.id, true); },
   handover: x => hand(x, false), handcopy: x => hand(x, true),
   bring: async x => { await ask(db.from('characters').update({ campaign_id: S.id }).eq('id', x).select('id')); toast('Your agent is in this campaign now'); await campaign(S.id, true); },
   edit: async () => { if (await flush()) go('#e=' + S.id); }, done: async () => { if (await flush()) go('#a=' + S.id); },
   page: x => { ui.page = +x; draw(true); document.querySelector('.folder')?.scrollIntoView({ block: 'start' }); }, card: x => { ui.card = x; drawCard(); }, uncard: () => $('#card').close(),
   ring: x => { const i = x.lastIndexOf('|'); used(x.slice(0, i), +x.slice(i + 1)); }, sp: x => { const s = st(), m = derive(S.d, R).sp; s.sp = Math.min(m, Math.max(0, s.sp + +x.split('|')[1])); changed(); }, mags: x => { st().mags = Math.max(0, st().mags + +x.split('|')[1]); changed(); },
+  notmp: () => { const n = st().tmp; st().tmp = 0; toast(`${n} temporary HP cleared`); changed(); },
   cond: x => { const s = st(); s.conds = s.conds.includes(x) ? s.conds.filter(c => c !== x) : [...s.conds, x]; changed(); },
   wa: x => { const s = st(); if (s.wounds.length >= 12) return toast('That\'s a lot of holes. Remove a healed wound first'); const n = die(+x); s.wounds.push({ l: '', v: +x === 6, b: n }); toast(`Bleed 1d${x}: ${n} each round`); changed(); },
   wv: x => { const w = st().wounds[x]; w.v = !w.v; changed(); }, wx: x => { st().wounds.splice(x, 1); changed(); },
@@ -273,22 +312,23 @@ document.addEventListener('change', e => {
 async function route() {
   if (!me) return login(); if (S.at === 'agent' && (dirty || busy) && !S.stale) await flush(); dirty = false; clearTimeout(timer);
   const m = location.hash.match(/^#([cae])=([0-9a-f-]{36})$/);
-  try { if (!m) await home(); else if (m[1] === 'c') await campaign(m[2]); else await agent(m[2], m[1] === 'e'); } catch (e) { show(`${top('')}<main><h1>That didn't load</h1><p style="margin:12px 0">${esc(e.message)}</p>${b('retry', 1, 'Try again', 'go')}</main>`); }
+  if (me.guest) { if (!m) return lobby(); if (m[1] === 'c') return login('Log in to open that campaign'); } try { if (!m) await home(); else if (m[1] === 'c') await campaign(m[2]); else await agent(m[2], m[1] === 'e'); } catch (e) { show(`${top('')}<main><h1>That didn't load</h1><p style="margin:12px 0">${esc(e.message)}</p>${b('retry', 1, 'Try again', 'go')}</main>`); }
 }
 A.retry = route;
 addEventListener('hashchange', route);
 addEventListener('focus', () => { if (S.at === 'camp' && !ui.give) campaign(S.id, true).catch(() => {}); });
 async function enter(user) {
-  if (me?.id === user?.id) return; if (!user) { me = null; S = {}; return login(); }
+  if (me?.id === user?.id || (!user && me?.guest)) return; if (me?.guest && S.at === 'agent') await flush(); if (me?.id === user?.id) return; if (!user) { me = null; S = {}; return login(); }
   me = { id: user.id, name: 'Agent' }; try { me = (await ask(db.from('profiles').select('id, name, avatar_url').eq('id', user.id).maybeSingle())) || me; } catch { /* the name is cosmetic */ }
-  const j = sessionStorage.getItem('join'); if (j) { sessionStorage.removeItem('join'); try { history.replaceState(null, '', '/#c=' + (await ask(db.rpc('join_campaign', { join_code: j })))); } catch (e) { toast(e.message); } }
+  S = {}; let cid = null; const j = sessionStorage.getItem('join'); if (j) { sessionStorage.removeItem('join'); try { cid = await ask(db.rpc('join_campaign', { join_code: j })); history.replaceState(null, '', '/#c=' + cid); } catch (e) { toast(e.message); } }
+  if (draftList().length) try { const { n, id } = await adopt(cid); if (n) { if (!cid) history.replaceState(null, '', n === 1 ? '/#a=' + id : '/'); toast(n === 1 ? 'Your agent is saved to your account' : `${n} agents are saved to your account`); } } catch (e) { toast(`Some agents are still only in this browser. ${e.message}`); }
   await route();
 }
 (async () => {
   const q = new URLSearchParams(location.search), err = q.get('error_description'); if (q.get('join')) sessionStorage.setItem('join', q.get('join').slice(0, 20));
   try { R = await (await fetch('/rules.json')).json(); } catch { $('#app').innerHTML = '<p class="wait">The rules didn\'t load. Refresh the page to try again.</p>'; return; }
   const { data } = await db.auth.getSession(); if (location.search) history.replaceState(null, '', '/' + location.hash);
-  if (data.session) await enter(data.session.user); else login(err);
+  if (data.session) await enter(data.session.user); else if (!err && !sessionStorage.getItem('join') && draftList().length) { me = GUEST; await route(); } else login(err);
   // Supabase warns against awaiting its own calls inside this callback, so the work is pushed out of it.
   db.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') setTimeout(() => enter(s?.user)); });
 })();

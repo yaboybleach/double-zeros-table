@@ -32,8 +32,9 @@ async function campaign(id, keep) {
   const sm = members.some(m => m.user_id === me.id && m.role === 'sm'), k = code?.code; S = { at: 'camp', id, sm, code: k, name: c.name };
   const line = (p, mine) => `<div class="li"><div><b>${esc(p.codename)}</b><br><small>${esc([p.skillset, p.level && 'Clearance Level ' + p.level, !mine && p.player].filter(Boolean).join(', '))}</small></div>${p.max_hp ? `<span>HP ${p.hp} / ${p.max_hp}, AC ${p.ac}</span>` : ''}${mine || sm ? b('agent', p.id, mine ? 'Open sheet' : 'View sheet') : ''}</div>`;
   const own = party.filter(p => p.owner_id === me.id), rest = party.filter(p => p.owner_id !== me.id);
-  show(top('') + `<main><h1>${esc(c.name)}</h1><div class="cols"><section>${sm ? '' : `<h2>Your agents</h2>${own.map(p => line(p, 1)).join('') || '<p style="margin:10px 0">You don\'t have an agent here yet.</p>'}<p style="margin:14px 0 34px">${b('new', id, 'Create an agent', own.length ? '' : 'go')}</p>`}
-  <h2>${sm ? 'Agents' : 'The rest of the team'}</h2>${rest.map(p => line(p)).join('') || `<p style="margin-top:10px">${sm ? 'No agents yet. Share the code, and they\'ll appear here as players create them.' : 'No one else has made an agent yet.'}</p>`}</section>
+  const yours = `<div style="margin-bottom:34px"><h2>Your agents</h2>${own.map(p => line(p, 1)).join('') || `<p style="margin:10px 0">${sm ? 'Make an agent to try out the builder, or to keep one ready for a one-shot. Your players will see it in the team list.' : 'You don\'t have an agent here yet.'}</p>`}<p style="margin-top:14px">${b('new', id, 'Create an agent', own.length || sm ? '' : 'go')}</p></div>`;
+  const team = `<div style="margin-bottom:34px"><h2>${sm ? 'Players\' agents' : 'The rest of the team'}</h2>${rest.map(p => line(p)).join('') || `<p style="margin-top:10px">${sm ? 'No agents yet. Share the code, and they\'ll appear here as players create them.' : 'No one else has made an agent yet.'}</p>`}</div>`;
+  show(top('') + `<main><h1>${esc(c.name)}</h1><div class="cols"><section>${sm ? team + yours : yours + team}</section>
   <aside>${k ? `<div class="code"><small>Join code</small><b>${esc(k.slice(0, 4))}-${esc(k.slice(4))}</b><div class="row">${b('link', k, 'Copy invite link')}${b('newcode', id, 'New code')}</div></div>` : ''}<h3>People</h3>${members.map(m => `<div class="li"><div>${esc(m.profiles?.name)}<br><small>${m.role === 'sm' ? 'Spy Master' : 'Player'}</small></div>${sm && m.role !== 'sm' ? b('kick', m.user_id, 'Remove', 'txt') : ''}</div>`).join('')}<p style="margin-top:14px">${sm ? b('delcamp', id, 'Delete campaign', 'txt') : b('leave', id, 'Leave campaign', 'txt')}</p></aside></div></main>`, keep);
 }
 async function agent(id, edit) {
@@ -45,8 +46,12 @@ async function agent(id, edit) {
 function draw(keep) { show(S.edit ? builder() : sheet(), keep); }
 
 /* Saving: waits for a pause, saves one at a time, and refuses to overwrite a newer copy from another tab. */
-let timer, busy = false, dirty = false;
-function changed(redraw = true) { dirty = true; setStatus('Saving…'); clearTimeout(timer); timer = setTimeout(save, 700); if (redraw) draw(true); }
+let timer, busy = false, dirty = false, pressing = false, owed = false;
+// Leaving a text box fires "change" in the middle of a click. Redrawing then would swap out the button under the pointer and lose the click, so it waits.
+addEventListener('pointerdown', () => { pressing = true; }, true);
+addEventListener('click', () => { pressing = false; }, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => setTimeout(() => { pressing = false; if (owed) { owed = false; if (S.at === 'agent') draw(true); } }), true);
+function changed(redraw = true) { dirty = true; setStatus('Saving…'); clearTimeout(timer); timer = setTimeout(save, 700); if (redraw) { if (pressing) owed = true; else draw(true); } }
 const setStatus = t => { S.status = t; const e = $('#status'); if (e) { e.textContent = t; e.className = /^(Not|This)/.test(t) ? 'bad' : ''; } };
 async function save() {
   clearTimeout(timer); if (!dirty || busy || S.at !== 'agent' || !S.mine || S.stale) return; busy = true; dirty = false; const s = S;

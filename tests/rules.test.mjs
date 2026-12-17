@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, reload, COSTS } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS } from '../site/rules.js';
 const load = f => JSON.parse(fs.readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...load('rules.json'), foe: load('foes.json') }, mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
@@ -71,3 +71,10 @@ test('firing modes spend rounds', () => {
   assert.deepEqual(clean({ weapons: ['M4'], state: { fired: { M4: 999, Nope: 3 }, mode: { M4: 'Burst' } } }, R).state.mode, {}); recover(d, true); assert.equal(g('M24').left, 5);
 });
 test('who is proficient with unarmed strikes', () => { const u = s => { const d = clean({ skillset: s, st: [14, 8, 8, 8, 8, 8] }, R), x = derive(d, R); return unarmed(d, x, R).hit - x.m[0]; }; assert.deepEqual(SKILLSETS.filter ? ['Bruiser', 'Infiltrator', 'Handler', 'Sharpshooter'].map(u) : [], [2, 2, 0, 0]); });
+test('machine guns suppress without a feat and eat two spares a reload; suppressed guns carry their own distance', () => {
+  const d = clean({ skillset: 'Bruiser', weapons: ['M249 SAW', 'M4', 'Suppressed pistol'] }, R), w = n => derive(d, R).weapons.find(q => q.n === n), m0 = derive(d, R).mags;
+  assert.deepEqual([canSuppress(w('M249 SAW').w, d, 'Full'), canSuppress(w('M4').w, d, 'Full'), canSuppress(w('Suppressed pistol').w, d, 'Bolt')], [true, false, false]);
+  shoot(d, 'M249 SAW', R, 'Full', true); assert.equal(w('M249 SAW').left, 190); assert.ok(reload(d, 'M249 SAW', R)); assert.equal(derive(d, R).mags, m0 - 2); d.state.mags = derive(d, R).caps.m - 1; shoot(d, 'M249 SAW', R, 'Full'); assert.equal(reload(d, 'M249 SAW', R), false, 'one spare is not enough'); 
+  shoot(d, 'Suppressed pistol', R, 'Bolt'); assert.equal(w('Suppressed pistol').left, 7); const ear = n => R.weapon[n].Properties.match(/Suppressed \((\d+) yd\)/)?.[1]; assert.deepEqual(['Suppressed pistol', 'Walther PPK', 'MP5-SD', 'VSS', 'Stoner 96', 'MP5'].map(ear), ['5', '30', '50', '50', '80', undefined]);
+  for (const q of Object.values(R.weapon)) for (const p of q.Properties.split(/[,.] /)) assert.ok(propOf(R, p) || /^(Takes|Standard|Can't)/.test(p), q.Weapon + ': ' + p); const who = s => { const x = derive(clean({ skillset: s }, R), R); return ['PKM', 'VSS', 'MP5-SD'].map(n => x.canUse(n)); }; assert.deepEqual([who('Bruiser'), who('Sharpshooter'), who('Infiltrator')], [[true, true, true], [false, true, false], [false, false, true]]);
+});

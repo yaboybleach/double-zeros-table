@@ -192,7 +192,7 @@
     "Marksman": "No disadvantage on attacks at long range. Once per mission, a ranged attack automatically hits.",
     "Close Quarters": "Proficiency with SMGs and shotguns. You can use DEX instead of STR with shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus your modifier. The second deals only its rolled damage. Each hit rolls its own impact. Each attack picks its own firing mode and uses its own rounds.",
     "Ricochet": "Once per phase, bounce a shot off a surface to hit a hiding enemy. A ricochet can't land a vital hit or headshot: impact results above 3 count as 3.",
-    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down. It uses double your mode's rounds, and bolt weapons can't do it.",
+    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down. It uses double your mode's rounds, and bolt weapons can't do it. With a machine gun, the cone is 15 yards.",
     "Dry Fire Expert": "Reloading doesn't take your bonus action. Advantage on initiative if your first attack is with a handgun.",
     "One Shot": "Once per mission, after a hit, choose the impact result instead of rolling it. If you choose a 6, the headshot is lethal."
    },
@@ -299,6 +299,17 @@
    "Mag": "30",
    "Properties": "Concealable",
    "Cost": "2"
+  },
+  "MP5-SD": {
+   "Weapon": "MP5-SD",
+   "Class": "Small firearm (SMG)",
+   "Stat": "DEX",
+   "Damage": "1d6",
+   "Modes": "Semi, Burst",
+   "Range": "50/90",
+   "Mag": "30",
+   "Properties": "Concealable, Suppressed (50 yd)",
+   "Cost": "6"
   },
   "FN P90": {
    "Weapon": "FN P90",
@@ -410,6 +421,50 @@
    "Properties": "Overt, Scoped",
    "Cost": "6"
   },
+  "VSS": {
+   "Weapon": "VSS",
+   "Class": "Rifle (sniper)",
+   "Stat": "DEX",
+   "Damage": "2d8",
+   "Modes": "Semi, Full",
+   "Range": "200/450",
+   "Mag": "10",
+   "Properties": "Overt, Scoped, Suppressed (50 yd)",
+   "Cost": "8"
+  },
+  "M249 SAW": {
+   "Weapon": "M249 SAW",
+   "Class": "Heavy (machine gun)",
+   "Stat": "STR",
+   "Damage": "1d10",
+   "Modes": "Full",
+   "Range": "140/900",
+   "Mag": "200",
+   "Properties": "Overt, Suppression, Belt-fed, Cumbersome",
+   "Cost": "5"
+  },
+  "PKM": {
+   "Weapon": "PKM",
+   "Class": "Heavy (machine gun)",
+   "Stat": "STR",
+   "Damage": "1d12",
+   "Modes": "Full",
+   "Range": "160/1100",
+   "Mag": "100",
+   "Properties": "Overt, Suppression, Belt-fed, Cumbersome",
+   "Cost": "6"
+  },
+  "Stoner 96": {
+   "Weapon": "Stoner 96",
+   "Class": "Heavy (machine gun)",
+   "Stat": "STR",
+   "Damage": "1d10",
+   "Modes": "Full",
+   "Range": "120/700",
+   "Mag": "100",
+   "Properties": "Overt, Suppression, Belt-fed, Suppressed (80 yd)",
+   "Cost": "7"
+  },
   "Glock 17": {
    "Weapon": "Glock 17",
    "Class": "Small firearm (pistol)",
@@ -429,7 +484,7 @@
    "Modes": "Semi",
    "Range": "30/60",
    "Mag": "7",
-   "Properties": "Concealable, Suppressed",
+   "Properties": "Concealable, Suppressed (30 yd)",
    "Cost": "2"
   },
   "Suppressed pistol": {
@@ -437,10 +492,10 @@
    "Class": "Small firearm (pistol)",
    "Stat": "DEX",
    "Damage": "1d6",
-   "Modes": "Semi",
+   "Modes": "Bolt",
    "Range": "40/80",
-   "Mag": "15",
-   "Properties": "Concealable, Suppressed",
+   "Mag": "8",
+   "Properties": "Concealable, Suppressed (5 yd)",
    "Cost": "2"
   },
   "Polymer9": {
@@ -495,7 +550,10 @@
   "Concealable": "Hides under clothes. Finding it takes a search: the searcher's Perception against your Sleight of Hand",
   "Overt": "Can't be hidden. Carrying it openly breaks any civilian disguise",
   "Undetectable": "Passes metal detectors and casual pat-downs",
-  "Suppressed": "Shots can't be heard beyond 5 yards. Allows a ranged Silent Takedown",
+  "Suppressed": "Shots can't be heard beyond the distance listed (see Suppressors below). Pistols and SMGs with it allow a ranged Silent Takedown",
+  "Suppression": "Use your Attack action to lay down suppressing fire in a 10-yard cone until your next turn, no feat needed. Anyone who enters or acts in the cone makes a DEX save against DC 8 + proficiency + STR or takes 1d8 damage, with no impact roll. Anyone in it is Pinned Down. With Kill Zone, the cone is 15 yards",
+  "Belt-fed": "Reloading takes an action instead of a bonus action, and uses 2 spare mags",
+  "Cumbersome": "Disadvantage on attacks if you moved this turn",
   "Armor-piercing": "+2 to attack rolls against targets in a Kevlar vest or medium or heavy armor",
   "Spread": "Advantage on attacks within 3 yards",
   "Scoped": "After an Aim action, no disadvantage at long range. Disadvantage on attacks within 3 yards, unless you have Close Quarters",
@@ -863,7 +921,7 @@
   "Seduction": "Charm aimed at desire or affection.<br><i>At DC 15:</i> Get a guest to bring you into the private booth."
  },
  "act": {
-  "Attack": "One attack with a weapon",
+  "Attack": "One attack with a weapon, or suppressing fire with a machine gun",
   "Aim": "Steady your shot. Needed for scoped weapons at long range and for Deadeye Shot",
   "Grapple / Takedown": "Seize or subdue someone. Contested, except for the Bruiser",
   "Interact": "Use an object: a door, a switch, a radio",
@@ -875,7 +933,7 @@
  },
  "bonus": {
   "Quick Draw": "Swap weapon/gadget instantly.",
-  "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost.",
+  "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost. A belt-fed gun takes an action and 2 spare mags.",
   "Duck &amp; Cover": "Dive into cover or go prone.",
   "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
   "Whisper Comms": "Relay tactical info over a headset or earpiece.",
@@ -918,7 +976,7 @@
   "Poisoned": "Disadvantage on attacks and skill checks. <i>Ends:</i> The poison's time is up, or someone spends an action and a MedKit charge and passes a Medicine check at DC 15.",
   "Drugged": "Sedatives, truth serum or too many martinis. Disadvantage on WIS and CHA saves, and on Insight, Deception, Perception and Endurance. <i>Ends:</i> 1 hour, or after a short rest for alcohol.",
   "Exhausted": "Each level gives −2 on every d20 you roll, up to 3 levels. A fourth leaves you Unconscious. <i>Ends:</i> A long rest removes one level. The Debrief clears them all.",
-  "Hidden": "Enemies don't know where you are and can't target you. Your first attack has advantage, and you can use Silent Takedown if you have it. An invisible agent counts as Hidden even in plain sight. <i>Ends:</i> You attack, make a loud noise, step into view, or lose Stealth against Perception. A Suppressed shot only gives you away to people within 5 yards of it.",
+  "Hidden": "Enemies don't know where you are and can't target you. Your first attack has advantage, and you can use Silent Takedown if you have it. An invisible agent counts as Hidden even in plain sight. <i>Ends:</i> You attack, make a loud noise, step into view, or lose Stealth against Perception. A Suppressed shot only gives you away to people close enough to hear it (see Weapons).",
   "Surprised": "A fight started before you knew it. Disadvantage on initiative, and no reactions in the first round. <i>Ends:</i> The end of the first round.",
   "Distracted": "Your attention is on something else. Disadvantage on Perception, and on Insight against anyone but the distraction. <i>Ends:</i> The distraction ends, or you see a threat.",
   "Charmed": "You want this person to like you. You won't attack them, and they have advantage on social checks against you. An agent who is Charmed still chooses what to say and do. <i>Ends:</i> They or their allies harm you, or you catch them in a lie.",

@@ -138,8 +138,10 @@ export function shoot(d, n, R, mode, suppress) {
   const w = R.weapon[n], left = w.Mag - (d.state.fired[n] || 0), cost = COSTS[mode] * (suppress ? 2 : 1); if (left <= 0 || (suppress && (mode === 'Bolt' || left < cost))) return null;
   d.state.fired[n] = Math.min(+w.Mag, w.Mag - left + cost); return { last: left < cost, mode: left < cost ? w.Modes.split(', ')[0] : mode };
 }
-// Uses one spare mag. Rounds left in the old one are lost.
-export function reload(d, n, R) { if (!d.state.fired[n] || !derive(d, R).mags) return false; d.state.mags++; delete d.state.fired[n]; return true; }
+// Uses one spare mag, or two for a belt. Rounds left in the old one are lost.
+export const spares = w => (/Belt-fed/.test(w.Properties) ? 2 : 1), canSuppress = (w, d, mode) => mode !== 'Bolt' && (/Suppression/.test(w.Properties) || d.feats.includes('Kill Zone'));
+export const propOf = (R, p) => { const k = p.replace(/ \(.*\)/, ''); return R.prop[k] || R.prop[k + ' (garrote)']; };
+export function reload(d, n, R) { const k = spares(R.weapon[n]); if (!d.state.fired[n] || derive(d, R).mags < k) return false; d.state.mags += k; delete d.state.fired[n]; return true; }
 export function modes({ n, w, mod: m }, d) {
   const gun = /firearm|Rifle|Heavy/.test(w.Class), cuts = /^Knife/.test(w.Class), o = (t, x, e) => ({ t, ...x, mod: x.mod + m, gun, cuts, ...e }), fist = d.feats.includes('Iron Fist') ? { dice: [[1, 6]], mod: 0 } : { dice: [], mod: 1 };
   if (n === 'Unarmed strike') return [o('', fist)]; if (/unarmed/.test(w.Damage)) return [o('', { dice: [...fist.dice, [1, 4]], mod: fist.mod })];

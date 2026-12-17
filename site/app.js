@@ -2,12 +2,23 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { AB, SKILL, COST, MANEUVERS, SKILLSETS, VARIANT, clean, derive, card, sign, rollStats, rollHp, total, assign, hurt, heal, strike, recover, modes, modeText, unarmed, shoot, reload, AUTO, MEDALS } from './rules.js';
 import { LIVE_TABLE } from './config.js';
 import { live, inFight, actions as LIVE } from './live.js';
-export { $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, rollable };
+export { $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox, rollable };
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
 let R, me = null, S = {}, turn = 0; // S: what the current screen shows. turn: drops answers that arrive after you've moved on.
 const ui = { page: 1, card: null, find: '', open: {}, shop: 'Weapons', shopFind: '', shopMine: true };
 const die = n => { const a = new Uint32Array(1), lim = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return 1 + (a[0] % n); };
+// Our own "are you sure?". Phone browsers can silently block the built-in one, which made its buttons look dead.
+// Resolves to true or false, or to the typed text (null if cancelled) when there's a box to fill in.
+const confirmBox = (text, yes = 'Yes', field = null) => new Promise(done => {
+  $('#ask')?.remove(); const e = document.createElement('dialog'); e.id = 'ask'; e.setAttribute('aria-labelledby', 'ask-t'); let out = field === null ? false : null;
+  e.innerHTML = `<div class="idx"><p id="ask-t">${esc(text)}</p>${field === null ? '' : `<input id="ask-f" value="${esc(field)}" aria-labelledby="ask-t" autocomplete="off">`}<div class="row act"><button type="button" id="ask-no">Cancel</button><button type="button" id="ask-yes" class="go sp">${esc(yes)}</button></div></div>`;
+  const ok = () => { out = field === null ? true : e.querySelector('#ask-f').value; e.close(); };
+  e.addEventListener('click', v => { if (v.target.id === 'ask-yes') ok(); else if (v.target === e || v.target.id === 'ask-no') e.close(); });
+  e.addEventListener('keydown', v => { if (v.key === 'Enter' && v.target.id === 'ask-f') { v.preventDefault(); ok(); } });
+  e.addEventListener('close', () => { e.remove(); done(out); });
+  document.body.append(e); e.showModal();
+});
 const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (e.hidden = true), 3500); };
 const ask = async q => { const { data, error } = await q; if (error) throw new Error(/fetch|network/i.test(error.message) ? "Can't reach the server. Check your connection" : error.message); return data; };
 const go = h => { if ((location.hash || '#') === h) route(); else location.hash = h; };
@@ -279,21 +290,21 @@ function builder() {
 }
 
 /* Actions */
-const sure = (t, yes) => confirm(t) && yes();
+const sure = async (t, label, yes) => { if (await confirmBox(t, label)) return yes(); };
 const st = () => S.d.state, used = (k, n) => { const u = st().used; u[k] = Math.max(0, (u[k] || 0) + n); if (!u[k]) delete u[k]; changed(); };
 const A = {
   ...LIVE,
   guest: async () => { me = GUEST; if (draftList().length) return go('#'); await A.new(''); },
   in: async () => { if (S.at === 'agent') await flush(); const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
-  out: async () => { if (S.at === 'agent' && !(await flush()) && !confirm('Your last change hasn\'t been saved. Log out anyway?')) return; dirty = false; await db.auth.signOut(); },
+  out: async () => { if (S.at === 'agent' && !(await flush()) && !(await confirmBox('Your last change hasn\'t been saved. Log out anyway?', 'Log out'))) return; dirty = false; await db.auth.signOut(); },
   open: x => go('#c=' + x), agent: x => go('#a=' + x), finish: x => go('#e=' + x),
   new: async x => { const d = clean({ kit: 'Lockpicking kit' }, R); if (me.guest) { if (draftList().length >= 10) throw new Error('This browser can hold 10 drafts. Log in to make more'); const id = crypto.randomUUID(); drafts.put(id, { name: 'New agent', data: d, notes: '', stamp: id, made: Date.now() }); return go('#e=' + id); } const r = await ask(db.from('characters').insert({ campaign_id: x || null, codename: 'New agent', data: { ...d, card: card(d, derive(d, R)) } }).select('id').single()); go('#e=' + r.id); },
-  link: async x => { const u = `${location.origin}/?join=${x}`; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { prompt('Copy this link', u); } },
-  newcode: x => sure('Make a new code? The old code and invite link will stop working.', async () => { await ask(db.rpc('reset_join_code', { cid: x })); await campaign(x, true); }),
-  kick: x => sure('Remove this player? They keep their agents, which leave this campaign with them.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
-  leave: x => sure('Leave this campaign? You keep your agents, and you\'ll need the code to come back.', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
-  delcamp: async x => { const t = prompt(`This permanently deletes the campaign. Players keep their agents. Type its name to confirm: ${S.name}`); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
-  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, async () => { clearTimeout(timer); dirty = false; const c = S.cid; if (me.guest) drafts.drop(x); else await ask(db.from('characters').delete().eq('id', x)); go(c ? '#c=' + c : '#'); }),
+  link: async x => { const u = `${location.origin}/?join=${x}`; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { await confirmBox('Copy this link', 'Done', u); } },
+  newcode: x => sure('Make a new code? The old code and invite link will stop working.', 'Make a new code', async () => { await ask(db.rpc('reset_join_code', { cid: x })); await campaign(x, true); }),
+  kick: x => sure('Remove this player? They keep their agents, which leave this campaign with them.', 'Remove player', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', S.id).eq('user_id', x)); await campaign(S.id, true); }),
+  leave: x => sure('Leave this campaign? You keep your agents, and you\'ll need the code to come back.', 'Leave campaign', async () => { await ask(db.from('campaign_members').delete().eq('campaign_id', x).eq('user_id', me.id)); go('#'); }),
+  delcamp: async x => { const t = await confirmBox(`This permanently deletes the campaign. Players keep their agents. Type its name to confirm: ${S.name}`, 'Delete campaign', ''); if (t === null) return; if (t.trim() !== S.name.trim()) return toast("That didn't match, so nothing was deleted"); await ask(db.from('campaigns').delete().eq('id', x)); go('#'); },
+  del: x => sure(`Permanently delete ${S.name}? This can't be undone.`, 'Delete for good', async () => { clearTimeout(timer); dirty = false; const c = S.cid; if (me.guest) drafts.drop(x); else await ask(db.from('characters').delete().eq('id', x)); go(c ? '#c=' + c : '#'); }),
   give: x => { ui.give = ui.give === x ? null : x; return campaign(S.id, true); },
   handover: x => hand(x, false), handcopy: x => hand(x, true),
   bring: async x => { await ask(db.from('characters').update({ campaign_id: S.id }).eq('id', x).select('id')); toast('Your agent is in this campaign now'); await campaign(S.id, true); },
@@ -317,9 +328,9 @@ const A = {
   mag: x => { st().mags = Math.max(0, st().mags + +x); changed(); }, spend: x => { st().sp += MANEUVERS[x]; toast(`${x}: ${MANEUVERS[x]} Spycraft spent`); changed(); },
 hp: x => { const n = Math.round(+$('#amt').value); if (!(n > 0 && n < 100)) return toast('Enter an amount from 1 to 99'); ui.amt = n; const was = derive(S.d, R); if (x === 'heal') heal(S.d, n, R); else if (x === 'tmp') st().tmp = Math.max(st().tmp, n); else hurt(S.d, n, R); const now = derive(S.d, R); if (now.dead && !was.dead) toast(`${S.name} is dead`); else if (!now.hp && was.hp) toast(`${S.name} is down, with ${now.downLeft} HP before it's over`); changed(); },
   rest: x => { const s = st(), drop = per => { for (const k in s.used) if (k.endsWith('/' + per)) delete s.used[k]; }; if (x === 'short') s.sp = Math.max(0, Math.min(s.sp, derive(S.d, R).sp) - 1); if (x === 'long' || x === 'mission') { s.sp = 0; s.tmp = 0; } if (x === 'long') { s.hurt = 0; s.down = 0; s.wounds = []; recover(S.d); } if (x === 'phase') drop('phase'); if (x === 'mission') { recover(S.d, true); s.used = {}; s.mags = 0; } toast({ short: '1 Spycraft Point regained', long: 'HP and Spycraft restored', phase: 'Per-phase abilities are ready', mission: 'Uses, charges and Spycraft refilled' }[x]); changed(); },
-  rollst: () => { const d = S.d; if (d.rolls && !confirm('Roll a new set? This replaces your current rolls, and your Spy Master can see how many sets you\'ve rolled.')) return; d.rolls = rollStats(die); d.pick = [0, 1, 2, 3, 4, 5]; d.st = d.rolls.map(total); d.inc = d.inc.map(() => 0); d.rolled++; changed(); },
+  rollst: async () => { const d = S.d; if (d.rolls && !(await confirmBox('Roll a new set? This replaces your current rolls, and your Spy Master can see how many sets you\'ve rolled.', 'Roll again'))) return; d.rolls = rollStats(die); d.pick = [0, 1, 2, 3, 4, 5]; d.st = d.rolls.map(total); d.inc = d.inc.map(() => 0); d.rolled++; changed(); },
   unroll: () => { S.d.rolls = null; changed(); },
-  hprl: () => { const d = S.d; if (d.hpRolled && !confirm('Roll your HP again? This replaces your last roll.')) return; const t = rollHp(d.skillset, die).map(q => q.reduce((p, c) => p + c, 0)); d.hpRoll = Math.max(...t); d.hpRolled++; ui.hp = `${t.join(', ')} and kept ${d.hpRoll}`; changed(); }, hpfix: () => { S.d.hpRoll = 0; ui.hp = ''; changed(); },
+  hprl: async () => { const d = S.d; if (d.hpRolled && !(await confirmBox('Roll your HP again? This replaces your last roll.', 'Roll again'))) return; const t = rollHp(d.skillset, die).map(q => q.reduce((p, c) => p + c, 0)); d.hpRoll = Math.max(...t); d.hpRolled++; ui.hp = `${t.join(', ')} and kept ${d.hpRoll}`; changed(); }, hpfix: () => { S.d.hpRoll = 0; ui.hp = ''; changed(); },
   shop: x => { ui.shop = x; ui.shopFind = ''; draw(true); }, mine: () => { ui.shopMine = !ui.shopMine; draw(true); },
   gear: n => gear(ui.shop, n), drop: x => { const [t, n] = x.split('|'); gear(t, n); },
   qty: x => { const [k, n] = x.split(' ').map(Number), i = S.d.items[k]; i.q = Math.min(999, Math.max(1, i.q + n)); changed(); }, toss: x => { S.d.items.splice(x, 1); changed(); },
@@ -329,7 +340,7 @@ hp: x => { const n = Math.round(+$('#amt').value); if (!(n > 0 && n < 100)) retu
   inc: x => { const d = S.d, y = derive(d, R); if (y.incLeft > 0 && y.st[x] < 18 && d.inc[x] < 4) d.inc[x]++; else d.inc[x] = 0; changed(); },
 };
 function gear(t, n) { const d = S.d, k = SHOP[t].key; if (t === 'Armor') { if (n === 'Riot shield') d.shield = !d.shield; else d.armor = d.armor === n ? '' : n; } else d[k] = d[k].includes(n) ? d[k].filter(v => v !== n) : [...d[k], n]; changed(); }
-async function hand(id, copy) { const t = $('#to'), who = t.selectedOptions[0].text; if (!copy && !confirm(`Give this agent to ${who}? It becomes theirs, and only they can edit it.`)) return; await ask(db.rpc('give_character', { chid: id, player: t.value, keep_mine: copy })); ui.give = null; toast(copy ? `${who} has a copy` : `${who} has the agent now`); await campaign(S.id, true); }
+async function hand(id, copy) { const t = $('#to'), who = t.selectedOptions[0].text, player = t.value; if (!copy && !(await confirmBox(`Give this agent to ${who}? It becomes theirs, and only they can edit it.`, 'Give agent'))) return; await ask(db.rpc('give_character', { chid: id, player, keep_mine: copy })); ui.give = null; toast(copy ? `${who} has a copy` : `${who} has the agent now`); await campaign(S.id, true); }
 const run = async f => { try { await f(); } catch (e) { toast(e.message); } };
 document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) run(() => A[t.dataset.a](t.dataset.x)); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, btn = f.querySelector('button'); btn.disabled = true; run(async () => { try { if (A['f_' + f.dataset.f]) await A['f_' + f.dataset.f](f); else if (f.dataset.f === 'item') { if (S.d.items.length >= 60) throw new Error('That\'s the limit of 60 items'); S.d.items.push({ n: $('#itn').value.trim() || 'Item', q: 1, t: $('#itt').value.trim() }); changed(); } else if (f.dataset.f === 'join') go('#c=' + (await ask(db.rpc('join_campaign', { join_code: $('#code').value })))); else go('#c=' + (await ask(db.rpc('create_campaign', { campaign_name: $('#cname').value })))); } finally { btn.disabled = false; } }); });

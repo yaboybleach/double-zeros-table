@@ -1150,5 +1150,124 @@
    "INT": 2,
    "WIS": 1
   }
+ },
+ "vehicle": {
+  "Sport motorcycle": {
+   "speed": 3,
+   "handling": 3,
+   "mass": "1d6",
+   "dur": 12,
+   "ac": 13,
+   "armor": 0,
+   "seats": "2",
+   "profile": "Rider has no cover. Advantage on Cut Through",
+   "cost": "2"
+  },
+  "Economy car": {
+   "speed": 0,
+   "handling": 1,
+   "mass": "2d6",
+   "dur": 25,
+   "ac": 12,
+   "armor": 0,
+   "seats": "4",
+   "profile": "Blends in anywhere",
+   "cost": "0"
+  },
+  "Executive sedan": {
+   "speed": 2,
+   "handling": 1,
+   "mass": "2d6",
+   "dur": 30,
+   "ac": 12,
+   "armor": 0,
+   "seats": "5",
+   "profile": "Blends in at hotels and embassies",
+   "cost": "3"
+  },
+  "Sports car": {
+   "speed": 4,
+   "handling": 2,
+   "mass": "2d6",
+   "dur": 22,
+   "ac": 14,
+   "armor": 0,
+   "seats": "2",
+   "profile": "Conspicuous: easy to spot and remember",
+   "cost": "4"
+  },
+  "Cargo van": {
+   "speed": -1,
+   "handling": -1,
+   "mass": "3d6",
+   "dur": 35,
+   "ac": 11,
+   "armor": 0,
+   "seats": "2 + cargo",
+   "profile": "Unremarkable. Carries a whole team and gear",
+   "cost": "2"
+  },
+  "4x4 SUV": {
+   "speed": 1,
+   "handling": 0,
+   "mass": "3d6",
+   "dur": 40,
+   "ac": 12,
+   "armor": 1,
+   "seats": "5",
+   "profile": "No penalty off-road",
+   "cost": "3"
+  },
+  "Box truck": {
+   "speed": -2,
+   "handling": -3,
+   "mass": "4d6",
+   "dur": 60,
+   "ac": 10,
+   "armor": 2,
+   "seats": "3 + cargo",
+   "profile": "Can't Cut Through. Wins most rams",
+   "cost": "4"
+  },
+  "Agency car": {
+   "speed": 1,
+   "handling": 0,
+   "mass": "3d6",
+   "dur": 50,
+   "ac": 14,
+   "armor": 5,
+   "seats": "5",
+   "profile": "Looks like a sedan. Advantage on Lose Them",
+   "cost": "5, per team"
+  },
+  "Armored SUV": {
+   "speed": 0,
+   "handling": -1,
+   "mass": "4d6",
+   "dur": 60,
+   "ac": 15,
+   "armor": 5,
+   "seats": "6",
+   "profile": "Overt. Everyone knows someone important is inside",
+   "cost": "6, per team"
+  }
+ },
+ "comp": {
+  "foot": [
+   "A crowd closes in. Sprint has disadvantage; Weave doesn't",
+   "A locked gate or fence. Parkour (DC 15) or lose 1 Gap",
+   "A dead end. Shortcut (DC 15) or lose 1 Gap",
+   "Police on the corner. Anyone armed and running draws attention",
+   "Stairs, a roof or a fire escape. Parkour or Athletics, DC 12",
+   "An opening: a crowd, a doorway, a passing tram. The quarry gets advantage this beat"
+  ],
+  "wheels": [
+   "Gridlock. Floor It has disadvantage; Cut Through doesn't",
+   "A turning lorry. Cut Through (DC 15) or collide",
+   "A wrong turn. Navigate (DC 15) or lose 1 Gap",
+   "A police car joins the chase as a second pursuer",
+   "A tram line or a bridge. Lose Them has advantage this beat",
+   "An opening: an alley, a tunnel, a car park. The quarry gets advantage this beat"
+  ]
  }
 }

@@ -43,6 +43,9 @@ I['cond']={re.sub('<.*?>','',r['Condition']):r['Effect']+'. <i>Ends:</i> '+r['En
 I['condg']={g:[x for x in re.findall(r'(?m)^\| \*\*(.+?)\*\* \|',b)] for g,b in re.findall(r'(?ms)^## (.+?)\n(.*?)(?=^## |\Z)',rd('Rules/Conditions.md')) if '\n| **' in b}
 I['med']={r['Action']:r['Cost']+'. '+r['Effect']+'.' for r in tabs(rd('Inventory Items/MedKit.md'))[0]}
 I['boni']={k:dict((a,int(n)) for n,a in re.findall(r'\+(\d) ([A-Z]{3})',v['p']['Stat bonus'].split('.')[0])) for k,v in X.items()}
+ch=tabs(rd('Rules/Chases.md')); mn=lambda v:int(v.replace('−','-').replace('+',''))
+I['vehicle']={re.sub(r' \(.*\)','',r['Vehicle']):{'speed':mn(r['Speed']),'handling':mn(r['Handling']),'mass':r['Mass'],'dur':int(r['Durability']),'ac':int(r['AC']),'armor':int(r['Armor']),'seats':r['Seats'],'profile':r['Profile'],'cost':r['Cost']} for t in ch for r in t if 'Vehicle' in r}
+I['comp']={k:[r[c] for t in ch for r in t if 'On foot' in r] for k,c in (('foot','On foot'),('wheels','In a vehicle'))}
 # Enemies, for the combat tracker. A block is a stats table plus any weapon written as 'Name (dice' or listed in a table.
 ARMS=I['weapon']; TIER={'Thug':'Mook','Security Guard':'Mook','Bodyguard':'Professional','CounterSpy':'Professional','Mercenary':'Professional','Special Operator':'Elite','Rogue Agent':'Named'}; FOE={}
 for f,tier in TIER.items():

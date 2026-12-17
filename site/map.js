@@ -68,7 +68,7 @@ addEventListener('beforeunload', e => { if (M.dirty || M.saving) e.preventDefaul
 
 /* Pictures */
 const picture = path => { if (!pics.has(path)) { pics.set(path, null); (async () => { try { pics.set(path, await createImageBitmap(await ask(db.storage.from('maps').download(path)))); redraw(); } catch { pics.delete(path); if (!M.noPic) toast('The map picture didn\'t load. Reopen the map to try again'); M.noPic = true; } })(); } return pics.get(path); };
-async function readPicture(blob) {
+export async function readPicture(blob) {
   let img; try { img = await createImageBitmap(blob); } catch { throw new Error('That file isn\'t a picture this browser can open. Try PNG, JPG or WebP'); }
   const k = Math.min(1, 4096 / Math.max(img.width, img.height), Math.sqrt(14e6 / (img.width * img.height))), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
   const make = (t, q) => new Promise(r => c.toBlob(r, t, q)); let out = await make('image/webp', 0.86); if (out?.type !== 'image/webp') out = await make('image/jpeg', 0.88); if (out.size > 8e6) out = await make(out.type, 0.6); return { bmp: await createImageBitmap(c), blob: out, k, ext: out.type === 'image/webp' ? 'webp' : 'jpg' };

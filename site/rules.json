@@ -192,7 +192,7 @@
     "Marksman": "No disadvantage on attacks at long range. Once per mission, a ranged attack automatically hits.",
     "Close Quarters": "Proficiency with SMGs and shotguns. You can use DEX instead of STR with shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus your modifier. The second deals only its rolled damage. Each hit rolls its own impact. Either attack can be a burst, following the normal Burst rules.",
     "Ricochet": "Once per phase, bounce a shot off a surface to hit a hiding enemy. A ricochet can't land a vital hit or headshot: impact results above 3 count as 3.",
-    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll.",
+    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down.",
     "Dry Fire Expert": "Reloading doesn't take your bonus action. Advantage on initiative if your first attack is with a handgun.",
     "One Shot": "Once per mission, after a hit, choose the impact result instead of rolling it. If you choose a 6, the headshot is lethal."
    },
@@ -515,7 +515,7 @@
   "Flashbang pack": {
    "Gadget": "Flashbang pack",
    "Uses": "3",
-   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded and stunned until the end of their next turn",
+   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded, deafened and stunned until the end of their next turn",
    "Cost": "2"
   },
   "Tranquilizer syringe": {
@@ -667,6 +667,23 @@
    "Proficient skillsets": "Anyone with Medicine"
   }
  },
+ "poison": [
+  {
+   "Poison": "Emetic",
+   "Delivered by": "Food or drink",
+   "On a failed save": "Poisoned for 1 hour after 10 minutes. The target leaves the room to be sick, often alone"
+  },
+  {
+   "Poison": "Sedative",
+   "Delivered by": "Food, drink or needle",
+   "On a failed save": "Drugged at once, then Unconscious for 1 hour after 1 minute"
+  },
+  {
+   "Poison": "Toxin",
+   "Delivered by": "Food, drink, needle or blade",
+   "On a failed save": "2d6 damage and Poisoned for 10 minutes. A blade holds one dose, used on its next hit"
+  }
+ ],
  "armor": {
   "Armored suit lining": {
    "Armor": "Armored suit lining",
@@ -847,12 +864,68 @@
   "Impossible Stunt": "Physics-breaking cinematic move - Spymaster Rules limitation on this"
  },
  "cond": {
-  "Bleeding": "Each wound deals its bleed roll (1d4 non-vital, 1d6 vital, rolled once) at the end of each round, starting the round after the hit. Wounds stack. <i>Ends:</i> Someone spends an action with a first aid kit or MedKit, which stops every bleed.",
+  "Bleeding": "Each wound deals its bleed roll (1d4 non-vital, 1d6 vital or headshot, rolled once) at the end of each round, starting the round after the hit. Wounds stack. <i>Ends:</i> Someone spends an action with a first aid kit or MedKit, which stops every bleed.",
   "Stunned": "Can't move, act or react. Attacks against you have advantage. <i>Ends:</i> The end of your next turn.",
   "Downed": "Unconscious, with temporary HP equal to your Armor Class. You die when they run out, or if an enemy executes you. <i>Ends:</i> You're stabilized with a MedKit.",
-  "Unconscious": "Can't move or act. <i>Ends:</i> A knocked-out NPC wakes after 10 minutes, or 1 hour if tranquilized.",
+  "Unconscious": "You drop what you're holding and fall Prone. Can't move, act or react. You fail STR and DEX saves, and attacks against you have advantage. Any melee hit on you is an execution: it kills outright, unless the attacker says it's non-lethal. <i>Ends:</i> A knocked-out NPC wakes after 10 minutes, or 1 hour if tranquilized.",
   "Frightened": "Can't move closer to the source. Disadvantage on attacks while you can see it. <i>Ends:</i> The effect that caused it says so.",
+  "Prone": "You can only crawl, at half speed. Your melee attacks have disadvantage. Melee attacks against you have advantage, and attacks from more than 2 yards away have disadvantage. <i>Ends:</i> You spend half your speed to stand.",
+  "Grappled": "Speed 0. Disadvantage on attacks against anyone but the person holding you. You can't use rifles or heavy weapons. They can drag you at half speed. <i>Ends:</i> You use Dash / Escape and win Athletics or Acrobatics against their Athletics, or they let go, are stunned or go down. A Bruiser's grapple uses its own save.",
+  "Restrained": "Cuffed, tied or strapped down. Speed 0, no use of your hands, and you fail DEX saves. Attacks against you have advantage. <i>Ends:</i> An ally frees you with an action, or you slip it with Acrobatics or Sleight of Hand: DC 10 for tape, 15 for rope or zip ties, 20 for handcuffs. Failing by 5 or more alerts your captor.",
+  "Blinded": "You can't see, and fail any check that needs sight. Your attacks have disadvantage, and attacks against you have advantage. <i>Ends:</i> The cause ends, or you leave the smoke or darkness.",
+  "Deafened": "You can't hear, use comms or be affected by anything you'd need to hear. You fail checks that need hearing. <i>Ends:</i> The end of your next turn, or 1 minute after a large explosion.",
+  "Pinned Down": "You're in the path of suppressing fire. Disadvantage on attacks, and you can't Dash. <i>Ends:</i> The fire stops, or you reach full cover or leave the area.",
+  "Hobbled": "A leg wound. Half speed, and you can't Dash. In a foot chase, each beat costs 1 extra Stamina. <i>Ends:</i> A MedKit's Treat Wounds action, or a long rest.",
+  "On Fire": "1d6 damage at the end of each round, starting the round after you catch fire. Armor doesn't help, and there's no impact roll. <i>Ends:</i> Someone spends an action to smother it, you spend an action to drop and roll (you end up Prone), or you hit water.",
+  "Choking": "You can't breathe or speak, so you can't use comms. With a deep breath you last 1 minute plus 10 seconds per point of CON modifier. Caught off guard, you last 5 rounds plus your CON modifier (minimum 1). After that you're Unconscious, and 5 rounds later an agent is Downed and an NPC dies. <i>Ends:</i> You can breathe again.",
+  "Poisoned": "Disadvantage on attacks and skill checks. <i>Ends:</i> The poison's time is up, or someone spends an action and a MedKit charge and passes a Medicine check at DC 15.",
+  "Drugged": "Sedatives, truth serum or too many martinis. Disadvantage on WIS and CHA saves, and on Insight, Deception, Perception and Endurance. <i>Ends:</i> 1 hour, or after a short rest for alcohol.",
+  "Exhausted": "Each level gives −2 on every d20 you roll, up to 3 levels. A fourth leaves you Unconscious. <i>Ends:</i> A long rest removes one level. The Debrief clears them all.",
+  "Hidden": "Enemies don't know where you are and can't target you. Your first attack has advantage, and you can use Silent Takedown if you have it. An invisible agent counts as Hidden even in plain sight. <i>Ends:</i> You attack, make a loud noise, step into view, or lose Stealth against Perception. A Suppressed shot only gives you away to people within 5 yards of it.",
+  "Surprised": "A fight started before you knew it. Disadvantage on initiative, and no reactions in the first round. <i>Ends:</i> The end of the first round.",
+  "Distracted": "Your attention is on something else. Disadvantage on Perception, and on Insight against anyone but the distraction. <i>Ends:</i> The distraction ends, or you see a threat.",
+  "Charmed": "You want this person to like you. You won't attack them, and they have advantage on social checks against you. An agent who is Charmed still chooses what to say and do. <i>Ends:</i> They or their allies harm you, or you catch them in a lie.",
+  "Suspected": "Someone doubts your cover and keeps watching. Disadvantage on Deception and Stealth against them. You get this with every strike against your cover. <i>Ends:</i> You win a social check against them, an ally draws them away, or you stay out of their sight for 10 minutes. The strike stays.",
+  "Blown": "Three strikes, or someone saw through you. This cover identity is finished. You lose any advantage it gave, and anyone who knows will act on it: call it in, detain you or shoot. <i>Ends:</i> The mission ends, if the Spy Master says the alias survived. You can switch to another alias if nobody sees you do it.",
+  "Hunted": "The site has your description. Anyone on it knows you on sight, and you can't take a short rest there. <i>Ends:</i> You leave the area, or change your look with a disguise kit charge.",
+  "Tagged": "Someone has a tracking bug or eyes on you. They know where you are, so you can't be Hidden from them or lose them in a chase. <i>Ends:</i> The bug is found with a bug detector or Investigation at DC 15, or the spotter loses sight of you.",
+  "Off Comms": "Your radio is jammed, broken or taken. You can't call or hear the team, and you lose benefits that come over the comm net, such as Mission Control. <i>Ends:</i> The jamming stops or you get a working radio. Hand signals work for anyone who can see you.",
   "Captured": "Held by the enemy and open to interrogation. <i>Ends:</i> You're released, traded, rescued or escape."
+ },
+ "condg": {
+  "Combat conditions": [
+   "Bleeding",
+   "Stunned",
+   "Downed",
+   "Unconscious",
+   "Frightened",
+   "Prone",
+   "Grappled",
+   "Restrained",
+   "Blinded",
+   "Deafened",
+   "Pinned Down",
+   "Hobbled",
+   "On Fire",
+   "Choking"
+  ],
+  "Poison, drugs and exhaustion": [
+   "Poisoned",
+   "Drugged",
+   "Exhausted"
+  ],
+  "Tradecraft conditions": [
+   "Hidden",
+   "Surprised",
+   "Distracted",
+   "Charmed",
+   "Suspected",
+   "Blown",
+   "Hunted",
+   "Tagged",
+   "Off Comms",
+   "Captured"
+  ]
  },
  "med": {
   "Stop bleeding": "1 action, no charge. Ends the Bleeding condition.",

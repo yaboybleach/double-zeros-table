@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover } from '../site/rules.js';
 const R = JSON.parse(fs.readFileSync(new URL('../site/rules.json', import.meta.url))), mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
@@ -22,7 +22,7 @@ test('HP dice by skillset', () => { assert.deepEqual(rollHp('Bruiser', n => n)[0
 test('carried items are kept and tidied', () => assert.deepEqual(clean({ items: [{ n: ' Keycard ', q: 2, t: 'Vault' }, { n: '' }, 7] }, R).items, [{ n: 'Keycard', q: 2, t: 'Vault' }]));
 
 test('damage, downed HP and death', () => { const d = clean({ skillset: 'Infiltrator', st: [8, 14, 8, 8, 8, 8] }, R), x = () => derive(d, R); d.state.tmp = 3; hurt(d, 5, R); assert.deepEqual([x().hp, d.state.tmp], [15, 0]); hurt(d, 99, R); assert.deepEqual([x().hp, x().downLeft, x().dead, x().conds.has('Downed')], [0, 13, false, true]); hurt(d, 12, R); assert.equal(x().downLeft, 1); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); hurt(d, 4, R); assert.ok(x().dead); heal(d, 1, R); assert.deepEqual([x().hp, x().dead, x().downLeft], [1, false, 13]); });
-test('bleeding adds up and shows as a condition', () => { const d = clean({ state: { wounds: [{ l: 'Arm', b: 3 }, { v: 1, b: 5 }, { b: 99 }, 4], conds: ['Stunned', 'Nonsense', 'Stunned', 'Bleeding'] } }, R), x = derive(d, R); assert.equal(x.bleed, 14); assert.deepEqual([...x.conds], ['Stunned', 'Bleeding']); d.state.wounds = []; assert.deepEqual([...derive(d, R).conds], ['Stunned']); });
+test('bleeding adds up and shows as a condition', () => { const d = clean({ state: { wounds: [{ l: 'Arm', b: 3 }, { v: 1, b: 5 }, { b: 99 }, 4], conds: ['Stunned', 'Nonsense', 'Stunned', 'Bleeding'] } }, R), x = derive(d, R); assert.equal(x.bleed, 14); assert.deepEqual([...x.conds], ['Bleeding', 'Stunned']); d.state.wounds = []; assert.deepEqual([...derive(d, R).conds], ['Stunned']); });
 test('old cover text is kept', () => { const d = clean({ covers: 'Elena, Canadian' }, R); assert.equal(d.aliases[0].s, 'Elena, Canadian'); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); });
 
 test('weapons add the right stat to hit and damage', () => {
@@ -32,3 +32,11 @@ test('weapons add the right stat to hit and damage', () => {
   assert.equal(w(bruiser, 'Throwing knives (3)')[2], '1d6+3 melee, 1d4+3 thrown'); assert.equal(w(bruiser, 'Brass knuckles')[2], '+1d4 to unarmed strikes'); assert.equal(w(bruiser, 'Garrote')[2], 'Grapple only');
   assert.equal(w({ skillset: 'Bruiser', st: [9, 10, 8, 8, 8, 8] }, 'M4')[2], '1d10');
 });
+
+test('every condition has a rule and a group', () => { const g = Object.values(R.condg).flat(); assert.equal(g.length, 27); assert.deepEqual(g, Object.keys(R.cond)); assert.ok(g.every(c => !/undefined/.test(R.cond[c]))); });
+test('three strikes blow a cover', () => {
+  const d = clean({}, R), s = d.state; strike(d, 0, 1); assert.deepEqual([s.strikes[0], s.conds], [1, ['Suspected']]); strike(d, 0, 2); assert.deepEqual([s.strikes[0], s.conds], [3, ['Blown']]);
+  strike(d, 1, 1); assert.deepEqual(s.conds, ['Blown', 'Suspected']); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); recover(d); assert.deepEqual([s.strikes, s.conds], [[3, 1, 0], ['Blown', 'Suspected']]);
+  strike(d, 0, -1); assert.ok(!s.conds.includes('Blown')); recover(d, true); assert.deepEqual([s.strikes, s.conds], [[0, 0, 0], []]);
+});
+test('exhaustion and rests', () => { const d = clean({ state: { exh: 9, conds: ['Poisoned', 'Captured', 'Hobbled'] } }, R), c = () => [...derive(d, R).conds]; assert.deepEqual(c(), ['Exhausted', 'Unconscious', 'Poisoned', 'Captured', 'Hobbled']); recover(d); assert.deepEqual(c(), ['Exhausted', 'Captured']); assert.equal(d.state.exh, 3); recover(d, true); assert.deepEqual(c(), ['Captured']); });

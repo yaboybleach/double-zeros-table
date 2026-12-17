@@ -31,13 +31,15 @@ key=lambda f,k,v:{r[k]:r[v] for r in tabs(rd(f))[0]}
 G=lambda f,k:{r[k]:r for r in tabs(rd(f))[0]}
 I['gadget']=G('Inventory Items/Gadgets.md','Gadget'); I['special']=G('Inventory Items/Special Gear.md','Item')
 I['kit']={r['Kit']:r for r in tabs(rd('Inventory Items/Toolkits.md'))[0]}
+I['poison']=next(t for t in tabs(rd('Inventory Items/Toolkits.md')) if 'Poison' in t[0])
 la=tabs(rd('Inventory Items/Loadouts and Armor.md')); I['armor']={r['Armor']:r for t in la for r in t if 'Armor' in r and 'AC' in r}; I['load']={r['Variant']:r for t in la for r in t if 'Variant' in r}
 I['tier']={r['Tier']:r for t in la for r in t if 'Tier' in r and 'Spare mags' in r}
 I['skill']={r['Skill']:r['Covers']+'.<br><i>At DC 15:</i> '+r['Example at DC 15']+'.' for r in tabs(rd('Character Creation/Skills.md'))[0]}
 a=rd('Features/Actions and Abilities.md'); I['act']={r['Action']:r['What it does'] for r in tabs(a)[0]}
 arrow=lambda t:{md(k):md(v) for k,v in re.findall(r'(?m)^- (.+?) → (.*)$',t)}
 I['bonus']=arrow(a[a.index('## Bonus'):a.index('## Reactions')]); I['react']=arrow(a[a.index('## Reactions'):a.index('## Spycraft')]); I['spy']=arrow(a[a.index('### 1 Point'):])
-I['cond']={re.sub('<.*?>','',r['Condition']):r['Effect']+'. <i>Ends:</i> '+r['Ends when']+'.' for r in tabs(rd('Rules/Conditions.md'))[0]}
+I['cond']={re.sub('<.*?>','',r['Condition']):r['Effect']+'. <i>Ends:</i> '+r['Ends when']+'.' for t in tabs(rd('Rules/Conditions.md')) for r in t if 'Condition' in r}
+I['condg']={g:[x for x in re.findall(r'(?m)^\| \*\*(.+?)\*\* \|',b)] for g,b in re.findall(r'(?ms)^## (.+?)\n(.*?)(?=^## |\Z)',rd('Rules/Conditions.md')) if '\n| **' in b}
 I['med']={r['Action']:r['Cost']+'. '+r['Effect']+'.' for r in tabs(rd('Inventory Items/MedKit.md'))[0]}
 I['boni']={k:dict((a,int(n)) for n,a in re.findall(r'\+(\d) ([A-Z]{3})',v['p']['Stat bonus'].split('.')[0])) for k,v in X.items()}
 json.dump(I,open(sys.argv[2],'w'),ensure_ascii=False,indent=1)

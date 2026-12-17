@@ -5,6 +5,12 @@ import { LIVE_TABLE } from './config.js';
 import { AB, SKILL, derive, sign, hurt, parseDice, modes, unarmed, shoot, impact, endRounds, hasVest } from './rules.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
 const P = { open: false, hid: true }, kept = new Map(); // kept: half-typed boxes, so news from the table never wipes them
+// What a player's browser would get, worked out from the Spy Master's copy. It mirrors the row level security rules, and the browser tests compare the two. Anything new that players can see (a map, say) belongs here too.
+export const asPlayer = (t, who, boss) => {
+  const party = t.party.filter(p => p.owner_id !== boss);
+  return { ...t, sm: false, party, secrets: {}, rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
+};
+const look = l => { l.t = l.raw && S.at === 'camp' && S.as ? asPlayer(l.raw, S.as, me.id) : l.raw; }, viewer = () => S.as || me.id;
 const state = () => L.t, order = () => L.t?.order || [], sm = () => !!L.t?.sm, agentHere = () => S.at === 'agent' && S.mine && !S.edit;
 const mine = () => (agentHere() ? order().find(c => c.character_id === S.id) : null), val = id => $('#' + id)?.value.trim() ?? '', on = id => !!$('#' + id)?.checked;
 export const inFight = () => (mine() ? L.t.fight : null);
@@ -15,7 +21,7 @@ const rpc = (fn, a) => ask(db.rpc(fn, a));
 export function live() {
   const cid = here(); if (cid !== L.cid) { if (L.ch) db.removeChannel(L.ch); clearTimeout(L.timer); kept.clear(); $('#roll')?.close(); L = { cid, open: {} }; if (cid) connect(L); }
   if (want && S.at === 'agent' && L.t) { const w = want; want = null; if (L.t.calls.some(c => c.id === w && c.character_id === S.id)) setTimeout(() => open('c:' + w)); }
-  paint();
+  look(L); paint();
 }
 function connect(l) {
   try { l.ch = db.channel('table:' + l.cid).on('postgres_changes', { event: '*', schema: 'public', table: 'live_pulse', filter: 'campaign_id=eq.' + l.cid }, () => soon(l, 150)).subscribe(s => { if (l !== L) return; l.up = s === 'SUBSCRIBED'; soon(l, 0); paint(); }); } catch { l.up = false; }
@@ -26,7 +32,7 @@ function refresh(l = L) {
   if (l !== L || !l.cid) return; if (l.busy) return (l.next ??= l.busy.then(() => { l.next = null; return refresh(l); })); // an answer already on its way may be older than what we just did
   return (l.busy = (async () => {
     try {
-      const was = sig(), t = await ask(db.rpc('table_state', { cid: l.cid })); if (l !== L) return; l.t = t; l.lost = false;
+      const was = sig(), t = await ask(db.rpc('table_state', { cid: l.cid })); if (l !== L) return; l.raw = t; look(l); l.lost = false;
       for (const p of t.party) { const e = document.querySelector(`[data-hp="${p.id}"]`); if (e && p.max_hp) e.textContent = `HP ${p.hp} / ${p.max_hp}, AC ${p.ac}`; }
       if (agentHere() && was !== sig()) once.redraw(); live(); settle();
     } catch (e) { if (l === L) { l.lost = true; l.why = e.message; paint(); } } finally { l.busy = null; soon(l, document.hidden ? 20000 : l.up && !l.lost ? 45000 : 4000); }
@@ -89,7 +95,7 @@ function entry(r) {
 const last = k => L.t.rolls.filter(r => r.kind === k && r.character_id === S.id).at(-1)?.id;
 const effect = (r, id) => { const f = order().find(c => c.id === id)?.foe; if (!f) return ''; const t = impact(r.dice, r.mod, f); return `<small>${t.kill ? 'A headshot kills a Mook outright' : `${t.dmg} damage${t.bleed ? ` and a 1d${t.bleed} bleed` : ', no bleeding'}${t.name === 'stopped by the vest' ? '. The vest stops the vital hit' : ''}`}${r.dice.hit === 6 && !r.dice.gun ? '. On a decisive blow you can drop them instead' : ''}.</small>`; };
 function panel() {
-  const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === me.id)) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : hits ? 'You\'re hit. Open to take the damage' : '';
+  const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === viewer())) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : hits ? 'You\'re hit. Open to take the damage' : '';
   const bar = `<button type="button" class="peek" id="b-peek" data-a="lvPeek" aria-expanded="${P.open}">${news ? `<b class="say">${esc(news)}</b>` : n ? `<span>${esc(n.who)}: ${esc(n.label)}</span>${n.total != null ? `<b>${n.total}</b>` : ''}` : '<span>Dice and log</span>'}<span>${P.open ? 'Close' : 'Open'}</span></button>`;
   if (!t) return bar + `<div class="in"><p>${L.lost ? `Can't reach the table. ${esc(L.why || '')}. Trying again` : 'Connecting to the table…'}</p></div>`;
   return bar + `<div class="in"><div class="hd"><h2>The table</h2><small class="${L.lost ? 'bad' : ''}">${L.lost ? 'Connection lost. Trying again' : L.up ? 'Live' : 'Updates every few seconds'}</small></div>

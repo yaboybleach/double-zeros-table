@@ -85,3 +85,5 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 @media(max-width:740px){.dk{padding:18px 14px}.dk .add{grid-template-columns:1fr 1fr}.paper .rb{min-height:38px}.skills>div:has(.rb){min-height:42px}.skills .bn .rb{min-height:36px}}
 
 .paper .wt .gun td{border-bottom:0;padding-bottom:0}.paper .wt .fm td{padding:4px 0 9px;width:auto;white-space:normal}.paper .fm button{min-height:34px;padding:2px 12px}.fm button.on small{color:inherit}@media(max-width:740px){.paper .wt .gun{border-bottom:0}.paper .wt .fm{padding-top:0}.paper .fm button{min-height:40px}}
+
+.asbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#a8261f;color:#fff}.asbar small{color:#fff;flex-basis:100%}.asbar select{max-width:100%}

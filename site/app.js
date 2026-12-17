@@ -2,7 +2,8 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { AB, SKILL, COST, MANEUVERS, SKILLSETS, VARIANT, clean, derive, card, sign, rollStats, rollHp, total, assign, hurt, heal, strike, recover, modes, modeText, unarmed, shoot, reload, AUTO, MEDALS } from './rules.js';
 import { LIVE_TABLE } from './config.js';
 import { live, inFight, actions as LIVE } from './live.js';
-export { $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox, rollable };
+import { mapScreen, leaveMap, mapActions } from './map.js';
+export { $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox, show, top, rollable };
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
 let R, me = null, S = {}, turn = 0; // S: what the current screen shows. turn: drops answers that arrive after you've moved on.
@@ -71,7 +72,7 @@ async function campaign(id, keep) {
   const free = view ? [] : lib.filter(p => !p.campaign_id), own = party.filter(p => p.owner_id === who), rest = party.filter(p => p.owner_id !== who);
   const yours = `<div style="margin-bottom:34px"><h2>${sm ? 'Your premades' : 'Your agents'}</h2>${own.map(p => line(p, 1)).join('') || `<p style="margin:10px 0">${sm ? 'Build premade agents here, then give them to players. Players don\'t see them until you do.' : 'You don\'t have an agent here yet.'}</p>`}<p style="margin-top:14px">${b('new', id, sm ? 'Create a premade' : 'Create an agent', own.length || sm ? '' : 'go')}</p>${free.length ? `<h3>Not in a campaign</h3>${free.map(p => agentLine(p, '', b('bring', p.id, 'Bring in'))).join('')}` : ''}</div>`;
   const team = `<div style="margin-bottom:34px"><h2>${sm ? 'Players\' agents' : 'The rest of the team'}</h2>${rest.map(p => line(p)).join('') || `<p style="margin-top:10px">${sm ? 'No agents yet. Share the code, and they\'ll appear here as players create them.' : 'No one else has made an agent yet.'}</p>`}</div>`;
-  show(top('') + (view ? `<div class="asbar"><label for="as">Viewing as</label><select id="as">${opts([['any', 'any player, no agent'], ...players.map(m => [m.user_id, m.profiles?.name || 'Player'])], view)}</select>${b('unas', 1, 'Back to your desk', 'sp')}<small>This is what they see. Buttons below don't do anything here.</small></div>` : '') + `<main><div class="row"><h1>${esc(c.name)}</h1>${sm ? b('as', 'any', 'View as player', 'sp') : ''}</div><div class="cols"><section>${sm ? '<div id="desk"></div>' : ''}${sm ? team + yours : yours + team}</section>
+  show(top('') + (view ? `<div class="asbar"><label for="as">Viewing as</label><select id="as">${opts([['any', 'any player, no agent'], ...players.map(m => [m.user_id, m.profiles?.name || 'Player'])], view)}</select>${b('unas', 1, 'Back to your desk', 'sp')}<small>This is what they see. Buttons below don't do anything here.</small></div>` : '') + `<main><div class="row"><h1>${esc(c.name)}</h1>${sm || view ? `<span class="row sp">${LIVE_TABLE && sm ? b('maps', id, 'Maps') : ''}${sm ? b('as', 'any', 'View as player') : ''}</span>` : ''}</div><div class="cols"><section>${sm ? '<div id="desk"></div>' : ''}${sm ? team + yours : yours + team}</section>
   <aside>${k ? `<div class="code"><small>Join code</small><b>${esc(k.slice(0, 4))}-${esc(k.slice(4))}</b><div class="row">${b('link', k, 'Copy invite link')}${b('newcode', id, 'New code')}</div></div>` : ''}<h3>People</h3>${members.map(m => `<div class="li"><div>${esc(m.profiles?.name)}<br><small>${m.role === 'sm' ? 'Spy Master' : 'Player'}</small></div>${sm && m.role !== 'sm' ? b('kick', m.user_id, 'Remove', 'txt') : ''}</div>`).join('')}<p style="margin-top:14px">${sm ? b('delcamp', id, 'Delete campaign', 'txt') : b('leave', id, 'Leave campaign', 'txt')}</p></aside></div></main>`, keep);
 }
 function openSheet(id, o) { S = { at: 'agent', id, status: me.guest ? 'Saved in this browser' : 'Saved', ...o }; ui.find = ''; ui.open = {}; ui.hp = ''; ui.card = null; if (ui.last !== id) ui.page = 1; ui.last = id; draw(); if (ui.toGear) { ui.toGear = false; $('#shop')?.scrollIntoView(); } }
@@ -295,7 +296,7 @@ function builder() {
 const sure = async (t, label, yes) => { if (await confirmBox(t, label)) return yes(); };
 const st = () => S.d.state, used = (k, n) => { const u = st().used; u[k] = Math.max(0, (u[k] || 0) + n); if (!u[k]) delete u[k]; changed(); };
 const A = {
-  ...LIVE,
+  ...LIVE, ...mapActions, maps: x => go('#m=' + x),
   as: x => { S.as = x; return campaign(S.id); }, unas: () => { S.as = null; return campaign(S.id); },
   guest: async () => { me = GUEST; if (draftList().length) return go('#'); await A.new(''); },
   in: async () => { if (S.at === 'agent') await flush(); const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/' } }); if (error) login(error.message); },
@@ -345,7 +346,7 @@ hp: x => { const n = Math.round(+$('#amt').value); if (!(n > 0 && n < 100)) retu
 function gear(t, n) { const d = S.d, k = SHOP[t].key; if (t === 'Armor') { if (n === 'Riot shield') d.shield = !d.shield; else d.armor = d.armor === n ? '' : n; } else d[k] = d[k].includes(n) ? d[k].filter(v => v !== n) : [...d[k], n]; changed(); }
 async function hand(id, copy) { const t = $('#to'), who = t.selectedOptions[0].text, player = t.value; if (!copy && !(await confirmBox(`Give this agent to ${who}? It becomes theirs, and only they can edit it.`, 'Give agent'))) return; await ask(db.rpc('give_character', { chid: id, player, keep_mine: copy })); ui.give = null; toast(copy ? `${who} has a copy` : `${who} has the agent now`); await campaign(S.id, true); }
 const run = async f => { try { await f(); } catch (e) { toast(e.message); } };
-const preview = a => S.as && !['as', 'unas', 'lvPeek', 'out'].includes(a); // looking through a player's eyes changes nothing
+const preview = a => S.as && !['as', 'unas', 'lvPeek', 'out', 'mBack', 'mZoom', 'mFit', 'maps', 'lvMap'].includes(a); // looking through a player's eyes changes nothing
 document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) { if (preview(t.dataset.a)) return toast('This is only a preview. Go back to your desk to do things'); run(() => A[t.dataset.a](t.dataset.x)); } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, btn = f.querySelector('button'); btn.disabled = true; run(async () => { try { if (A['f_' + f.dataset.f]) await A['f_' + f.dataset.f](f); else if (f.dataset.f === 'item') { if (S.d.items.length >= 60) throw new Error('That\'s the limit of 60 items'); S.d.items.push({ n: $('#itn').value.trim() || 'Item', q: 1, t: $('#itt').value.trim() }); changed(); } else if (f.dataset.f === 'join') go('#c=' + (await ask(db.rpc('join_campaign', { join_code: $('#code').value })))); else go('#c=' + (await ask(db.rpc('create_campaign', { campaign_name: $('#cname').value })))); } finally { btn.disabled = false; } }); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'shopfind') { ui.shopFind = t.value; const c = t.selectionStart; $('#shop').innerHTML = shop(derive(S.d, R)); $('#shopfind').focus(); try { $('#shopfind').setSelectionRange(c, c); } catch { /* not supported on this input type */ } } else if (t.id === 'find') { ui.find = t.value; const h = document.createElement('div'); h.innerHTML = page3(derive(S.d, R)); $('#manual').replaceWith(h.querySelector('#manual')); } else if (t.dataset.ink) { const [k, i] = t.dataset.ink.split('.'); if (k === 'det') S.d.det = t.value; else S.d.aliases[i][k] = t.value; changed(false); } else if (t.dataset.wound) { st().wounds[t.dataset.wound].l = t.value; changed(false); } else if (t.id === 'notes') { S.notes = t.value; S.noteDirty = true; changed(false); } else if (t.dataset.t && /^(name|real)$/.test(t.dataset.t)) { if (t.dataset.t === 'name') S.name = t.value; else S.d[t.dataset.t] = t.value; changed(false); } });
@@ -359,9 +360,9 @@ document.addEventListener('change', e => {
 
 /* Routing and login */
 async function route() {
-  if (!me) return login(); if (S.at === 'agent' && (dirty || busy) && !S.stale) await flush(); dirty = false; clearTimeout(timer);
-  const m = location.hash.match(/^#([cae])=([0-9a-f-]{36})$/);
-  if (me.guest) { if (!m) return lobby(); if (m[1] === 'c') return login('Log in to open that campaign'); } try { if (!m) await home(); else if (m[1] === 'c') await campaign(m[2]); else await agent(m[2], m[1] === 'e'); } catch (e) { show(`${top('')}<main><h1>That didn't load</h1><p style="margin:12px 0">${esc(e.message)}</p>${b('retry', 1, 'Try again', 'go')}</main>`); }
+  if (!me) return login(); if (S.at === 'agent' && (dirty || busy) && !S.stale) await flush(); if (S.at === 'map' && location.hash !== '#m=' + S.id && !(await leaveMap())) return history.replaceState(null, '', '#m=' + S.id); dirty = false; clearTimeout(timer);
+  const m = location.hash.match(/^#([caem])=([0-9a-f-]{36})$/);
+  if (me.guest) { if (!m) return lobby(); if (/[cm]/.test(m[1])) return login('Log in to open that campaign'); } try { if (!m) await home(); else if (m[1] === 'c') await campaign(m[2]); else if (m[1] === 'm') { const n = ++turn, draw = await mapScreen(m[2]); if (draw && n === turn) { S = { at: 'map', id: m[2] }; draw(); } } else await agent(m[2], m[1] === 'e'); } catch (e) { show(`${top('')}<main><h1>That didn't load</h1><p style="margin:12px 0">${esc(e.message)}</p>${b('retry', 1, 'Try again', 'go')}</main>`); }
 }
 A.retry = route;
 addEventListener('hashchange', route);

@@ -3,8 +3,8 @@
 The online table for the Double Zeros espionage RPG. Players log in with Discord, join a campaign with a code and keep their agents' sheets here.
 
 **Stage 1:** logins, campaigns, agent builder for all six skillsets at Clearance Levels 1 to 10, and saved sheets.
-**Stage 2 (this version):** shared dice, the campaign log, calls for checks, Spy Master rulings and the combat tracker.
-**Next:** the map and tokens.
+**Stage 2:** shared dice, the campaign log, calls for checks, Spy Master rulings and the combat tracker.
+**Stage 3 (this version):** maps with walls, doors, lights, fog and floors, and tokens that see.
 
 ## How it fits together
 
@@ -25,6 +25,10 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
   - The bonus on a roll comes from the player's sheet and is spelled out in the log. The database doesn't recalculate it.
   - Browsers listen to one table, `live_pulse`, which says only that something changed. Then they ask for `table_state`. If that line drops, they ask every 4 seconds.
   - Enemies bleed in the database when a round ends. Each agent's own sheet takes its bleeding and remembers the last round it paid for.
+- Maps: `map.js` is the screen and its tools, `grid.js` finds a printed grid and `vision.js` works out sight and movement.
+  - The database has its own copy of the sight rules (`private.map_*`), so it only sends players the tokens their agents can see. Change one copy, change the other.
+  - Players' browsers do get the floor plan of the map on the table. Secret doors, notes, drafts and unseen tokens are never sent.
+  - Pictures sit in a private storage bucket called `maps`.
 - The key in `site/config.js` is Supabase's publishable key, which is meant to be public. Never commit a secret key or the database password.
 
 ## After changing the rules in Obsidian
@@ -35,7 +39,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 
     node --test tests/*.mjs
 
-`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database for `live.sql`.
+`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database each for `live.sql` and `maps.sql`.
 
 ## Not covered yet
 

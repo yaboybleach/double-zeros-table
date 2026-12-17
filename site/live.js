@@ -2,6 +2,7 @@
 // Dice are rolled by the database, and the database decides what each person may see. Nothing secret is ever sent to a player's browser.
 import { $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox } from './app.js';
 import { LIVE_TABLE } from './config.js';
+import { sync, bars } from './map.js';
 import { AB, SKILL, derive, sign, hurt, parseDice, modes, unarmed, shoot, impact, endRounds, hasVest } from './rules.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
 const P = { open: false, hid: true }, kept = new Map(); // kept: half-typed boxes, so news from the table never wipes them
@@ -10,11 +11,12 @@ export const asPlayer = (t, who, boss) => {
   const party = t.party.filter(p => p.owner_id !== boss);
   return { ...t, sm: false, party, secrets: {}, rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
 };
-const look = l => { l.t = l.raw && S.at === 'camp' && S.as ? asPlayer(l.raw, S.as, me.id) : l.raw; }, viewer = () => S.as || me.id;
+const look = l => { l.t = l.raw && S.as ? asPlayer(l.raw, S.who || S.as, me.id) : l.raw; }, viewer = () => S.who || S.as || me.id;
+export const table = () => L.raw;
 const state = () => L.t, order = () => L.t?.order || [], sm = () => !!L.t?.sm, agentHere = () => S.at === 'agent' && S.mine && !S.edit;
 const mine = () => (agentHere() ? order().find(c => c.character_id === S.id) : null), val = id => $('#' + id)?.value.trim() ?? '', on = id => !!$('#' + id)?.checked;
 export const inFight = () => (mine() ? L.t.fight : null);
-const here = () => (LIVE_TABLE && me && !me.guest ? (S.at === 'camp' ? S.id : S.at === 'agent' && !S.edit ? S.cid : null) : null) || null;
+const here = () => (LIVE_TABLE && me && !me.guest ? (S.at === 'camp' || S.at === 'map' ? S.id : S.at === 'agent' && !S.edit ? S.cid : null) : null) || null;
 const rpc = (fn, a) => ask(db.rpc(fn, a));
 
 /* Staying in touch. Supabase tells us that something changed, and we ask for what we may see. If that line drops, we check every few seconds instead. */
@@ -34,7 +36,7 @@ function refresh(l = L) {
     try {
       const was = sig(), t = await ask(db.rpc('table_state', { cid: l.cid })); if (l !== L) return; l.raw = t; look(l); l.lost = false;
       for (const p of t.party) { const e = document.querySelector(`[data-hp="${p.id}"]`); if (e && p.max_hp) e.textContent = `HP ${p.hp} / ${p.max_hp}, AC ${p.ac}`; }
-      if (agentHere() && was !== sig()) once.redraw(); live(); settle();
+      if (agentHere() && was !== sig()) once.redraw(); live(); settle(); if (S.at === 'map') { bars(); await sync(); }
     } catch (e) { if (l === L) { l.lost = true; l.why = e.message; paint(); } } finally { l.busy = null; soon(l, document.hidden ? 20000 : l.up && !l.lost ? 45000 : 4000); }
   })());
 }
@@ -103,7 +105,7 @@ function panel() {
   ${calls.map(c => `<div class="call"><p>The Spy Master calls for <b>${esc(c.label)}</b>${c.adv ? ` with ${c.adv > 0 ? 'advantage' : 'disadvantage'}` : ''}${own ? '' : ` from ${esc(party(c.character_id)?.codename)}`}${c.dc ? `, DC ${c.dc}` : ''}</p>${b('lvCall', c.id, own ? 'Roll' : 'Open sheet to roll', 'go')}</div>`).join('')}
   ${c && c.init == null ? `<div class="call"><p>A fight has started</p>${b('rl', 'i', 'Roll initiative', 'go')}</div>` : ''}
   ${t.fight && !(sm() && S.at === 'camp') ? `<div class="turns"><div class="lbl">${t.fight.round ? `Round ${t.fight.round}` : 'Rolling initiative'}</div>${order().map(o => `<div class="${o.acting ? 'now' : ''}${o.is_out ? ' out' : ''}"><span>${o.acting ? '▸ ' : ''}${esc(o.name)}${o.hidden ? ' <small>(hidden)</small>' : ''}</span><span>${o.init ?? '—'}</span></div>`).join('')}</div>` : ''}
-  <div class="row">${b('rl', 'free', 'Roll dice')}${own ? '<small>Or press a boxed number on your sheet.</small>' : ''}</div>
+  <div class="row">${b('rl', 'free', 'Roll dice')}${t.map && S.at !== 'map' ? b('lvMap', 1, 'Open the map') : ''}${own ? '<small>Or press a boxed number on your sheet.</small>' : ''}</div>
   <div class="log" role="log" tabindex="0" aria-label="Campaign log">${t.rolls.slice().reverse().map(entry).join('') || '<p><small>No rolls yet.</small></p>'}</div></div>`;
 }
 
@@ -202,6 +204,7 @@ function calling() {
 /* Actions. app.js runs these with the rest, so a failed one shows its message. */
 const upd = (t, v, id, k = 'id') => act(() => ask(db.from(t).update(v).eq(k, id))), turnOf = (x, end) => { const [r, t] = x.split('|'); return act(() => rpc('next_turn', { cid: L.cid, at_round: +r, at_turn: t || null, skip_to_end: !!end })); };
 export const actions = {
+  lvMap: () => go('#m=' + L.cid),
   rl: open, f_roll: send, lvNo: () => $('#roll').close(), lvPeek: () => { P.open = !P.open; paint(); }, lvOk: () => { L.notice = ''; paint(); },
   lvCall: x => { const c = L.t.calls.find(c => c.id === x); if (agentHere() && c.character_id === S.id) return open('c:' + x); want = x; P.open = false; go('#a=' + c.character_id); },
   lvRule: x => { const [id, w] = x.split('|'); return upd('roll_secrets', { ruling: L.t.secrets[id]?.ruling === w ? null : w }, id, 'roll_id'); }, lvTell: x => { const [id, w] = x.split('|'); return upd('rolls', { ruling: w || null }, id); },

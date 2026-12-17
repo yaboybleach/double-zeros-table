@@ -26,7 +26,7 @@ for s in ['Bruiser','Faceman','Handler','Infiltrator','Sharpshooter','Tech Opera
     feats=re.findall(r'- \*\*(.+?)\.\*\*',t[t.index('## Feats'):t.index('## Capstone')])
     X[s]={'f':f,'p':{k:md(v) for k,v in p.items()},'feats':feats,'core':core,'specs':specs,'cap':cap[1],'about':about}
 I['cls']=X
-w=tabs(rd('Inventory Items/Weapons.md')); I['weapon']={r['Weapon']:r for t in w[:3] for r in t}; I['prop']={r['Property']:r['Effect'] for r in w[3]}
+w=tabs(rd('Inventory Items/Weapons.md')); I['weapon']={r['Weapon']:r for t in w[:3] for r in t}; I['prop']={r['Property']:r['Effect'] for t in w for r in t if 'Property' in r}; I['mode']={r['Mode']:{'cost':int(r['Rounds']),'atk':r['Attack'],'dmg':r['Damage']} for t in w for r in t if 'Rounds' in r}
 key=lambda f,k,v:{r[k]:r[v] for r in tabs(rd(f))[0]}
 G=lambda f,k:{r[k]:r for r in tabs(rd(f))[0]}
 I['gadget']=G('Inventory Items/Gadgets.md','Gadget'); I['special']=G('Inventory Items/Special Gear.md','Item')
@@ -42,5 +42,17 @@ I['cond']={re.sub('<.*?>','',r['Condition']):r['Effect']+'. <i>Ends:</i> '+r['En
 I['condg']={g:[x for x in re.findall(r'(?m)^\| \*\*(.+?)\*\* \|',b)] for g,b in re.findall(r'(?ms)^## (.+?)\n(.*?)(?=^## |\Z)',rd('Rules/Conditions.md')) if '\n| **' in b}
 I['med']={r['Action']:r['Cost']+'. '+r['Effect']+'.' for r in tabs(rd('Inventory Items/MedKit.md'))[0]}
 I['boni']={k:dict((a,int(n)) for n,a in re.findall(r'\+(\d) ([A-Z]{3})',v['p']['Stat bonus'].split('.')[0])) for k,v in X.items()}
+# Enemies, for the combat tracker. A block is a stats table plus any weapon written as 'Name (dice' or listed in a table.
+TIER={'Thug':'Mook','Security Guard':'Mook','Bodyguard':'Professional','CounterSpy':'Professional','Mercenary':'Professional','Special Operator':'Elite','Rogue Agent':'Named'}; FOE={}
+for f,tier in TIER.items():
+    parts=re.split(r'(?m)^## (.+)$',rd(f'NPC Stat Blocks/{f}.md')); n=lambda v:int(re.sub('[^0-9-]','',v.replace('−','-')) or 0)
+    for name,b in [({'CounterSpy':'Counter-spy'}.get(f,f),parts[0])]+list(zip(parts[1::2],parts[2::2])):
+        t=next((t[0] for t in tabs(b) if 'HP' in t[0]),None)
+        if not t: continue
+        w=[(r['Weapon'],r['Damage'].split()[0]) for t2 in tabs(b) for r in t2 if 'Weapon' in r]+re.findall(r'(?:^|[:,] ?\**|, )\s*([\w][\w\- ]*?) \((\d+d\d+(?:\+\d+)?)',b[b.find('**Gear:')if '**Gear:' in b else b.find('**Weapons:'):].split('\n')[0])
+        FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),
+            'w':[[a[0].upper()+a[1:],d,'blade' if a=='Knife' else 'blunt' if re.match('(?i)bat|fists',a) else 'gun'] for a,d in w]}
 json.dump(I,open(sys.argv[2],'w'),ensure_ascii=False,indent=1)
-print('Wrote',sys.argv[2])
+foes=sys.argv[2].replace('rules.json','foes.json'); assert foes!=sys.argv[2]
+json.dump(FOE,open(foes,'w'),ensure_ascii=False,indent=1)
+print('Wrote',sys.argv[2],'and',foes)

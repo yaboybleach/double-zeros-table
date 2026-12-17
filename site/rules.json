@@ -16,7 +16,7 @@
     "HP": "25 fixed, or 3d12 rolled three times keeping the best. +4 per Conditioning",
     "Stat bonus": "+1 STR, +2 CON. Save proficiencies: STR, CON",
     "Armor": "Light, medium, heavy",
-    "Weapons": "Firearms, melee, heavy, improvised. Max loadout: Heavy",
+    "Weapons": "Firearms, melee, heavy, improvised, unarmed. Max loadout: Heavy",
     "Kits": "Land vehicles, athletics kit",
     "Skills (3 of 7)": "Athletics, Breaching, Endurance, Intimidation, Medicine, Perception, Survival"
    },
@@ -154,7 +154,7 @@
     "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
     "Stat bonus": "+2 DEX, +1 CHA. Save proficiencies: DEX, CHA",
     "Armor": "Light",
-    "Weapons": "Small firearms (pistols, SMGs), knives, garrotes, improvised. Max loadout: Light",
+    "Weapons": "Small firearms (pistols, SMGs), knives, garrotes, improvised, unarmed. Max loadout: Light",
     "Kits": "Disguise kit, forgery kit, lockpicking kit. Assassins add a poisoner's kit",
     "Skills (3 of 6)": "Acrobatics, Athletics, Deception, Perception, Sleight of Hand, Stealth"
    },
@@ -190,9 +190,9 @@
     "Sniper's Nest": "Advantage on attacks if you were hidden and stationary for one round before combat began.",
     "Deadeye Shot": "3 per mission. After an Aim action, if your shot hits, roll the impact die twice and keep either result. If you keep a 6, the headshot is lethal: it kills an NPC or downs an agent, whatever their HP.",
     "Marksman": "No disadvantage on attacks at long range. Once per mission, a ranged attack automatically hits.",
-    "Close Quarters": "Proficiency with SMGs and shotguns. You can use DEX instead of STR with shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus your modifier. The second deals only its rolled damage. Each hit rolls its own impact. Either attack can be a burst, following the normal Burst rules.",
+    "Close Quarters": "Proficiency with SMGs and shotguns. You can use DEX instead of STR with shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus your modifier. The second deals only its rolled damage. Each hit rolls its own impact. Each attack picks its own firing mode and uses its own rounds.",
     "Ricochet": "Once per phase, bounce a shot off a surface to hit a hiding enemy. A ricochet can't land a vital hit or headshot: impact results above 3 count as 3.",
-    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down.",
+    "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down. It uses double your mode's rounds, and bolt weapons can't do it.",
     "Dry Fire Expert": "Reloading doesn't take your bonus action. Advantage on initiative if your first attack is with a handgun.",
     "One Shot": "Once per mission, after a hit, choose the impact result instead of rolling it. If you choose a 6, the headshot is lethal."
    },
@@ -283,8 +283,9 @@
    "Class": "Small firearm (SMG)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi, Full",
    "Range": "60/100",
-   "Mag": "5",
+   "Mag": "32",
    "Properties": "Concealable. Takes Glock 17 magazines",
    "Cost": "2"
   },
@@ -292,10 +293,11 @@
    "Weapon": "MP5",
    "Class": "Small firearm (SMG)",
    "Stat": "DEX",
-   "Damage": "1d6, burst 2d6",
+   "Damage": "1d6",
+   "Modes": "Semi, Burst",
    "Range": "60/100",
-   "Mag": "5",
-   "Properties": "Concealable, Burst",
+   "Mag": "30",
+   "Properties": "Concealable",
    "Cost": "2"
   },
   "FN P90": {
@@ -303,8 +305,9 @@
    "Class": "Small firearm (SMG)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi, Full",
    "Range": "80/120",
-   "Mag": "8",
+   "Mag": "50",
    "Properties": "Concealable, Armor-piercing",
    "Cost": "3"
   },
@@ -313,8 +316,9 @@
    "Class": "Rifle (assault)",
    "Stat": "DEX",
    "Damage": "1d10",
+   "Modes": "Semi, Full",
    "Range": "100/600",
-   "Mag": "6",
+   "Mag": "30",
    "Properties": "Overt",
    "Cost": "3"
   },
@@ -323,8 +327,9 @@
    "Class": "Rifle (assault)",
    "Stat": "STR or DEX",
    "Damage": "1d12",
+   "Modes": "Semi, Full",
    "Range": "120/800",
-   "Mag": "6",
+   "Mag": "30",
    "Properties": "Overt",
    "Cost": "4"
   },
@@ -333,8 +338,9 @@
    "Class": "Rifle (assault)",
    "Stat": "STR or DEX",
    "Damage": "1d12",
+   "Modes": "Semi, Full",
    "Range": "140/800",
-   "Mag": "4",
+   "Mag": "20",
    "Properties": "Overt",
    "Cost": "4"
   },
@@ -343,8 +349,9 @@
    "Class": "Heavy (shotgun)",
    "Stat": "STR",
    "Damage": "2d8",
+   "Modes": "Semi",
    "Range": "30/60",
-   "Mag": "4",
+   "Mag": "8",
    "Properties": "Overt, Spread",
    "Cost": "3"
   },
@@ -353,8 +360,9 @@
    "Class": "Heavy (shotgun)",
    "Stat": "STR",
    "Damage": "2d8",
+   "Modes": "Semi",
    "Range": "30/60",
-   "Mag": "4",
+   "Mag": "8",
    "Properties": "Overt, Spread",
    "Cost": "3"
   },
@@ -363,9 +371,10 @@
    "Class": "Heavy (shotgun)",
    "Stat": "STR",
    "Damage": "2d8",
+   "Modes": "Semi, Full",
    "Range": "15/30",
-   "Mag": "6",
-   "Properties": "Overt, Spread, Burst",
+   "Mag": "32",
+   "Properties": "Overt, Spread",
    "Cost": "4"
   },
   "SV-98": {
@@ -373,8 +382,9 @@
    "Class": "Rifle (sniper)",
    "Stat": "DEX",
    "Damage": "2d10",
+   "Modes": "Bolt",
    "Range": "600/1200",
-   "Mag": "5",
+   "Mag": "10",
    "Properties": "Overt, Scoped",
    "Cost": "5"
   },
@@ -383,6 +393,7 @@
    "Class": "Rifle (sniper)",
    "Stat": "DEX",
    "Damage": "2d10",
+   "Modes": "Bolt",
    "Range": "600/1400",
    "Mag": "5",
    "Properties": "Overt, Scoped",
@@ -393,8 +404,9 @@
    "Class": "Rifle (sniper)",
    "Stat": "DEX",
    "Damage": "2d10",
+   "Modes": "Bolt",
    "Range": "800/2000",
-   "Mag": "5",
+   "Mag": "10",
    "Properties": "Overt, Scoped",
    "Cost": "6"
   },
@@ -403,8 +415,9 @@
    "Class": "Small firearm (pistol)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi",
    "Range": "45/90",
-   "Mag": "6",
+   "Mag": "17",
    "Properties": "Concealable. Standard issue",
    "Cost": "0"
   },
@@ -413,8 +426,9 @@
    "Class": "Small firearm (pistol)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi",
    "Range": "30/60",
-   "Mag": "3",
+   "Mag": "7",
    "Properties": "Concealable, Suppressed",
    "Cost": "2"
   },
@@ -423,8 +437,9 @@
    "Class": "Small firearm (pistol)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi",
    "Range": "40/80",
-   "Mag": "5",
+   "Mag": "15",
    "Properties": "Concealable, Suppressed",
    "Cost": "2"
   },
@@ -433,8 +448,9 @@
    "Class": "Small firearm (pistol)",
    "Stat": "DEX",
    "Damage": "1d6",
+   "Modes": "Semi",
    "Range": "15/30",
-   "Mag": "2",
+   "Mag": "4",
    "Properties": "Concealable, Undetectable",
    "Cost": "2"
   },
@@ -480,12 +496,33 @@
   "Overt": "Can't be hidden. Carrying it openly breaks any civilian disguise",
   "Undetectable": "Passes metal detectors and casual pat-downs",
   "Suppressed": "Shots can't be heard beyond 5 yards. Allows a ranged Silent Takedown",
-  "Burst": "Uses 2 Mag for one attack, made with disadvantage. On a hit, deal the burst damage plus your modifier, or roll damage twice and keep the higher if no burst damage is listed. Roll impact once: the whole burst lands in one spot",
   "Armor-piercing": "+2 to attack rolls against targets in a Kevlar vest or medium or heavy armor",
   "Spread": "Advantage on attacks within 3 yards",
   "Scoped": "After an Aim action, no disadvantage at long range. Disadvantage on attacks within 3 yards, unless you have Close Quarters",
   "Reusable": "Can be picked up and used again after the fight",
   "Silent kill (garrote)": "From hiding, any agent can use it as a Silent Takedown. Against an aware target, it's a grapple: the target makes a STR or DEX save against DC 8 + proficiency + STR at the start of its turn. It dies on a failure and breaks free on a success"
+ },
+ "mode": {
+  "Bolt": {
+   "cost": 1,
+   "atk": "Normal",
+   "dmg": "Normal"
+  },
+  "Semi": {
+   "cost": 2,
+   "atk": "Normal",
+   "dmg": "Normal"
+  },
+  "Burst": {
+   "cost": 3,
+   "atk": "Disadvantage",
+   "dmg": "One extra damage die"
+  },
+  "Full": {
+   "cost": 5,
+   "atk": "Normal",
+   "dmg": "Roll the damage twice and keep the higher"
+  }
  },
  "gadget": {
   "Tracking bug": {
@@ -838,7 +875,7 @@
  },
  "bonus": {
   "Quick Draw": "Swap weapon/gadget instantly.",
-  "Reload": "Reload a firearm. Uses a spare mag.",
+  "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost.",
   "Duck &amp; Cover": "Dive into cover or go prone.",
   "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
   "Whisper Comms": "Relay tactical info over a headset or earpiece.",

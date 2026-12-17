@@ -32,6 +32,7 @@ export const AUTO = ['Bleeding', 'Downed', 'Exhausted'];
 export const MEDALS = [0, 0, 3, 7, 13, 19, 27, 35, 45, 55, 67]; // total medals spent to reach each Clearance Level
 
 // '1d6, burst 2d6' with +3 becomes '1d6+3, burst 2d6+3'. '+1d4 to unarmed strikes' stays as it is: the strike already has the modifier.
+const pairs = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 80).map(([k, v]) => [k, f(k, v)]).filter(q => q[1]));
 export const withMod = (t, m) => (m ? t.replace(/(^|[^+\d])(\d+d\d+)/g, `$1$2${sign(m)}`) : t);
 
 // Accepts anything that was ever saved and returns a complete, safe sheet.
@@ -49,7 +50,7 @@ export function clean(x, R) {
     variant: x.variant in VARIANT ? x.variant : 'Low Profile', armor: x.armor in R.armor && x.armor !== 'Riot shield' ? x.armor : '', shield: !!x.shield,
     weapons: known(x.weapons, R.weapon), gadgets: known(x.gadgets, R.gadget), special: known(x.special, R.special), kit: x.kit in R.kit ? x.kit : '', kits: known(x.kits, R.kit),
     items: (Array.isArray(x.items) ? x.items : []).filter(i => i && typeof i === 'object' && str(i.n, 60).trim()).slice(0, 60).map(i => ({ n: str(i.n, 60).trim(), q: num(i.q, 1, 999, 1), t: str(i.t, 300) })),
-    state: { hurt: num(s.hurt, 0, 999, 0), tmp: num(s.tmp, 0, 99, 0), down: num(s.down, 0, 99, 0), conds: arr(s.conds).filter((c, i, l) => R.cond[c] && !AUTO.includes(c) && l.indexOf(c) === i), exh: num(s.exh, 0, 4, 0), strikes: [0, 1, 2].map(i => num(s.strikes?.[i], 0, 3, 0)), wounds: (Array.isArray(s.wounds) ? s.wounds : []).filter(w => w && typeof w === 'object').slice(0, 12).map(w => ({ l: str(w.l, 40), v: !!w.v, b: num(w.b, 0, 6, 0) })), sp: num(s.sp, 0, 6, 0), aid: num(s.aid, 0, 3, 0), med: num(s.med, 0, 10, 0), mags: num(s.mags, 0, 20, 0), used: Object.fromEntries(Object.entries(s.used && typeof s.used === 'object' ? s.used : {}).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), num(v, 0, 99, 0)])) },
+    state: { hurt: num(s.hurt, 0, 999, 0), tmp: num(s.tmp, 0, 99, 0), down: num(s.down, 0, 99, 0), conds: arr(s.conds).filter((c, i, l) => R.cond[c] && !AUTO.includes(c) && l.indexOf(c) === i), exh: num(s.exh, 0, 4, 0), strikes: [0, 1, 2].map(i => num(s.strikes?.[i], 0, 3, 0)), wounds: (Array.isArray(s.wounds) ? s.wounds : []).filter(w => w && typeof w === 'object').slice(0, 12).map(w => ({ l: str(w.l, 40), v: !!w.v, b: num(w.b, 0, 6, 0), r: num(w.r, 0, 999, 0) })), bled: { f: str(s.bled?.f, 40), r: num(s.bled?.r, 0, 999, 0) }, took: arr(s.took).map(t => t.slice(0, 40)).slice(-12), sp: num(s.sp, 0, 6, 0), aid: num(s.aid, 0, 3, 0), med: num(s.med, 0, 10, 0), mags: num(s.mags, 0, 20, 0), fired: pairs(s.fired, (k, v) => R.weapon[k]?.Mag && num(v, 0, +R.weapon[k].Mag, 0)), mode: pairs(s.mode, (k, v) => R.weapon[k]?.Modes?.split(', ').includes(v) && v), used: Object.fromEntries(Object.entries(s.used && typeof s.used === 'object' ? s.used : {}).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), num(v, 0, 99, 0)])) },
   };
 }
 // state counts what has been spent, so a level-up or new gear never leaves stale totals behind.
@@ -87,7 +88,7 @@ export function derive(d, R) {
   if (at > t) problems.push(`The ${d.armor} doesn't fit a ${tier} loadout`);
   if (d.variant === 'Overcoat' && at === 1 && d.armor !== 'Tactical vest') problems.push('An Overcoat only hides the Tactical vest or light armor');
   let ac = 10 + m[1]; if (armored) { const x = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); ac = +x[1] + (x[2] ? Math.min(m[1], x[3] ? +x[3] : 99) : 0); } if (d.shield && K.tier === 2) ac += 2;
-  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); return { n, w, prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
+  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
   const slots = weapons.length + (d.shield && tier !== 'Heavy' ? 1 : 0);
   if (slots > caps.w) problems.push(`${slots} weapons, but this loadout holds ${caps.w}`); if (d.gadgets.length > caps.g) problems.push(`${d.gadgets.length} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
   if (['Low Profile', 'Overcoat', 'Black Tie'].includes(d.variant)) weapons.filter(x => !/Concealable/.test(x.w.Properties)).forEach(x => problems.push(`The ${x.n} can't be concealed in ${d.variant}`));
@@ -116,6 +117,47 @@ export function strike(d, i, n) {
 }
 // A long rest fixes the body, not the trouble the agent is in. A new mission clears everything but being held.
 const LASTS = ['Captured', 'Restrained', 'Charmed', 'Suspected', 'Blown', 'Hunted', 'Tagged', 'Off Comms'];
-export function recover(d, mission) { const s = d.state; s.conds = s.conds.filter(c => (mission ? c === 'Captured' : LASTS.includes(c))); s.exh = mission ? 0 : Math.max(0, s.exh - 1); if (mission) s.strikes = [0, 0, 0]; }
+export function recover(d, mission) { const s = d.state; s.conds = s.conds.filter(c => (mission ? c === 'Captured' : LASTS.includes(c))); s.exh = mission ? 0 : Math.max(0, s.exh - 1); if (mission) { s.strikes = [0, 0, 0]; s.fired = {}; } }
 export function heal(d, n, R) { const s = d.state; s.hurt = Math.max(0, Math.min(s.hurt, derive(d, R).max) - n); s.down = 0; }
 export const card = (d, x) => ({ hp: x.hp, max: x.max, ac: x.ac });
+
+/* The live table */
+// '2d6+1d4-1' becomes { dice: [[2, 6], [1, 4]], mod: -1 }, or null if it isn't dice.
+export function parseDice(t) {
+  t = String(t).toLowerCase().replace(/\s/g, '').replace(/−/g, '-'); if (!/^\d*d\d+([+-]\d*d\d+|[+-]\d+)*$/.test(t)) return null; const dice = []; let mod = 0;
+  for (const [, s, n, f, flat] of t.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) { if (flat) mod += (s === '-' ? -1 : 1) * flat; else if (s === '-') return null; else dice.push([+(n || 1), +f]); }
+  return dice.length <= 8 && dice.every(([n, f]) => n > 0 && n <= 40 && f > 1 && f <= 100) && dice.reduce((a, q) => a + q[0], 0) <= 60 && Math.abs(mod) <= 60 ? { dice, mod } : null;
+}
+// The one place that says how a weapon can be used, for attacks and damage alike. Firing modes belong here.
+// adv: what this mode does to the attack roll. best: roll the damage twice and keep the higher.
+export const COSTS = { Bolt: 1, Semi: 2, Burst: 3, Full: 5 };
+export const modeText = q => `${q.dice.map(([n, f]) => `${n}d${f}`).join('+')}${q.mod ? sign(q.mod) : ''}${q.best ? ', best of 2' : ''}`;
+// Spends the rounds for one attack. Too few left still gives one normal attack, which empties the gun. Suppressing costs double and needs all of it.
+// Returns null if the gun can't do it, or { mode, last }.
+export function shoot(d, n, R, mode, suppress) {
+  const w = R.weapon[n], left = w.Mag - (d.state.fired[n] || 0), cost = COSTS[mode] * (suppress ? 2 : 1); if (left <= 0 || (suppress && (mode === 'Bolt' || left < cost))) return null;
+  d.state.fired[n] = Math.min(+w.Mag, w.Mag - left + cost); return { last: left < cost, mode: left < cost ? w.Modes.split(', ')[0] : mode };
+}
+// Uses one spare mag. Rounds left in the old one are lost.
+export function reload(d, n, R) { if (!d.state.fired[n] || !derive(d, R).mags) return false; d.state.mags++; delete d.state.fired[n]; return true; }
+export function modes({ n, w, mod: m }, d) {
+  const gun = /firearm|Rifle|Heavy/.test(w.Class), cuts = /^Knife/.test(w.Class), o = (t, x, e) => ({ t, ...x, mod: x.mod + m, gun, cuts, ...e }), fist = d.feats.includes('Iron Fist') ? { dice: [[1, 6]], mod: 0 } : { dice: [], mod: 1 };
+  if (n === 'Unarmed strike') return [o('', fist)]; if (/unarmed/.test(w.Damage)) return [o('', { dice: [...fist.dice, [1, 4]], mod: fist.mod })];
+  const out = w.Damage.split(', ').map(t => { const q = t.match(/^(\d+d\d+)(?: (\w+))?$/); return q && o(q[2] ? q[2][0].toUpperCase() + q[2].slice(1) : '', parseDice(q[1])); }).filter(Boolean); if (!w.Modes) return out;
+  return w.Modes.split(', ').map(t => ({ ...out[0], t, cost: COSTS[t], ...(t === 'Burst' ? { adv: -1, dice: out[0].dice.map(([n, f]) => [n + 1, f]) } : t === 'Full' ? { best: true } : {}) }));
+}
+// An unarmed strike uses STR. Proficiency comes from the skillset's weapon list.
+export const unarmed = (d, x, R) => ({ n: 'Unarmed strike', w: { Class: 'Unarmed', Damage: '1', Properties: 'Blunt. A 6 knocks out' }, stat: 'STR', mod: x.m[0], hit: x.m[0] + (/unarmed/i.test(R.cls[d.skillset].p.Weapons) ? x.pb : 0) });
+// What a damage roll does to this target. q is the roll's dice. A vest turns a firearm's torso hit into a non-vital one.
+export function impact(q, mod, { vest, mook } = {}) {
+  const { hit, sum, gun, cuts } = q, saved = !!(vest && gun && (hit === 4 || hit === 5)), mult = saved ? 1 : hit > 5 ? (gun ? 3 : 1) : hit > 3 ? 2 : 1, bleeds = (gun || cuts) && !saved;
+  return { dmg: Math.max(1, sum * mult + mod), mult, bleed: !bleeds ? 0 : hit > 3 ? 6 : 4, vital: hit > 3 && !saved, kill: !!(mook && gun && hit === 6), name: saved ? 'stopped by the vest' : hit < 4 ? 'non-vital' : hit < 6 ? 'vital' : gun ? 'headshot' : 'decisive blow' };
+}
+// Bleeding at the end of each finished round, once. A wound from round r first deals damage at the end of round r + 1.
+// The sheet remembers the last round it paid for, so reloading or opening it late never charges twice or skips one.
+export function endRounds(d, fight, from, R) {
+  const s = d.state; let lost = 0; if (s.bled.f !== fight.id) { s.bled = { f: fight.id, r: Math.max(0, (from || 1) - 1) }; s.wounds.forEach(w => { w.r = 0; }); }
+  for (let k = s.bled.r + 1; k < fight.round; k++) { const n = s.wounds.reduce((a, w) => a + (w.r < k ? w.b : 0), 0); if (n) { hurt(d, n, R); lost += n; } s.bled.r = k; }
+  return lost;
+}
+export const hasVest = d => /Kevlar vest|Plate carrier/.test(d.armor);

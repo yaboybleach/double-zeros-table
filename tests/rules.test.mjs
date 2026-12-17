@@ -1,6 +1,6 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover } from '../site/rules.js';
-const R = JSON.parse(fs.readFileSync(new URL('../site/rules.json', import.meta.url))), mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, reload, COSTS } from '../site/rules.js';
+const load = f => JSON.parse(fs.readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...load('rules.json'), foe: load('foes.json') }, mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
   assert.deepEqual([x.st, x.max, x.ac, x.speed, x.sp, x.budget, x.spent, x.skill('Stealth'), x.skill('Perception'), x.saves[1], x.weapons[0].hit, x.points], [[10, 17, 13, 10, 10, 15], 17, 14, 20, 3, 6, 6, 7, 0, 5, 5, 0]);
@@ -28,7 +28,7 @@ test('old cover text is kept', () => { const d = clean({ covers: 'Elena, Canadia
 test('weapons add the right stat to hit and damage', () => {
   const w = (o, n) => { const x = derive(clean({ weapons: [n], cl: 3, ...o }, R), R).weapons[0]; return [x.stat, x.hit, x.dmg]; }, bruiser = { skillset: 'Bruiser', st: [15, 8, 8, 8, 8, 8] }, shooter = { skillset: 'Sharpshooter', st: [8, 14, 8, 8, 8, 8] };
   assert.deepEqual(w(bruiser, 'M1014'), ['STR', 5, '2d8+3']); assert.deepEqual(w(bruiser, 'AKM'), ['STR', 5, '1d12+3']); assert.deepEqual(w(bruiser, 'M24'), ['DEX', 1, '2d10−1']);
-  assert.deepEqual(w(shooter, 'AKM'), ['DEX', 5, '1d12+3']); assert.deepEqual(w(shooter, 'M1014'), ['STR', -1, '2d8−1']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'M1014'), ['DEX', 5, '2d8+3']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'MP5'), ['DEX', 5, '1d6+3, burst 2d6+3']);
+  assert.deepEqual(w(shooter, 'AKM'), ['DEX', 5, '1d12+3']); assert.deepEqual(w(shooter, 'M1014'), ['STR', -1, '2d8−1']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'M1014'), ['DEX', 5, '2d8+3']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'MP5'), ['DEX', 5, '1d6+3']);
   assert.equal(w(bruiser, 'Throwing knives (3)')[2], '1d6+3 melee, 1d4+3 thrown'); assert.equal(w(bruiser, 'Brass knuckles')[2], '+1d4 to unarmed strikes'); assert.equal(w(bruiser, 'Garrote')[2], 'Grapple only');
   assert.equal(w({ skillset: 'Bruiser', st: [9, 10, 8, 8, 8, 8] }, 'M4')[2], '1d10');
 });
@@ -40,3 +40,34 @@ test('three strikes blow a cover', () => {
   strike(d, 0, -1); assert.ok(!s.conds.includes('Blown')); recover(d, true); assert.deepEqual([s.strikes, s.conds], [[0, 0, 0], []]);
 });
 test('exhaustion and rests', () => { const d = clean({ state: { exh: 9, conds: ['Poisoned', 'Captured', 'Hobbled'] } }, R), c = () => [...derive(d, R).conds]; assert.deepEqual(c(), ['Exhausted', 'Unconscious', 'Poisoned', 'Captured', 'Hobbled']); recover(d); assert.deepEqual(c(), ['Exhausted', 'Captured']); assert.equal(d.state.exh, 3); recover(d, true); assert.deepEqual(c(), ['Captured']); });
+
+test('dice notation', () => { assert.deepEqual(parseDice(' 2d6 + 1d4 − 1'), { dice: [[2, 6], [1, 4]], mod: -1 }); assert.deepEqual(parseDice('d20'), { dice: [[1, 20]], mod: 0 }); for (const t of ['', '5', '2d', '2d6-1d4', '99d6', '1d1', '1d6+x', '1d6+99', '2d6;']) assert.equal(parseDice(t), null, t); });
+test('every weapon can be rolled the ways its entry says', () => {
+  const m = (n, o = {}) => { const d = clean({ skillset: 'Bruiser', st: [14, 10, 8, 8, 8, 8], weapons: [n], ...o }, R), x = derive(d, R); return modes(n === 'Unarmed strike' ? unarmed(d, x, R) : x.weapons[0], d); };
+  for (const [n, w] of Object.entries(R.weapon)) if (n !== 'Garrote') { const l = m(n); assert.ok(l.length, n); assert.ok(l.every(q => Number.isFinite(q.mod) && (q.gun || q.cuts || /Improvised/.test(w.Class))), n); }
+  assert.deepEqual(m('Garrote'), []); assert.deepEqual(m('MP5').map(q => [q.t, q.dice, q.mod]), [['Semi', [[1, 6]], 0], ['Burst', [[2, 6]], 0]]); assert.deepEqual(m('AA-12').map(q => [q.t, q.dice, !!q.best]), [['Semi', [[2, 8]], false], ['Full', [[2, 8]], true]]); assert.deepEqual(m('Throwing knives (3)').map(q => [q.t, q.dice[0][1], q.gun, q.cuts]), [['Melee', 6, false, true], ['Thrown', 4, false, true]]);
+  const s = derive(clean({ skillset: 'Bruiser', st: [14, 10, 8, 8, 8, 8] }, R), R).m[0]; assert.deepEqual(m('Unarmed strike').map(q => [q.dice, q.mod]), [[[], 1 + s]]); assert.deepEqual(m('Unarmed strike', { cl: 4, feats: ['Iron Fist'] })[0].dice, [[1, 6]]); assert.deepEqual(m('Brass knuckles')[0], { t: '', dice: [[1, 4]], mod: 1 + s, gun: false, cuts: false });
+});
+test('impact, vests and Mooks', () => {
+  const i = (hit, o = {}, t) => { const q = impact({ hit, sum: 5, gun: true, ...o }, 2, t); return [q.dmg, q.bleed, q.kill]; };
+  assert.deepEqual([i(3), i(4), i(6)], [[7, 4, false], [12, 6, false], [17, 6, false]]); assert.deepEqual(i(5, {}, { vest: true }), [7, 0, false]); assert.deepEqual(i(3, {}, { vest: true }), [7, 4, false]); assert.deepEqual(i(6, {}, { vest: true, mook: true }), [17, 6, true]);
+  assert.deepEqual(i(5, { gun: false, cuts: true }, { vest: true }), [12, 6, false]); assert.deepEqual(i(6, { gun: false, cuts: true }, { mook: true }), [7, 6, false]); assert.deepEqual(i(5, { gun: false }), [12, 0, false]); assert.equal(impact({ hit: 1, sum: 1 }, -5).dmg, 1); assert.ok(hasVest({ armor: 'Kevlar vest' }) && !hasVest({ armor: 'Tactical vest' }));
+});
+test('bleeding is paid once per round, from the round after the hit', () => {
+  const d = clean({ skillset: 'Bruiser' }, R), f = r => ({ id: 'fight-1', round: r }), s = d.state, go = (r, from) => endRounds(d, f(r), from, R), w = (b, r) => s.wounds.push({ l: '', v: false, b, r });
+  w(1, 9); assert.equal(go(0), 0); assert.equal(go(1), 0); w(3, 1); assert.equal(go(2), 1, 'an old wound bleeds in round 1, the new one waits'); assert.equal(go(2), 0); assert.equal(go(3), 4); w(2, 3);
+  const back = clean(JSON.parse(JSON.stringify(d)), R); assert.deepEqual(back, d); assert.equal(endRounds(back, f(3), 1, R), 0, 'a reload charges nothing'); assert.equal(endRounds(back, f(5), 1, R), 4 + 6, 'a closed sheet catches up'); s.wounds.forEach(q => { q.b = 0; }); assert.equal(go(9), 0);
+  s.wounds = [{ l: '', v: false, b: 2, r: 8 }]; assert.equal(endRounds(d, { id: 'fight-2', round: 4 }, 3, R), 2, 'joining late only pays from then on'); assert.equal(s.hurt, 1 + 4 + 2);
+});
+test('enemies come from the stat blocks', () => { assert.deepEqual(Object.keys(R.foe), ['Thug', 'Bulky Thug', 'Security Guard', 'Bodyguard', 'Counter-spy', 'Assaulter', 'Breacher', 'Sniper', 'Special Operator', 'Rogue Agent']); for (const f of Object.values(R.foe)) assert.ok(f.hp > 0 && f.ac > 9 && f.w.every(w => parseDice(w[1]))); assert.deepEqual([R.foe.Bodyguard.vest, R.foe.Assaulter.vest, R.foe.Thug.tier], [true, false, 'Mook']); });
+
+test('firing modes spend rounds', () => {
+  for (const [n, w] of Object.entries(R.weapon)) if (w.Mag) { assert.ok(+w.Mag > 0 && w.Modes.split(', ').every(m => R.mode[m]), n); } for (const m in COSTS) assert.equal(R.mode[m].cost, COSTS[m]);
+  const d = clean({ skillset: 'Bruiser', weapons: ['M4', 'M24'] }, R), g = n => derive(d, R).weapons.find(w => w.n === n); assert.deepEqual([g('M4').left, g('M4').mode, g('M24').mode], [30, 'Semi', 'Bolt']);
+  shoot(d, 'M4', R, 'Semi'); assert.equal(g('M4').left, 28); for (let i = 0; i < 5; i++) assert.deepEqual(shoot(d, 'M4', R, 'Full'), { last: false, mode: 'Full' }); assert.equal(g('M4').left, 3);
+  assert.equal(shoot(d, 'M4', R, 'Semi', true), null); assert.deepEqual(shoot(d, 'M4', R, 'Full'), { last: true, mode: 'Semi' }); assert.equal(g('M4').left, 0); assert.equal(shoot(d, 'M4', R, 'Semi'), null);
+  assert.equal(shoot(d, 'M24', R, 'Bolt', true), null); shoot(d, 'M24', R, 'Bolt'); assert.equal(g('M24').left, 4); d.state.mode.M4 = 'Full'; assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d);
+  const had = derive(d, R).mags; assert.ok(reload(d, 'M4', R)); assert.deepEqual([g('M4').left, derive(d, R).mags], [30, had - 1]); assert.equal(reload(d, 'M4', R), false); shoot(d, 'M4', R, 'Full', true); assert.equal(g('M4').left, 20);
+  assert.deepEqual(clean({ weapons: ['M4'], state: { fired: { M4: 999, Nope: 3 }, mode: { M4: 'Burst' } } }, R).state.mode, {}); recover(d, true); assert.equal(g('M24').left, 5);
+});
+test('who is proficient with unarmed strikes', () => { const u = s => { const d = clean({ skillset: s, st: [14, 8, 8, 8, 8, 8] }, R), x = derive(d, R); return unarmed(d, x, R).hit - x.m[0]; }; assert.deepEqual(SKILLSETS.filter ? ['Bruiser', 'Infiltrator', 'Handler', 'Sharpshooter'].map(u) : [], [2, 2, 0, 0]); });

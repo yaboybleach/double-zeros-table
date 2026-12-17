@@ -465,6 +465,50 @@
    "Properties": "Overt, Suppression, Belt-fed, Suppressed (80 yd)",
    "Cost": "7"
   },
+  "AT4": {
+   "Weapon": "AT4",
+   "Class": "Heavy (launcher)",
+   "Stat": "STR",
+   "Damage": "6d6",
+   "Modes": "Anti-tank, Fragmentation",
+   "Range": "150/350",
+   "Mag": "1",
+   "Properties": "Overt, Blast, Disposable",
+   "Cost": "3"
+  },
+  "M320": {
+   "Weapon": "M320",
+   "Class": "Heavy (launcher)",
+   "Stat": "STR",
+   "Damage": "3d6",
+   "Modes": "Explosive, Smoke, Concussion, Gas",
+   "Range": "150/400",
+   "Mag": "1",
+   "Properties": "Overt, Blast, Slow to load",
+   "Cost": "5"
+  },
+  "RPG-7": {
+   "Weapon": "RPG-7",
+   "Class": "Heavy (launcher)",
+   "Stat": "STR",
+   "Damage": "6d6",
+   "Modes": "Anti-tank, Fragmentation",
+   "Range": "150/500",
+   "Mag": "1",
+   "Properties": "Overt, Blast, Bulky ammo",
+   "Cost": "7"
+  },
+  "Milkor MGL": {
+   "Weapon": "Milkor MGL",
+   "Class": "Heavy (launcher)",
+   "Stat": "STR",
+   "Damage": "3d6",
+   "Modes": "Explosive, Smoke, Concussion, Gas",
+   "Range": "150/400",
+   "Mag": "6",
+   "Properties": "Overt, Blast, Bulky ammo",
+   "Cost": "8"
+  },
   "Glock 17": {
    "Weapon": "Glock 17",
    "Class": "Small firearm (pistol)",
@@ -554,6 +598,10 @@
   "Suppression": "Use your Attack action to lay down suppressing fire in a 10-yard cone until your next turn, no feat needed. Anyone who enters or acts in the cone makes a DEX save against DC 8 + proficiency + STR or takes 1d8 damage, with no impact roll. Anyone in it is Pinned Down. With Kill Zone, the cone is 15 yards",
   "Belt-fed": "Reloading takes an action instead of a bonus action, and uses 2 spare mags",
   "Cumbersome": "Disadvantage on attacks if you moved this turn",
+  "Blast": "Hits an area instead of a target, with a save instead of an attack roll (see Launchers below)",
+  "Slow to load": "Reloading takes an action instead of a bonus action",
+  "Bulky ammo": "Reloading takes an action instead of a bonus action, and uses 2 spare mags",
+  "Disposable": "One shot, then it's scrap. It can't be reloaded, and you choose its round in Planning",
   "Armor-piercing": "+2 to attack rolls against targets in a Kevlar vest or medium or heavy armor",
   "Spread": "Advantage on attacks within 3 yards",
   "Scoped": "After an Aim action, no disadvantage at long range. Disadvantage on attacks within 3 yards, unless you have Close Quarters",
@@ -580,6 +628,56 @@
    "cost": 5,
    "atk": "Normal",
    "dmg": "Roll the damage twice and keep the higher"
+  }
+ },
+ "round": {
+  "Explosive": {
+   "Round": "Explosive",
+   "Fired by": "M320, Milkor MGL",
+   "Damage": "3d6",
+   "Radius": "3 yd",
+   "Save": "DEX",
+   "On a failed save": "Full damage, Deafened and Prone"
+  },
+  "Smoke": {
+   "Round": "Smoke",
+   "Fired by": "M320, Milkor MGL",
+   "Damage": "—",
+   "Radius": "3 yd",
+   "Save": "None",
+   "On a failed save": "No save. Smoke blocks sight for 3 rounds"
+  },
+  "Concussion": {
+   "Round": "Concussion",
+   "Fired by": "M320, Milkor MGL",
+   "Damage": "—",
+   "Radius": "10 yd",
+   "Save": "CON or DEX",
+   "On a failed save": "Blinded, Deafened and Stunned until the end of your next turn"
+  },
+  "Gas": {
+   "Round": "Gas",
+   "Fired by": "M320, Milkor MGL",
+   "Damage": "—",
+   "Radius": "5 yd",
+   "Save": "CON",
+   "On a failed save": "Blinded and Poisoned while inside, and for 1 minute after. The cloud lasts 3 rounds, with a new save each round inside"
+  },
+  "Anti-tank": {
+   "Round": "Anti-tank",
+   "Fired by": "AT4, RPG-7",
+   "Damage": "6d6",
+   "Radius": "2 yd",
+   "Save": "DEX",
+   "On a failed save": "Full damage, Deafened and Prone"
+  },
+  "Fragmentation": {
+   "Round": "Fragmentation",
+   "Fired by": "AT4, RPG-7",
+   "Damage": "4d6",
+   "Radius": "6 yd",
+   "Save": "DEX",
+   "On a failed save": "Full damage, Deafened and Prone, and a wound that bleeds 1d4"
   }
  },
  "gadget": {
@@ -921,7 +1019,7 @@
   "Seduction": "Charm aimed at desire or affection.<br><i>At DC 15:</i> Get a guest to bring you into the private booth."
  },
  "act": {
-  "Attack": "One attack with a weapon, or suppressing fire with a machine gun",
+  "Attack": "One attack with a weapon, suppressing fire with a machine gun, or a round from a launcher",
   "Aim": "Steady your shot. Needed for scoped weapons at long range and for Deadeye Shot",
   "Grapple / Takedown": "Seize or subdue someone. Contested, except for the Bruiser",
   "Interact": "Use an object: a door, a switch, a radio",
@@ -933,7 +1031,7 @@
  },
  "bonus": {
   "Quick Draw": "Swap weapon/gadget instantly.",
-  "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost. A belt-fed gun takes an action and 2 spare mags.",
+  "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost. Belt-fed guns and launchers take an action, and most use 2 spare mags.",
   "Duck &amp; Cover": "Dive into cover or go prone.",
   "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
   "Whisper Comms": "Relay tactical info over a headset or earpiece.",

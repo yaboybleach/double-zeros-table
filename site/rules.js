@@ -88,7 +88,7 @@ export function derive(d, R) {
   if (at > t) problems.push(`The ${d.armor} doesn't fit a ${tier} loadout`);
   if (d.variant === 'Overcoat' && at === 1 && d.armor !== 'Tactical vest') problems.push('An Overcoat only hides the Tactical vest or light armor');
   let ac = 10 + m[1]; if (armored) { const x = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); ac = +x[1] + (x[2] ? Math.min(m[1], x[3] ? +x[3] : 99) : 0); } if (d.shield && K.tier === 2) ac += 2;
-  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
+  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, ...(launcher(w) ? { rounds: ms.map(t => R.round[t]), dc: 8 + m[i] + (p ? pb : 0) } : {}), modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
   const slots = weapons.length + (d.shield && tier !== 'Heavy' ? 1 : 0);
   if (slots > caps.w) problems.push(`${slots} weapons, but this loadout holds ${caps.w}`); if (d.gadgets.length > caps.g) problems.push(`${d.gadgets.length} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
   if (['Low Profile', 'Overcoat', 'Black Tie'].includes(d.variant)) weapons.filter(x => !/Concealable/.test(x.w.Properties)).forEach(x => problems.push(`The ${x.n} can't be concealed in ${d.variant}`));
@@ -130,19 +130,21 @@ export function parseDice(t) {
 }
 // The one place that says how a weapon can be used, for attacks and damage alike. Firing modes belong here.
 // adv: what this mode does to the attack roll. best: roll the damage twice and keep the higher.
+// Launchers fire one round at a time and pick what kind, so a kind of round stands where a firing mode would.
 export const COSTS = { Bolt: 1, Semi: 2, Burst: 3, Full: 5 };
 export const modeText = q => `${q.dice.map(([n, f]) => `${n}d${f}`).join('+')}${q.mod ? sign(q.mod) : ''}${q.best ? ', best of 2' : ''}`;
 // Spends the rounds for one attack. Too few left still gives one normal attack, which empties the gun. Suppressing costs double and needs all of it.
 // Returns null if the gun can't do it, or { mode, last }.
 export function shoot(d, n, R, mode, suppress) {
-  const w = R.weapon[n], left = w.Mag - (d.state.fired[n] || 0), cost = COSTS[mode] * (suppress ? 2 : 1); if (left <= 0 || (suppress && (mode === 'Bolt' || left < cost))) return null;
+  const w = R.weapon[n], left = w.Mag - (d.state.fired[n] || 0), cost = (COSTS[mode] ?? 1) * (suppress ? 2 : 1); if (left <= 0 || (suppress && (mode === 'Bolt' || left < cost))) return null;
   d.state.fired[n] = Math.min(+w.Mag, w.Mag - left + cost); return { last: left < cost, mode: left < cost ? w.Modes.split(', ')[0] : mode };
 }
 // Uses one spare mag, or two for a belt. Rounds left in the old one are lost.
-export const spares = w => (/Belt-fed/.test(w.Properties) ? 2 : 1), canSuppress = (w, d, mode) => mode !== 'Bolt' && (/Suppression/.test(w.Properties) || d.feats.includes('Kill Zone'));
+export const spares = w => (/Belt-fed|Bulky ammo/.test(w.Properties) ? 2 : 1), launcher = w => /launcher/.test(w.Class), canSuppress = (w, d, mode) => mode !== 'Bolt' && !launcher(w) && (/Suppression/.test(w.Properties) || d.feats.includes('Kill Zone'));
 export const propOf = (R, p) => { const k = p.replace(/ \(.*\)/, ''); return R.prop[k] || R.prop[k + ' (garrote)']; };
-export function reload(d, n, R) { const k = spares(R.weapon[n]); if (!d.state.fired[n] || derive(d, R).mags < k) return false; d.state.mags += k; delete d.state.fired[n]; return true; }
-export function modes({ n, w, mod: m }, d) {
+export function reload(d, n, R) { const k = spares(R.weapon[n]); if (!d.state.fired[n] || /Disposable/.test(R.weapon[n].Properties) || derive(d, R).mags < k) return false; d.state.mags += k; delete d.state.fired[n]; return true; }
+export function modes({ n, w, mod: m, rounds }, d) {
+  if (rounds) return rounds.map(q => ({ t: q.Round, cost: 1, blast: true, dice: parseDice(q.Damage)?.dice || [], mod: 0, radius: q.Radius }));
   const gun = /firearm|Rifle|Heavy/.test(w.Class), cuts = /^Knife/.test(w.Class), o = (t, x, e) => ({ t, ...x, mod: x.mod + m, gun, cuts, ...e }), fist = d.feats.includes('Iron Fist') ? { dice: [[1, 6]], mod: 0 } : { dice: [], mod: 1 };
   if (n === 'Unarmed strike') return [o('', fist)]; if (/unarmed/.test(w.Damage)) return [o('', { dice: [...fist.dice, [1, 4]], mod: fist.mod })];
   const out = w.Damage.split(', ').map(t => { const q = t.match(/^(\d+d\d+)(?: (\w+))?$/); return q && o(q[2] ? q[2][0].toUpperCase() + q[2].slice(1) : '', parseDice(q[1])); }).filter(Boolean); if (!w.Modes) return out;

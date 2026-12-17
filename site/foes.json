@@ -165,6 +165,72 @@
    ]
   ]
  },
+ "Machine Gunner": {
+  "tier": "Professional",
+  "hp": 22,
+  "ac": 14,
+  "atk": 3,
+  "per": "+1",
+  "saves": "STR +2, CON +1",
+  "dex": 0,
+  "vest": false,
+  "w": [
+   [
+    "M249 SAW",
+    "1d10+2",
+    "gun"
+   ],
+   [
+    "Glock 17",
+    "1d6+1",
+    "gun"
+   ]
+  ]
+ },
+ "Grenadier": {
+  "tier": "Professional",
+  "hp": 18,
+  "ac": 13,
+  "atk": 2,
+  "per": "+2",
+  "saves": "STR +1, DEX +2",
+  "dex": 2,
+  "vest": false,
+  "w": [
+   [
+    "M320",
+    "3d6",
+    "blast"
+   ],
+   [
+    "M4",
+    "1d10+2",
+    "gun"
+   ]
+  ]
+ },
+ "Rocket Gunner": {
+  "tier": "Professional",
+  "hp": 18,
+  "ac": 13,
+  "atk": 2,
+  "per": "+1",
+  "saves": "STR +2, DEX +1",
+  "dex": 1,
+  "vest": false,
+  "w": [
+   [
+    "RPG-7",
+    "6d6",
+    "blast"
+   ],
+   [
+    "Glock 17",
+    "1d6+1",
+    "gun"
+   ]
+  ]
+ },
  "Special Operator": {
   "tier": "Elite",
   "hp": 20,

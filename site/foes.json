@@ -1,0 +1,201 @@
+{
+ "Thug": {
+  "tier": "Mook",
+  "hp": 8,
+  "ac": 11,
+  "atk": 1,
+  "per": "+0",
+  "saves": "STR +1, DEX +1",
+  "dex": 1,
+  "vest": false,
+  "w": [
+   [
+    "Knife",
+    "1d6+1",
+    "blade"
+   ],
+   [
+    "Bat",
+    "1d4+1",
+    "blunt"
+   ],
+   [
+    "Hi-Point pistol",
+    "1d4+1",
+    "gun"
+   ]
+  ]
+ },
+ "Bulky Thug": {
+  "tier": "Mook",
+  "hp": 20,
+  "ac": 10,
+  "atk": 1,
+  "per": "+0",
+  "saves": "STR +3, CON +2",
+  "dex": 0,
+  "vest": false,
+  "w": [
+   [
+    "Fists",
+    "1d4+3",
+    "blunt"
+   ],
+   [
+    "Bat",
+    "1d4+3",
+    "blunt"
+   ]
+  ]
+ },
+ "Security Guard": {
+  "tier": "Mook",
+  "hp": 8,
+  "ac": 12,
+  "atk": 2,
+  "per": "+0",
+  "saves": "STR +1, DEX +2",
+  "dex": 2,
+  "vest": false,
+  "w": [
+   [
+    "Glock 17",
+    "1d6+2",
+    "gun"
+   ]
+  ]
+ },
+ "Bodyguard": {
+  "tier": "Professional",
+  "hp": 18,
+  "ac": 14,
+  "atk": 3,
+  "per": "+2",
+  "saves": "STR +1, DEX +1",
+  "dex": 1,
+  "vest": true,
+  "w": [
+   [
+    "Glock 17",
+    "1d6+1",
+    "gun"
+   ]
+  ]
+ },
+ "Counter-spy": {
+  "tier": "Professional",
+  "hp": 12,
+  "ac": 14,
+  "atk": 3,
+  "per": "+4",
+  "saves": "INT +2, WIS +2",
+  "dex": 0,
+  "vest": false,
+  "w": [
+   [
+    "Suppressed pistol",
+    "1d6+1",
+    "gun"
+   ]
+  ]
+ },
+ "Assaulter": {
+  "tier": "Professional",
+  "hp": 20,
+  "ac": 14,
+  "atk": 3,
+  "per": "+1",
+  "saves": "STR +1, DEX +2",
+  "dex": 2,
+  "vest": false,
+  "w": [
+   [
+    "M4",
+    "1d10+2",
+    "gun"
+   ],
+   [
+    "Glock 17",
+    "1d6+2",
+    "gun"
+   ]
+  ]
+ },
+ "Breacher": {
+  "tier": "Professional",
+  "hp": 22,
+  "ac": 14,
+  "atk": 2,
+  "per": "+0",
+  "saves": "STR +2, DEX +1",
+  "dex": 1,
+  "vest": false,
+  "w": [
+   [
+    "M1014 shotgun",
+    "2d8+2",
+    "gun"
+   ],
+   [
+    "Glock 17",
+    "1d6+1",
+    "gun"
+   ]
+  ]
+ },
+ "Sniper": {
+  "tier": "Professional",
+  "hp": 16,
+  "ac": 12,
+  "atk": 3,
+  "per": "+3",
+  "saves": "DEX +2, WIS +1",
+  "dex": 2,
+  "vest": false,
+  "w": [
+   [
+    "M24",
+    "2d10+2",
+    "gun"
+   ],
+   [
+    "Glock 17",
+    "1d6+2",
+    "gun"
+   ]
+  ]
+ },
+ "Special Operator": {
+  "tier": "Elite",
+  "hp": 20,
+  "ac": 15,
+  "atk": 4,
+  "per": "+3",
+  "saves": "STR +2, DEX +2, CON +1",
+  "dex": 2,
+  "vest": true,
+  "w": [
+   [
+    "AKM",
+    "1d12+2",
+    "gun"
+   ],
+   [
+    "Glock 17",
+    "1d6+2",
+    "gun"
+   ]
+  ]
+ },
+ "Rogue Agent": {
+  "tier": "Named",
+  "hp": 24,
+  "ac": 15,
+  "atk": 5,
+  "per": "+4",
+  "saves": "DEX +3, WIS +2, CHA +2",
+  "dex": 3,
+  "vest": false,
+  "w": []
+ }
+}

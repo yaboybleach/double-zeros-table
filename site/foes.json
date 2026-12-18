@@ -22,9 +22,29 @@
    [
     "Hi-Point pistol",
     "1d4+1",
-    "gun"
+    "gun",
+    {
+     "r": "15/30",
+     "m": 3,
+     "u": "mag"
+    }
    ]
-  ]
+  ],
+  "about": "The most basic enemy: street muscle with melee weapons and local-market pistols. A capable agent handles thugs without breaking a sweat.",
+  "gear": "",
+  "traits": [],
+  "acts": [
+   {
+    "n": "Combo",
+    "t": "One knife attack and one bat attack. Each hit rolls its own impact."
+   },
+   {
+    "n": "Hip-Fire",
+    "t": "One attack with the Hi-Point."
+   }
+  ],
+  "reacts": [],
+  "alert": "Shouts for his friends. No radio, so the alarm only carries as far as his voice."
  },
  "Bulky Thug": {
   "tier": "Mook",
@@ -46,7 +66,39 @@
     "1d4+3",
     "blunt"
    ]
-  ]
+  ],
+  "about": "The one the others step aside for. Bullets still work. Fists mostly don't.",
+  "gear": "Fists (1d4+3 bludgeoning), bat (1d4+3 bludgeoning). Both include the +2 from Bulky.",
+  "traits": [
+   {
+    "n": "Thick Skull",
+    "t": "A 6 on a blunt impact roll is a vital hit instead of a knockout, unless the attacker is a Bruiser."
+   },
+   {
+    "n": "Big Man",
+    "t": "Breaks only when three-quarters of his group is down."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Haymaker",
+    "t": "One melee attack. On a hit, the target makes a STR save at DC 12 or is knocked prone.",
+    "ask": [
+     "save:STR"
+    ],
+    "dc": 12
+   },
+   {
+    "n": "Bear Hug",
+    "t": "Grapples one agent. Escaping takes a STR save at DC 13, or a contested Athletics roll for a Bruiser.",
+    "ask": [
+     "save:STR"
+    ],
+    "dc": 13
+   }
+  ],
+  "reacts": [],
+  "alert": "Doesn't shout. He walks toward the problem."
  },
  "Security Guard": {
   "tier": "Mook",
@@ -61,9 +113,48 @@
    [
     "Glock 17",
     "1d6+2",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "Rent-a-cops, paid by the hour and acting like it. Pay one to watch the door and he'll watch the door, and miss the man climbing in the window.",
+  "gear": "Glock 17 (1d6+2, 45/90, 9 attacks per mag), taser.",
+  "traits": [
+   {
+    "n": "Paid by the Hour",
+    "t": "Disadvantage on Perception checks for anything outside his assigned post."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Taser! Taser! Taser!",
+    "t": "Attack against a target within 5 yards. On a hit, the target makes a DEX save at DC 13 or is stunned. One cartridge: reloading takes an action.",
+    "ask": [
+     "save:DEX"
+    ],
+    "dc": 13,
+    "uses": [
+     1,
+     "cartridge"
+    ],
+    "atk": 1
+   },
+   {
+    "n": "Lethal Force",
+    "t": "One attack with the Glock 17."
+   },
+   {
+    "n": "Radio It In",
+    "t": "Raises the alarm across the site."
+   }
+  ],
+  "reacts": [],
+  "alert": "Radios it in first, then draws. A guard who reaches his radio turns a quiet mission into a loud one."
  },
  "Bodyguard": {
   "tier": "Professional",
@@ -78,9 +169,48 @@
    [
     "Glock 17",
     "1d6+1",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "Protective details are everywhere in the world of espionage. Nearly every oligarch or billionaire has a hand-picked detail, usually former intelligence agents or special operators: the best of the best, at least in their price bracket.",
+  "gear": "Kevlar vest under a suit (torso hits from firearms can't be vital or bleed), Glock 17 (1d6+1, 45/90, 9 attacks per mag), radio.",
+  "traits": [
+   {
+    "n": "The Principal",
+    "t": "Stays within 3 yards of the person he protects. If shooting starts, he moves them to cover before he fires."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Freeze!",
+    "t": "Once per phase. A target who can hear him makes a WIS save at DC 14 or is stunned.",
+    "ask": [
+     "save:WIS"
+    ],
+    "dc": 14,
+    "uses": [
+     1,
+     "phase"
+    ]
+   },
+   {
+    "n": "Lethal Force",
+    "t": "One attack with the Glock 17."
+   }
+  ],
+  "reacts": [
+   {
+    "n": "GET DOWN, SIR!",
+    "t": "When an ally within 5 yards is targeted by a ranged attack, he dives in front and becomes the target. The attack rolls against his AC and rolls impact on him."
+   }
+  ],
+  "alert": "Radios the rest of the detail and pulls the principal out. He won't chase, because his job is the principal, not the agent."
  },
  "Counter-spy": {
   "tier": "Professional",
@@ -95,9 +225,44 @@
    [
     "Suppressed pistol",
     "1d6+1",
-    "gun"
+    "gun",
+    {
+     "r": "40/80",
+     "m": 8,
+     "u": "mag",
+     "k": "Suppressed pistol"
+    }
    ]
-  ]
+  ],
+  "about": "The best at surveillance: escaping capture, losing tails and finding bugs. A counter-spy rarely wins a fight and rarely needs to. One who reports in ends the mission's cover.",
+  "gear": "Armored suit lining, suppressed pistol (1d6+1, 40/80, 8 attacks per mag), bug detector, secure comms.",
+  "traits": [
+   {
+    "n": "Trained Eye",
+    "t": "Advantage on Insight to see through a disguise or cover identity, and on Perception to spot a tail."
+   },
+   {
+    "n": "Sweeper",
+    "t": "Checks a room for bugs as an action. He finds any device whose planter's Sleight of Hand he beats with Perception."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Burn Notice",
+    "t": "Names one agent whose cover he has seen through. That agent's cover identity is blown for the rest of the mission, unless the counter-spy is stopped before his next turn."
+   },
+   {
+    "n": "Quiet Shot",
+    "t": "One attack with the suppressed pistol. It can't be heard beyond 5 yards."
+   }
+  ],
+  "reacts": [
+   {
+    "n": "Slip Away",
+    "t": "When an agent moves within 3 yards of him, he moves up to half his speed without provoking."
+   }
+  ],
+  "alert": "Never raises the alarm on the spot. He slips away and reports, so the team won't know they've been made until it's too late."
  },
  "Assaulter": {
   "tier": "Professional",
@@ -112,14 +277,47 @@
    [
     "M4",
     "1d10+2",
-    "gun"
+    "gun",
+    {
+     "r": "100/600",
+     "m": 15,
+     "u": "mag",
+     "k": "M4"
+    }
    ],
    [
     "Glock 17",
     "1d6+2",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Tactical vest, M4 (1d10+2, 100/600, 15 attacks per mag), Glock 17 (1d6+2, 45/90, 9 attacks per mag).",
+  "traits": [],
+  "acts": [
+   {
+    "n": "Rifle",
+    "t": "One attack with the M4."
+   },
+   {
+    "n": "Suppressing Fire",
+    "t": "Covers a 10-yard cone until his next turn. An agent who enters or acts in it makes a DEX save at DC 13 or takes 1d8, with no impact roll. Anyone in it is Pinned Down (see Conditions). Uses 2 attacks of ammo.",
+    "ask": [
+     "save:DEX"
+    ],
+    "dc": 13,
+    "dice": "1d8",
+    "ammo": 2
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming."
  },
  "Breacher": {
   "tier": "Professional",
@@ -134,14 +332,50 @@
    [
     "M1014 shotgun",
     "2d8+2",
-    "gun"
+    "gun",
+    {
+     "r": "30/60",
+     "m": 4,
+     "u": "mag",
+     "k": "M1014"
+    }
    ],
    [
     "Glock 17",
     "1d6+1",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Tactical vest, M1014 shotgun (2d8+2, 30/60, 4 attacks per mag, Spread), Glock 17 (1d6+1, 45/90, 9 attacks per mag), flashbang pack.",
+  "traits": [],
+  "acts": [
+   {
+    "n": "Shotgun",
+    "t": "One attack with the M1014. Advantage within 3 yards."
+   },
+   {
+    "n": "Breach and Clear",
+    "t": "Once per phase, kicks a door and throws a flashbang. Everyone in a 10-yard sphere makes a CON or DEX save at DC 13 or is blinded, deafened and stunned.",
+    "ask": [
+     "save:CON",
+     "save:DEX"
+    ],
+    "dc": 13,
+    "uses": [
+     1,
+     "phase"
+    ]
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming."
  },
  "Sniper": {
   "tier": "Professional",
@@ -156,14 +390,54 @@
    [
     "M24",
     "2d10+2",
-    "gun"
+    "gun",
+    {
+     "r": "600/1400",
+     "m": 5,
+     "u": "mag",
+     "k": "M24"
+    }
    ],
    [
     "Glock 17",
     "1d6+2",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Camouflage, M24 (2d10+2, 600/1400, 5 attacks per mag, Scoped), Glock 17 (1d6+2, 45/90, 9 attacks per mag).",
+  "traits": [
+   {
+    "n": "Scope Glint",
+    "t": "Before the sniper's first shot from a new position, every agent in his line of sight can make a Perception check at DC 15. Anyone who succeeds spots the glint and can take cover before he fires.",
+    "ask": [
+     "skill:Perception"
+    ],
+    "dc": 15
+   },
+   {
+    "n": "No Deadeye",
+    "t": "Enemy snipers never get Deadeye-style features. A plain headshot already triples the dice, and one from an M24 can still down an agent."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Aimed Shot",
+    "t": "Requires an Aim action first, like any scoped weapon at long range. One attack with the M24."
+   },
+   {
+    "n": "Relocate",
+    "t": "After two shots, he moves to a new position and has to be found again."
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming."
  },
  "Machine Gunner": {
   "tier": "Professional",
@@ -178,14 +452,52 @@
    [
     "M249 SAW",
     "1d10+2",
-    "gun"
+    "gun",
+    {
+     "r": "140/900",
+     "m": 40,
+     "u": "belt",
+     "k": "M249 SAW"
+    }
    ],
    [
     "Glock 17",
     "1d6+1",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Tactical vest, M249 SAW (1d10+2, 140/900, 40 attacks per belt), Glock 17 (1d6+1, 45/90, 9 attacks per mag).",
+  "traits": [
+   {
+    "n": "Dug In",
+    "t": "He has disadvantage on attacks with the M249 on any turn he moved. Make him move, and he's half the threat."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Long Burst",
+    "t": "One attack with the M249. Roll the damage twice and keep the higher."
+   },
+   {
+    "n": "Suppressing Fire",
+    "t": "Covers a 10-yard cone until his next turn. An agent who enters or acts in it makes a DEX save at DC 14 or takes 1d8, with no impact roll. Anyone in it is Pinned Down (see Conditions). Uses 2 attacks of ammo.",
+    "ask": [
+     "save:DEX"
+    ],
+    "dc": 14,
+    "dice": "1d8",
+    "ammo": 2
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming."
  },
  "Grenadier": {
   "tier": "Professional",
@@ -200,14 +512,47 @@
    [
     "M320",
     "3d6",
-    "blast"
+    "blast",
+    {
+     "r": "150/400",
+     "m": 4,
+     "u": "rounds",
+     "k": "M320"
+    }
    ],
    [
     "M4",
     "1d10+2",
-    "gun"
+    "gun",
+    {
+     "r": "100/600",
+     "m": 15,
+     "u": "mag",
+     "k": "M4"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Tactical vest, M320 (3d6, 150/400, 4 rounds), M4 (1d10+2, 100/600, 15 attacks per mag).",
+  "traits": [],
+  "acts": [
+   {
+    "n": "Grenade",
+    "t": "Fires one round at a square at least 15 yards away: explosive, smoke, concussion or gas. Saves are at DC 13. Reloading takes his next action, so he fires every other turn at most.",
+    "ask": [
+     "save:DEX",
+     "save:CON"
+    ],
+    "dc": 13
+   },
+   {
+    "n": "Rifle",
+    "t": "One attack with the M4."
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming.",
+  "note": "A boss's crew can afford better. Give him a Milkor MGL and he fires every turn for six rounds. He then costs 4 threat points."
  },
  "Rocket Gunner": {
   "tier": "Professional",
@@ -222,14 +567,47 @@
    [
     "RPG-7",
     "6d6",
-    "blast"
+    "blast",
+    {
+     "r": "150/500",
+     "m": 3,
+     "u": "rockets",
+     "k": "RPG-7"
+    }
    ],
    [
     "Glock 17",
     "1d6+1",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
+  "gear": "Tactical vest, RPG-7 (6d6, 150/500, 3 rockets), Glock 17 (1d6+1, 45/90, 9 attacks per mag).",
+  "traits": [
+   {
+    "n": "Shouldered",
+    "t": "He spends an action getting the launcher on his shoulder, in plain view. He can't fire before his next turn, so agents always get one round to scatter, take cover or drop him."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Rocket",
+    "t": "Once shouldered, fires at a square at least 15 yards away. Saves are at DC 13. <i>Anti-tank:</i> 6d6 in a 2-yard radius. <i>Fragmentation:</i> 4d6 in a 6-yard radius, and a failed save also bleeds 1d4. Reloading takes an action, and then he has to shoulder it again.",
+    "ask": [
+     "save:DEX"
+    ],
+    "dc": 13
+   }
+  ],
+  "reacts": [],
+  "alert": "Calls it on the team radio. Every mercenary on the net knows where the agent is, unless a Tech Operative is already listening or jamming.",
+  "note": "A cheaper crew carries an AT4 instead: one rocket, then he drops it and draws the Glock."
  },
  "Special Operator": {
   "tier": "Elite",
@@ -244,14 +622,63 @@
    [
     "AKM",
     "1d12+2",
-    "gun"
+    "gun",
+    {
+     "r": "120/800",
+     "m": 15,
+     "u": "mag",
+     "k": "AKM"
+    }
    ],
    [
     "Glock 17",
     "1d6+2",
-    "gun"
+    "gun",
+    {
+     "r": "45/90",
+     "m": 9,
+     "u": "mag",
+     "k": "Glock 17"
+    }
    ]
-  ]
+  ],
+  "about": "State-level shooters: spetsnaz, intelligence-agency direct action teams, the units sent when a government wants a problem gone. Where mercenaries are paid to fight, operators are trained to win. They move as a fireteam of 3 or 4, and they are the reason the team should never be in a fair fight.",
+  "gear": "Plate carrier (torso hits from firearms can't be vital or bleed), AKM (1d12+2, 120/800, 15 attacks per mag), Glock 17 (1d6+2, 45/90, 9 attacks per mag), flashbang pack, night-vision goggles, secure comms.",
+  "traits": [
+   {
+    "n": "Fireteam",
+    "t": "When two operators attack the same target in a round, the second has advantage."
+   },
+   {
+    "n": "Hard Target",
+    "t": "While another operator is within 10 yards, Silent Takedown and Stealth checks against an operator have disadvantage."
+   },
+   {
+    "n": "Secure Net",
+    "t": "Their comms are encrypted and can't be hacked or listened in on."
+   }
+  ],
+  "acts": [
+   {
+    "n": "Rifle",
+    "t": "One attack with the AKM."
+   },
+   {
+    "n": "Stack and Breach",
+    "t": "Once per phase, the fireteam breaches a room together. One operator throws a flashbang (10-yard sphere, CON or DEX save at DC 14, blinded, deafened and stunned on a failure), and the rest attack with advantage that round.",
+    "ask": [
+     "save:CON",
+     "save:DEX"
+    ],
+    "dc": 14,
+    "uses": [
+     1,
+     "phase"
+    ]
+   }
+  ],
+  "reacts": [],
+  "alert": "Silent hand signals and encrypted comms. The fireteam converges on the agent without raising a site-wide alarm, so the team may not know they've been found."
  },
  "Rogue Agent": {
   "tier": "Named",
@@ -262,6 +689,52 @@
   "saves": "DEX +3, WIS +2, CHA +2",
   "dex": 3,
   "vest": false,
-  "w": []
+  "w": [],
+  "about": "One of your own, gone bad. A rogue agent was trained exactly like the team and knows every trick it will try. Build one as a recurring villain or the face behind a campaign.",
+  "gear": "Chosen like an agent's, from a Light or Medium loadout. They add +3 to damage with DEX weapons. Secure comms.",
+  "traits": [
+   {
+    "n": "Former Agent",
+    "t": "Choose one skillset. The rogue agent has its CL1–CL3 core features and one specialization."
+   },
+   {
+    "n": "Spycraft",
+    "t": "3 Spycraft Points, used on the same maneuvers agents use.",
+    "uses": [
+     3,
+     "mission"
+    ]
+   },
+   {
+    "n": "Read the Playbook",
+    "t": "Has 1 contingency, like a team in Planning: once per mission, reveal that they saw the plan coming.",
+    "uses": [
+     1,
+     "mission"
+    ]
+   },
+   {
+    "n": "Close Calls",
+    "t": "Close Calls by threat level (see Named Encounters). They can't be taken by Silent Takedown.",
+    "calls": 1
+   }
+  ],
+  "acts": [
+   {
+    "n": "Attack",
+    "t": "One attack with any weapon they carry, plus their skillset's features."
+   }
+  ],
+  "reacts": [
+   {
+    "n": "Burn and Run",
+    "t": "Once per phase, when they drop below half HP, they use the Escape Plan maneuver at no cost.",
+    "uses": [
+     1,
+     "phase"
+    ]
+   }
+  ],
+  "alert": "Whatever hurts the team most. A rogue agent knows how the team thinks."
  }
 }

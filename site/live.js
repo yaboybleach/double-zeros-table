@@ -3,10 +3,11 @@
 import { swap, $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox } from './app.js';
 import { LIVE_TABLE } from './config.js';
 import { sync, bars } from './map.js';
-import { AB, SKILL, derive, sign, hurt, parseDice, modes, modeText, unarmed, shoot, impact, endRounds, hasVest } from './rules.js';
+import { AB, SKILL, derive, sign, hurt, parseDice, modes, modeText, unarmed, shoot, impact, endRounds, hasVest, foeStats, buildFoe } from './rules.js';
 import * as MS from './mission.js';
 import * as FX from './files.js';
 import * as CX from './pursuit.js';
+import { foeOf, attacks, spend, useUp, condsOf, inTracker, foeActions } from './foes.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
 export const P = { open: false, hid: true, mini: false }, kept = new Map(), repaint = all => { if (all) for (const q of ['#desk', '#board', '#live']) if ($(q)) $(q).was = ''; paint(); }; // kept: half-typed boxes, so news from the table never wipes them
 // What a player's browser would get, worked out from the Spy Master's copy. It mirrors the row level security rules, and the browser tests compare the two. Anything new that players can see (a map, say) belongs here too.
@@ -64,7 +65,7 @@ async function settle() {
 
 /* Drawing. fill() swaps in new HTML but keeps anything half-typed, and waits while a button is being pressed. */
 addEventListener('pointerdown', () => { held = true; }, true); const free = () => setTimeout(() => { held = false; if (late) { late = false; paint(); } }); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, free, true);
-document.addEventListener('input', e => { const t = e.target; if (t.id && t.type !== 'file' && (t.closest('#desk,#live,#board,#files') || /^it[nt]$/.test(t.id))) kept.set(t.id, t.type === 'checkbox' ? t.checked : t.value); });
+document.addEventListener('input', e => { const t = e.target; if (t.id && t.type !== 'file' && (t.closest('#desk,#live,#board,#files,#foe') || /^it[nt]$/.test(t.id))) kept.set(t.id, t.type === 'checkbox' ? t.checked : t.value); });
 export function fill(e, h) {
   if (e.was === h) return; e.was = h; const a = document.activeElement, id = e.contains(a) ? a.id : '', y = e.querySelector('.log')?.scrollTop; let sel; try { sel = a.selectionStart; } catch { /* number boxes */ } e.innerHTML = h;
   for (const [k, v] of kept) { const n = e.querySelector('#' + CSS.escape(k)); if (n) { if (n.type === 'checkbox') n.checked = v; else n.value = v; } } if (y) e.querySelector('.log').scrollTop = y;
@@ -132,7 +133,14 @@ function open(key) {
   const [k, ...rest] = key.split(':'), a = rest.join(':'), own = agentHere(), x = own ? derive(S.d, R) : null, s = own ? S.d.state : null, t = L.t; if (!t) return toast('Still connecting to the table'); if (D?.wait || (!spot && key === tap.key && Date.now() - tap.at < 500)) return; tap = { key, at: Date.now() }; shut();
   const base = { adv: 0, extra: 0, typed: '', target: '', parts: [], who: own ? { agent: S.id } : {}, d20: true, mi: 0, impact: 'roll', crit: false, hide: false, stage: 'ask' }, pb = n => (n ? [['proficiency', n]] : []);
   if (k === 'free') D = { ...base, kind: 'dice', label: 'Dice', d20: false, text: '1d20' };
-  else if (k === 'fa' || k === 'fd') { const f = order().find(c => c.id === a), w = (R.foe[f.foe.block]?.w || []).filter(q => k === 'fd' || q[2] !== 'blast'); D = { ...base, who: { foe: a }, name: f.name, hide: P.hid, foe: f.foe, kind: k === 'fa' ? 'attack' : 'damage', d20: k === 'fa', key: a, label: k === 'fa' ? 'attack' : 'damage', parts: k === 'fa' ? [['attack', f.foe.atk]] : [], modes: [...w.flatMap(([n, q, c]) => (c === 'blast' ? R.weapon[n].Modes.split(', ').filter(t => parseDice(R.round[t].Damage)).map(t => ({ t: `${n}, ${t.toLowerCase()}`, ...parseDice(R.round[t].Damage), blast: t })) : [[n, q, c]])).map(x => (x.blast ? x : (([n, q, c]) => ({ t: n, ...parseDice(q), gun: c === 'gun', cuts: c === 'blade', best: R.weapon[n]?.Modes === 'Full' }))(x))), { t: 'Something else', other: true, gun: true }], text: '1d6+1' }; D.target = L.aim?.[a] || ''; D.mi = Math.max(0, D.modes.findIndex(q => q.t === L.arm?.[a])); }
+  else if (k[0] === 'f' && sm()) { // an enemy: fa attacks, fd rolls damage, fs saves or looks around, fx is an attack that only has an effect, fr is plain dice
+    const [id, w, m] = a.split('|'), q = foeOf(id); if (!q) return; const away = t => (q.fight || q.hidden ? t : `${q.name}: ${t}`), n = t => ({ ...base, npc: id, who: q.fight ? { foe: id } : {}, name: q.name, hide: P.hid, key: id, label: t }), st = foeStats(R, q.f); // out of a fight there's nobody for the database to roll as, so the label says who it is
+    if (k === 'fs') { const v = w === 'per' ? st.per : st.saves[w === 'break' ? 'WIS' : w]; D = { ...n(w === 'per' ? 'Perception' : w === 'break' ? 'WIS save to hold their nerve, DC 12' : w + ' save'), kind: 'check', parts: [[w === 'per' ? 'Perception' : w === 'break' ? 'WIS' : w, v]] }; }
+    else if (k === 'fr') D = { ...n(m), kind: 'dice', d20: false, text: w, fixed: true };
+    else if (k === 'fx') D = { ...n(w), kind: 'attack', parts: [['attack', q.f.atk]], uses: w };
+    else { const l = attacks(id, k === 'fd'), i = w == null ? -1 : l.findIndex(x => x.at === `${w}|${m}`), last_ = l.findIndex(x => x.t === L.arm?.[id] && (k === 'fd' || x.left)); D = { ...n(k === 'fa' ? 'attack' : 'damage'), kind: k === 'fa' ? 'attack' : 'damage', d20: k === 'fa', parts: k === 'fa' ? [['attack', q.f.atk]] : [], modes: [...l, { t: 'Something else', other: true, gun: true }], text: '1d6+1' }; D.mi = i >= 0 ? i : last_ >= 0 ? last_ : Math.max(0, l.findIndex(x => x.left)); if (k === 'fa') D.adv = D.modes[D.mi].adv || 0; }
+    D.target = L.aim?.[id] || ''; D.say = away;
+  }
   else if (!own) return;
   else if (k === 'w' || k === 'd') { const w = a === 'Unarmed strike' ? unarmed(S.d, x, R) : x.weapons.find(w => w.n === a); if (!w) return; const m = modes(w, S.d); if (w.rounds) { const q = m.find(q => q.t === w.mode); if (!q.dice.length) return toast(`${q.t} rounds do no damage`); D = { ...base, kind: 'dice', d20: false, text: modeText(q), blast: q.t, label: `${a}, ${q.t.toLowerCase()} blast, DC ${w.dc}` }; return launch(); } const gun = w.mag > 0; if (gun && k === 'w' && !w.left) return toast(`The ${a} is empty. Reload first`); const want_ = k === 'd' && L.shot?.n === a ? L.shot.mode : w.mode, mi = Math.max(0, m.findIndex(q => q.t === want_)); D = { ...base, kind: k === 'w' ? 'attack' : 'damage', d20: k === 'w', key: a, label: a + (k === 'w' ? ' attack' : ' damage'), parts: k === 'w' ? [[w.stat, w.mod], ...pb(w.hit - w.mod)] : [], modes: m, stat: w.stat, hint: w.w.Properties, target: L.aim?.me || '', mi, adv: k === 'w' ? m[mi]?.adv || 0 : 0, gun: gun && k === 'w' ? a : null, left: w.left }; }
   else {
@@ -144,7 +152,9 @@ function open(key) {
   }
   if (s?.exh && s.exh < 4 && D.d20) D.parts.push([`Exhausted level ${s.exh}`, -2 * s.exh]);
   if (own && D.d20) D.conds = [...x.conds].filter(c => c !== 'Exhausted' && /dvantage|fail/.test(R.cond[c]));
-  if (D.kind === 'damage' && own) { const r = t.rolls.filter(r => r.kind === 'attack' && r.character_id === S.id).at(-1); D.crit = r?.dice.key === D.key && r.dice.sum === 20; }
+  if (D.npc && D.d20) D.conds = condsOf(D.npc).filter(c => /dvantage|fail/.test(R.cond[c]));
+  if (D.npc && D.kind === 'damage') { const r = t.rolls.filter(r => r.kind === 'attack' && r.dice.key === D.npc).at(-1); D.crit = r?.dice.sum === 20; }
+  if (D.kind === 'damage' && own && !D.npc) { const r = t.rolls.filter(r => r.kind === 'attack' && r.character_id === S.id).at(-1); D.crit = r?.dice.key === D.key && r.dice.sum === 20; }
   return launch();
 }
 // Rolls something that isn't on the sheet in front of you. after gets the roll's id once it's made.
@@ -156,8 +166,8 @@ const unmenu = () => { $('#rmenu')?.remove(); };
 export function shut() { clearTimeout(fade); unmenu(); $('#roll')?.close(); D = null; }
 function launch() {
   const p = spot; spot = null; if (D.target && !order().some(c => c.id === D.target)) D.target = '';
-  if (/attack|damage/.test(D.kind) && !D.target) { const l = order().filter(c => !c.is_out && (D.who.foe ? c.character_id : !c.character_id)); if (l.length === 1) D.target = l[0].id; }
-  if (D.custom || (D.kind === 'dice' && !D.blast) || (D.kind === 'damage' && mode()?.other)) return show(); // these need something typed in
+  if (/attack|damage/.test(D.kind) && !D.target) { const l = order().filter(c => !c.is_out && (D.npc ? c.character_id : !c.character_id)); if (l.length === 1) D.target = l[0].id; }
+  if (D.custom || (D.kind === 'dice' && !D.blast && !D.fixed) || (D.kind === 'damage' && mode()?.other)) return show(); // these need something typed in
   if (p || D.conds?.length) return menu(p || press); return quick();
 }
 const quick = () => { unmenu(); D.quick = true; return send(); };
@@ -166,17 +176,17 @@ addEventListener('hashchange', () => shut());
 addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return; if ($('#rmenu') || $('#roll[open]')) shut(); });
 function menu(p) {
   let e = $('#rmenu'); const fresh = !e, at = document.activeElement?.id; if (fresh) { e = document.createElement('div'); e.id = 'rmenu'; e.className = 'idx'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Roll options'); document.body.append(e); }
-  const dmg = D.kind === 'damage', m = mode(), tg = /attack|damage/.test(D.kind) && !m?.blast ? order().filter(c => c.id !== D.who.foe && (!D.who.agent || c.character_id !== D.who.agent) && !c.is_out) : [], o = (x, t, on) => b('rm', x, t, on ? 'on' : '', `aria-pressed="${!!on}"`);
+  const dmg = D.kind === 'damage', m = mode(), tg = /attack|damage/.test(D.kind) && !m?.blast ? order().filter(c => c.id !== D.npc && (!D.who.agent || c.character_id !== D.who.agent) && !c.is_out) : [], o = (x, t, on) => b('rm', x, t, on ? 'on' : '', `aria-pressed="${!!on}"`);
   e.innerHTML = `<b>${esc(D.name ? `${D.name}: ${D.label}` : D.label)}</b>${D.conds?.length ? `<div class="warn">${D.conds.map(c => `<p><b>${c}.</b> ${R.cond[c].split(' <i>')[0]}</p>`).join('')}</div>` : ''}
   <div class="go3">${dmg ? b('rm', 'go', 'Roll', 'go') + (m?.blast ? '' : b('rm', 'twice', 'Roll impact twice, keep the higher')) : b('rm', 'adv|0', 'Normal', D.adv === 0 ? 'go' : '') + b('rm', 'adv|1', 'Advantage', D.adv > 0 ? 'go' : '') + b('rm', 'adv|-1', 'Disadvantage', D.adv < 0 ? 'go' : '')}</div>
-  ${D.who.foe && D.modes.length > 1 ? `<small>Weapon</small><div class="chips">${D.modes.map((q, i) => o('m|' + i, esc(q.t), i === D.mi)).join('')}</div>` : ''}
+  ${D.npc && D.modes?.length > 1 ? `<small>Weapon</small><div class="chips">${D.modes.map((q, i) => o('m|' + i, esc(q.t), i === D.mi)).join('')}</div>` : ''}
   ${tg.length ? `<small>Target</small><div class="chips">${tg.map(c => o('t|' + c.id, esc(c.name), c.id === D.target)).join('')}</div>` : ''}
   <div class="chips">${dmg ? o('crit', 'Critical hit', D.crit) : ''}${sm() && !D.call ? o('hide', 'Only I see it', D.hide) : ''}${b('rm', 'more', 'More options', 'txt')}</div>`;
   if (fresh) { D.at = p; } const w = e.offsetWidth, h = e.offsetHeight; e.style.left = Math.max(8, Math.min(D.at.x, innerWidth - w - 8)) + 'px'; e.style.top = Math.max(8, Math.min(D.at.y, innerHeight - h - 8)) + 'px'; (fresh ? e.querySelector('.go') : at && document.getElementById(at))?.focus({ preventScroll: true });
 }
 function chose(x) {
   if (!D || D.wait) return; const [k, v] = x.split('|');
-  if (k === 'adv') D.adv = +v; else if (k === 'twice') D.impact = 'twice'; else if (k === 'more') { unmenu(); return show(); } else if (k !== 'go') { if (k === 'm') { D.mi = +v; if (D.kind === 'damage' && mode().other) { unmenu(); return show(); } } if (k === 't') D.target = D.target === v ? '' : v; if (k === 'crit') D.crit = !D.crit; if (k === 'hide') { D.hide = !D.hide; if (D.who.foe) P.hid = D.hide; } return menu(); }
+  if (k === 'adv') D.adv = +v; else if (k === 'twice') D.impact = 'twice'; else if (k === 'more') { unmenu(); return show(); } else if (k !== 'go') { if (k === 'm') { D.mi = +v; if (D.npc && D.kind === 'attack') D.adv = mode().adv || 0; if (D.kind === 'damage' && mode().other) { unmenu(); return show(); } } if (k === 't') D.target = D.target === v ? '' : v; if (k === 'crit') D.crit = !D.crit; if (k === 'hide') { D.hide = !D.hide; if (D.npc) P.hid = D.hide; } return menu(); }
   return quick();
 }
 function show() {
@@ -189,10 +199,10 @@ function show() {
 }
 const pick = (id, label, l, v) => `<label class="f"><span>${label}</span><select id="${id}" data-r="${id.slice(2)}">${opts(l, v)}</select></label>`;
 function form() {
-  const dmg = D.kind === 'damage', m = mode(), tg = order().filter(c => c.id !== D.who.foe && c.character_id !== (D.who.agent || 0) && !c.is_out), q = dmg && m && !m.other ? `${m.dice.map(([n, f]) => `${n * (D.crit ? 2 : 1)}d${f}`).join(' + ') || '1'}${m.mod && m.dice.length ? ' ' + sign(m.mod) : ''}${m.best ? ', rolled twice, keep the higher' : ''}` : '';
+  const dmg = D.kind === 'damage', m = mode(), tg = order().filter(c => c.id !== D.npc && c.character_id !== (D.who.agent || 0) && !c.is_out), q = dmg && m && !m.other ? `${m.dice.map(([n, f]) => `${n * (D.crit ? 2 : 1)}d${f}`).join(' + ') || '1'}${m.mod && m.dice.length ? ' ' + sign(m.mod) : ''}${m.best ? ', rolled twice, keep the higher' : ''}` : '';
   return `${D.d20 ? `<p class="sum">d20 ${sign(total())}</p><small>${D.parts.map(([n, v]) => `${esc(n)} ${sign(v)}`).join(', ') || 'No bonus. Add one below if you have it'}</small>` : q ? `<p class="sum">${q}</p>` : ''}
   ${D.conds?.length ? `<div class="warn">${D.conds.map(c => `<p><b>${c}.</b> ${R.cond[c].split(' <i>')[0]}</p>`).join('')}<small>Set advantage or disadvantage below if this applies.</small></div>` : ''}
-  <div class="g2">${D.modes?.length > 1 && (dmg || D.who.foe || D.gun) ? pick('r-mi', D.who.foe ? 'Weapon' : 'How', D.modes.map((x, i) => [i, x.t || 'Normal']), D.mi) : ''}
+  <div class="g2">${D.modes?.length > 1 && (dmg || D.npc || D.gun) ? pick('r-mi', D.npc ? 'Weapon' : 'How', D.modes.map((x, i) => [i, x.t || 'Normal']), D.mi) : ''}
   ${D.kind === 'dice' || (dmg && m?.other) ? `<label class="f"><span>Dice</span><input id="r-text" data-r="text" value="${esc(D.text)}" maxlength="40" placeholder="2d6+3" autocomplete="off"></label>` : ''}
   ${dmg && !m?.blast ? pick('r-impact', 'Impact', [['roll', 'Roll a d6'], ['twice', 'Roll twice, keep the higher'], ...[1, 2, 3, 4, 5, 6].map(n => [n, `It's a ${n}`])], D.impact) : ''}
   ${dmg && D.kind !== 'dice' ? '' : pick('r-adv', 'Advantage', [[0, 'Normal'], [1, 'Advantage'], [-1, 'Disadvantage']], D.adv)}
@@ -204,21 +214,21 @@ function form() {
 }
 function result() {
   const r = L.t.rolls.find(r => r.id === D.got); if (!r) return '<p>Rolled. The result is in the log.</p>'; const nat = D.d20 && (r.dice.sum === 20 || r.dice.sum === 1) ? `<p><b>Natural ${r.dice.sum}.</b></p>` : '';
-  return `<p class="big">${r.total}</p><p>${dice(r)}</p>${nat}${r.kind === 'damage' ? `<p>${hitText(r)}</p>` : ''}${r.kind === 'attack' && !sm() ? '<p>Your Spy Master will tell you if it hits.</p>' : ''}${D.note ? `<small>${esc(D.note)}</small>` : ''}<div class="row act">${r.kind === 'attack' && D.modes?.length ? b('rl', D.who.foe ? 'fd:' + D.key : 'd:' + D.key, 'Roll damage and impact', 'go') : ''}${D.kind === 'dice' && !D.blast ? b('rl', 'free', 'Roll again') : ''}</div>`;
+  return `<p class="big">${r.total}</p><p>${dice(r)}</p>${nat}${r.kind === 'damage' ? `<p>${hitText(r)}</p>` : ''}${r.kind === 'attack' && !sm() ? '<p>Your Spy Master will tell you if it hits.</p>' : ''}${D.note ? `<small>${esc(D.note)}</small>` : ''}<div class="row act">${r.kind === 'attack' && D.modes?.length ? b('rl', D.npc ? 'fd:' + D.npc : 'd:' + D.key, 'Roll damage and impact', 'go') : ''}${D.kind === 'dice' && !D.blast && !D.fixed ? b('rl', 'free', 'Roll again') : ''}</div>`;
 }
 async function send() {
   if (!D || D.wait) return; const m = mode(), dmg = D.kind === 'damage', r = { ...D.who, kind: D.kind, label: D.label, key: D.key, adv: D.adv, target: D.target || null, secret: !!D.hide, call: D.call, tie: D.tie }; let p = null;
-  if (D.kind === 'dice' || (dmg && m.other)) { p = parseDice(D.text); if (!p) return toast('Write the dice like 2d6+3'); if (D.kind === 'dice' && !D.blast) r.label = D.text.trim(); } else if (dmg) p = m;
+  if (D.kind === 'dice' || (dmg && m.other)) { p = parseDice(D.text); if (!p) return toast('Write the dice like 2d6+3'); if (D.kind === 'dice' && !D.blast && !D.fixed) r.label = D.text.trim(); } else if (dmg) p = m;
   if (p) { r.dice = dmg && D.crit ? p.dice.map(([n, f]) => [n * 2, f]) : p.dice; r.mod = p.mod + (D.extra || 0); r.parts = D.extra ? `extra ${sign(D.extra)}` : ''; } else { r.mod = total(); r.parts = [...D.parts, ...(D.extra ? [['extra', D.extra]] : [])].map(([n, v]) => `${n} ${sign(v)}`).join(', '); }
   if (D.gun && D.left < m.cost && m.adv && D.adv === m.adv) r.adv = 0;
   if (dmg && m.blast) { r.kind = 'dice'; r.target = null; r.key = 'blast|' + m.blast; } else if (dmg) { r.adv = m.best ? 1 : 0; r.impact = /^\d$/.test(D.impact) ? +D.impact : D.impact; r.gun = !!m.gun; r.cuts = !!m.cuts; r.crit = D.crit; }
-  if (D.blast) r.key = 'blast|' + D.blast; if (m?.blast) r.label = `${m.t} blast`; else if (m?.t && !m.other) r.label = D.who.foe ? `${m.t} ${D.label}` : `${D.label}, ${m.t.toLowerCase()}`; if (D.typed !== '') r.typed = Math.round(+D.typed);
-  const d = D; d.wait = true; show(); L.aim = { ...L.aim, [D.who.foe || 'me']: D.target }; if (D.who.foe && m) L.arm = { ...L.arm, [D.who.foe]: m.t };
-  try { d.got = await act(async () => { const id = await rpc('roll', { cid: L.cid, r }); await d.after?.(id); return id; }); if (d.gun && agentHere()) { const f = shoot(S.d, d.gun, R, m.t); if (f) { L.shot = { n: d.gun, mode: f.mode }; S.d.state.mode[d.gun] = m.t; changed(); d.note = (f.last ? `Last rounds. That's a normal attack, and the ${d.gun} is empty.` : `${derive(S.d, R).weapons.find(w => w.n === d.gun).left} rounds left.`); } } if (D === d) d.stage = 'done'; } finally { d.wait = false; if (D === d) show(); }
+  if (D.blast) r.key = 'blast|' + D.blast; if (m?.blast) r.label = `${m.t} blast`; else if (m?.t && !m.other) r.label = D.npc ? `${m.t} ${D.label}` : `${D.label}, ${m.t.toLowerCase()}`; if (D.say) r.label = D.say(r.label); if (D.typed !== '') r.typed = Math.round(+D.typed);
+  const d = D; d.wait = true; show(); L.aim = { ...L.aim, [D.npc || 'me']: D.target }; if (D.npc && m) L.arm = { ...L.arm, [D.npc]: m.t };
+  try { d.got = await act(async () => { const id = await rpc('roll', { cid: L.cid, r }); await d.after?.(id); return id; }); if (d.npc) (d.uses ? useUp(d.npc, d.uses) : m?.cost && (d.kind === 'attack' || m.blast) ? spend(d.npc, m.w, m.cost) : null)?.catch(e => toast(e.message)); if (d.gun && agentHere()) { const f = shoot(S.d, d.gun, R, m.t); if (f) { L.shot = { n: d.gun, mode: f.mode }; S.d.state.mode[d.gun] = m.t; changed(); d.note = (f.last ? `Last rounds. That's a normal attack, and the ${d.gun} is empty.` : `${derive(S.d, R).weapons.find(w => w.n === d.gun).left} rounds left.`); } } if (D === d) d.stage = 'done'; } finally { d.wait = false; if (D === d) show(); }
 }
 document.addEventListener('input', e => { const k = e.target.dataset.r; if (!k || !D || e.target.tagName === 'SELECT' || e.target.type === 'checkbox') return; D[k] = k === 'extra' ? Math.max(-40, Math.min(40, Math.round(+e.target.value) || 0)) : e.target.value; if (k === 'extra' && D.d20) $('#roll .sum').textContent = `d20 ${sign(total())}`; });
 document.addEventListener('change', e => {
-  const t = e.target, k = t.dataset.r; if (k && D) { if (t.type === 'checkbox') { D[k] = t.checked; if (k === 'hide' && D.who.foe) P.hid = t.checked; } else if (t.tagName === 'SELECT') { const was = mode(); D[k] = k === 'adv' || k === 'mi' ? +t.value : t.value; if (k === 'mi' && D.kind === 'attack' && was.adv !== mode().adv) D.adv = mode().adv || 0; } else return; return show(); }
+  const t = e.target, k = t.dataset.r; if (k && D) { if (t.type === 'checkbox') { D[k] = t.checked; if (k === 'hide' && D.npc) P.hid = t.checked; } else if (t.tagName === 'SELECT') { const was = mode(); D[k] = k === 'adv' || k === 'mi' ? +t.value : t.value; if (k === 'mi' && D.kind === 'attack' && was.adv !== mode().adv) D.adv = mode().adv || 0; } else return; return show(); }
   if (t.dataset.vs && t.value) { const c = order().find(c => c.id === t.value); go_(() => ask(db.from('roll_secrets').update({ target_id: c.id, ac: c.foe ? c.foe.ac : party(c.character_id)?.ac ?? null }).eq('roll_id', t.dataset.vs))); }
   if (t.dataset.set) { const [tab, col, id] = t.dataset.set.split('|'); kept.delete(t.id); go_(() => ask(db.from(tab).update({ [col]: col === 'note' ? t.value : t.value === '' ? null : Math.round(+t.value) }).eq('id', id))); }
   if (t.id === 'add-b') { for (const i of ['add-n', 'add-hp', 'add-ac', 'add-atk']) kept.delete(i); L.add = t.value; paint(); } if (t.id === 'call-w') { L.what = t.value; paint(); }
@@ -243,9 +253,9 @@ function fight() {
 }
 function row(c) {
   const f = c.foe, p = party(c.character_id), k = c.id, bl = f ? f.wounds.reduce((a, w) => a + w.b, 0) : 0, o = L.open[k], down = f ? !f.hp : p?.hp === 0;
-  return `<div class="cb${c.acting ? ' now' : ''}${c.is_out ? ' out' : ''}${f ? ' foe' : ''}"><div class="row">${num('init-' + k, c.init, `Initiative for ${c.name}`, `class="ini" data-set="combatants|init|${k}" placeholder="—"`)}<b class="nme">${esc(c.name)}</b>${[c.hidden && 'Hidden', c.is_out && 'Out', down && (f ? 'Down' : 'Downed'), f?.mook && 'Mook', f?.vest && 'Vest'].filter(Boolean).map(t => `<small class="tag">${t}</small>`).join('')}<span class="num${down ? ' bad' : ''}">HP ${f ? `${f.hp} / ${f.max_hp}` : p?.max_hp ? `${p.hp} / ${p.max_hp}` : '?'}</span><span class="num">AC ${f ? f.ac : p?.ac ?? '?'}</span>${bl ? `<span class="num bad">Bleeds ${bl}</span>` : ''}</div>
-  <div class="row">${f ? b('rl', 'fa:' + k, `Attack ${sign(f.atk)}`) + b('rl', 'fd:' + k, 'Damage') + b('lvMore', k, o ? 'Less' : 'Manage', 'txt') : b('agent', c.character_id, 'Read file', 'txt') + b('lvMore', k, o ? 'Less' : 'Manage', 'txt')}</div>
-  ${o ? `<div class="more">${f ? `<div class="row">${num('hurt-' + k, '', `Damage to ${c.name}`, 'min="0" max="999" placeholder="Damage"')}<select id="bld-${k}" aria-label="Bleeding">${opts([[0, 'No bleeding'], [4, 'Non-vital, 1d4 bleed'], [6, 'Vital, 1d6 bleed']], 0)}</select>${b('lvHurt', k, 'Apply')}${bl ? b('lvStop', k, 'Stop the bleeding') : ''}</div><div class="row"><label>HP ${num('hp-' + k, f.hp, 'HP', `data-set="foes|hp|${k}" min="0" max="999"`)}</label><label>AC ${num('ac-' + k, f.ac, 'AC', `data-set="foes|ac|${k}" min="0" max="40"`)}</label><label>Attack ${num('atk-' + k, f.atk, 'Attack', `data-set="foes|atk|${k}" min="-10" max="30"`)}</label></div><input id="note-${k}" data-set="foes|note|${k}" maxlength="300" value="${esc(f.note)}" placeholder="Note to yourself" aria-label="Note about ${esc(c.name)}">${R.foe[f.block] ? `<small>Perception ${R.foe[f.block].per}. Saves ${R.foe[f.block].saves}.</small>` : ''}` : ''}<div class="row">${f ? b('lvHide', k, c.hidden ? 'Show to players' : 'Hide from players') : ''}${b('lvOut', k, c.is_out ? 'Back in the order' : 'Skip their turns')}${b('lvGone', k, 'Remove from the fight', 'txt')}</div></div>` : ''}</div>`;
+  return `<div class="cb${c.acting ? ' now' : ''}${c.is_out ? ' out' : ''}${f ? ' foe' : ''}"><div class="row">${num('init-' + k, c.init, `Initiative for ${c.name}`, `class="ini" data-set="combatants|init|${k}" placeholder="—"`)}<b class="nme">${esc(c.name)}</b>${[c.hidden && 'Hidden', c.is_out && 'Out', down && (f ? 'Down' : 'Downed'), f?.mook && 'Mook', f?.vest && 'Vest', ...(f?.state?.conds || [])].filter(Boolean).map(t => `<small class="tag">${t}</small>`).join('')}<span class="num${down ? ' bad' : ''}">HP ${f ? `${f.hp} / ${f.max_hp}` : p?.max_hp ? `${p.hp} / ${p.max_hp}` : '?'}</span><span class="num">AC ${f ? f.ac : p?.ac ?? '?'}</span>${bl ? `<span class="num bad">Bleeds ${bl}</span>` : ''}</div>
+  <div class="row">${f ? b('rl', 'fa:' + k, `Attack ${sign(f.atk)}`) + b('rl', 'fd:' + k, 'Damage') + b('lvBlock', k, L.open['b' + k] ? 'Hide stat block' : 'Stat block', 'txt', `aria-expanded="${!!L.open['b' + k]}"`) + b('lvMore', k, o ? 'Less' : 'Manage', 'txt') : b('agent', c.character_id, 'Read file', 'txt') + b('lvMore', k, o ? 'Less' : 'Manage', 'txt')}</div>
+  ${o ? `<div class="more">${f ? `<div class="row">${num('hurt-' + k, '', `Damage to ${c.name}`, 'min="0" max="999" placeholder="Damage"')}<select id="bld-${k}" aria-label="Bleeding">${opts([[0, 'No bleeding'], [4, 'Non-vital, 1d4 bleed'], [6, 'Vital, 1d6 bleed']], 0)}</select>${b('lvHurt', k, 'Apply')}${bl ? b('lvStop', k, 'Stop the bleeding') : ''}</div><div class="row"><label>HP ${num('hp-' + k, f.hp, 'HP', `data-set="foes|hp|${k}" min="0" max="999"`)}</label><label>AC ${num('ac-' + k, f.ac, 'AC', `data-set="foes|ac|${k}" min="0" max="40"`)}</label><label>Attack ${num('atk-' + k, f.atk, 'Attack', `data-set="foes|atk|${k}" min="-10" max="30"`)}</label></div><input id="note-${k}" data-set="foes|note|${k}" maxlength="300" value="${esc(f.note)}" placeholder="Note to yourself" aria-label="Note about ${esc(c.name)}">` : ''}<div class="row">${f ? b('lvHide', k, c.hidden ? 'Show to players' : 'Hide from players') : ''}${b('lvOut', k, c.is_out ? 'Back in the order' : 'Skip their turns')}${b('lvGone', k, 'Remove from the fight', 'txt')}</div></div>` : ''}${f && L.open['b' + k] ? inTracker(k) : ''}</div>`;
 }
 function calling() {
   const P_ = L.t.party, w = L.what || 'skill:Perception', groups = new Map(); for (const c of L.t.calls) groups.set(c.group_id, [...(groups.get(c.group_id) || []), c]);
@@ -258,7 +268,7 @@ function calling() {
 /* Actions. app.js runs these with the rest, so a failed one shows its message. */
 const upd = (t, v, id, k = 'id') => act(() => ask(db.from(t).update(v).eq(k, id))), turnOf = (x, end) => { const [r, t] = x.split('|'); return act(() => rpc('next_turn', { cid: L.cid, at_round: +r, at_turn: t || null, skip_to_end: !!end })); };
 export const actions = {
-  ...MS.actions, ...FX.actions, ...CX.actions,
+  ...MS.actions, ...FX.actions, ...CX.actions, ...foeActions,
   lvMap: () => go('#m=' + L.cid),
   rl: open, rm: chose, f_roll: send, lvNo: shut, lvPeek: () => { if (wide()) tuck(false); else { P.open = !P.open; paint(); } }, lvPanel: () => tuck(true), lvOk: () => { L.notice = ''; paint(); },
   lvCall: async x => { const c = L.t.calls.find(c => c.id === x); if (agentHere() && S.at === 'map' && c.character_id !== S.id && S.team?.some(a => a.id === c.character_id)) await swap(c.character_id); if (agentHere() && c.character_id === S.id) return open('c:' + x); want = x; P.open = false; go('#a=' + c.character_id); },
@@ -274,6 +284,6 @@ export const actions = {
   lvInit: () => act(async () => { for (const c of order().filter(c => c.foe && c.init == null)) await rpc('roll', { cid: L.cid, r: { foe: c.id, kind: 'init', label: 'Initiative', mod: (c.tie - 10) / 2, parts: `DEX ${sign((c.tie - 10) / 2)}`, tie: c.tie, secret: true } }); }),
   f_foe: () => act(async () => { const B = R.foe[L.add]; await rpc('add_foes', { cid: L.cid, f: { block: L.add || null, name: val('add-n'), hp: +val('add-hp'), ac: +val('add-ac'), atk: +val('add-atk'), dex: B?.dex || 0, mook: B ? B.tier === 'Mook' : on('add-m'), vest: B ? B.vest : on('add-v'), hidden: on('add-h') }, howmany: +val('add-q') }); for (const k of [...kept.keys()]) if (k.startsWith('add-')) kept.delete(k); if ($('#desk')) $('#desk').was = ''; }),
   f_callf: () => act(async () => { const what = val('call-w'), dc = val('call-dc'), agents = L.t.party.filter(p => on('cl-' + p.id)).map(p => p.id); await rpc('call_check', { cid: L.cid, agents, what, label: what === 'custom' ? val('call-n') : what.startsWith('save:') ? what.slice(5) + ' save' : what.slice(6), dc: dc ? +dc : null, show_dc: on('call-s'), adv: +val('call-adv') }); for (const k of ['call-dc', 'call-n', 'call-adv', 'call-s']) kept.delete(k); if ($('#desk')) $('#desk').was = ''; toast('The call is out'); }),
-  lvMore: x => { L.open[x] = !L.open[x]; paint(); }, lvHurt: x => act(async () => { const n = Math.round(+val('hurt-' + x)), d = +val('bld-' + x); if (!(n >= 0) || (!n && !d)) throw new Error('Enter the damage'); const bl = await rpc('hit_foe', { foe: x, dmg: n, bleed_die: d }); kept.delete('hurt-' + x); kept.delete('bld-' + x); $('#desk').was = ''; if (bl) toast(`The wound bleeds ${bl} a round`); }),
+  lvBlock: x => { L.open['b' + x] = !L.open['b' + x]; paint(); }, lvMore: x => { L.open[x] = !L.open[x]; paint(); }, lvHurt: x => act(async () => { const n = Math.round(+val('hurt-' + x)), d = +val('bld-' + x); if (!(n >= 0) || (!n && !d)) throw new Error('Enter the damage'); const bl = await rpc('hit_foe', { foe: x, dmg: n, bleed_die: d }); kept.delete('hurt-' + x); kept.delete('bld-' + x); $('#desk').was = ''; if (bl) toast(`The wound bleeds ${bl} a round`); }),
   lvStop: x => upd('foes', { wounds: [] }, x), lvHide: x => upd('combatants', { hidden: !order().find(c => c.id === x).hidden }, x), lvOut: x => upd('combatants', { is_out: !order().find(c => c.id === x).is_out }, x), lvGone: x => act(() => ask(db.from('combatants').delete().eq('id', x))),
 };

@@ -178,3 +178,30 @@ export function endRounds(d, fight, from, R) {
   return lost;
 }
 export const hasVest = d => /Kevlar vest|Plate carrier/.test(d.armor);
+
+/* Enemies */
+// The numbers a new enemy starts with: its block, up to two variants, and the armor an Armored one wears. Armor sets AC before Bulky takes 1 off.
+export const VARIANTS = ['Bulky', 'Veteran', 'Lookout', 'Armored'];
+const armorAc = (A, dex) => { const q = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); return +q[1] + (q[2] ? Math.min(dex, q[3] ? +q[3] : 99) : 0); };
+export function buildFoe(R, block, { v = [], armor = '' } = {}) {
+  const B = R.foe[block], has = x => v.includes(x), A = has('Armored') && armor !== 'Riot shield' ? R.armor[armor] : null, hp = has('Bulky') ? Math.round(B.hp * 2.5) : B.hp, state = {};
+  if (v.length) state.v = v.slice(0, 2); if (A) state.armor = armor;
+  return { block, hp, max: hp, ac: (A ? armorAc(A, B.dex) : B.ac) - (has('Bulky') ? 1 : 0), atk: B.atk + (has('Veteran') ? 1 : 0) - (has('Lookout') ? 1 : 0), dex: B.dex, mook: B.tier === 'Mook', vest: A ? /Kevlar vest|Plate carrier/.test(armor) : B.vest, state };
+}
+// Everything else on the block, worked out from what's stored. An enemy someone typed in by hand has no block, and gets the plain version.
+export function foeStats(R, f) {
+  const st = f.state || {}, v = st.v || [], has = x => v.includes(x), B = R.foe[f.block], tiers = Object.keys(R.ftier), n = t => +String(t).replace('−', '-') || 0;
+  const saves = Object.fromEntries(AB.map(a => [a, 0])); for (const [, a, x] of (B?.saves || '').matchAll(/([A-Z]{3}) ([+−-]\d+)/g)) saves[a] = n(x);
+  const tier = B?.tier || (f.mook ? 'Mook' : 'Professional'), brk = has('Bulky') || f.block === 'Bulky Thug' ? tiers[Math.min(tiers.indexOf(tier) + 1, 3)] : tier, dc = has('Veteran') ? 1 : 0;
+  const cls = w => (/^Knife|^Throwing/.test(w.Class) ? 'blade' : launcher(w) ? 'blast' : /firearm|Rifle|Heavy/.test(w.Class) ? 'gun' : 'blunt');
+  // A rogue agent carries an agent's weapons, with +3 on the ones that use DEX.
+  const own = (st.arms || []).filter(k => R.weapon[k]).map(k => { const w = R.weapon[k], first = (w.Modes || '').split(', ')[0], d = w.Damage.match(/^\d+d\d+/); return [k, d ? d[0] + (/DEX/.test(w.Stat) && !launcher(w) ? '+3' : '') : '1', cls(w), { r: /\d/.test(w.Range) ? w.Range : '', ...(+w.Mag ? { m: launcher(w) ? +w.Mag : Math.max(1, Math.floor(w.Mag / (COSTS[first] || 1))), u: launcher(w) ? 'rounds' : 'mag' } : {}), k }]; });
+  const w = [...(B?.w || []), ...own].map(([name, dice, kind, x = {}]) => {
+    const q = parseDice(dice) || { dice: [], mod: 1 }, W = R.weapon[x.k], plus = has('Bulky') && /blade|blunt/.test(kind) ? 2 : 0, d = q.dice, mod = q.mod + plus, fire = kind === 'gun' && W?.Modes ? W.Modes.split(', ') : [''], rounds = kind === 'blast' ? W.Modes.split(', ').map(t => R.round[t]) : null;
+    return { name, kind, range: x.r || '', max: x.m || 0, unit: x.u || '', left: Math.max(0, (x.m || 0) - (st.shot?.[name] || 0)), dice: modeText({ dice: d, mod }) || '1', rounds, props: W?.Properties || '',
+      modes: rounds ? [] : fire.map((t, i) => ({ t: t && fire.length > 1 && i ? `${name}, ${t.toLowerCase()}` : name, short: t, w: name, cost: x.m ? (i && { Burst: 2, Full: 3 }[t]) || 1 : 0, mod, gun: kind === 'gun', cuts: kind === 'blade', dice: t === 'Burst' ? d.map(([a, c], j) => [a + (j ? 0 : 1), c]) : d, ...(t === 'Burst' ? { adv: -1 } : {}), ...(t === 'Full' ? { best: true } : {}) })) };
+  });
+  const big = has('Bulky') ? R.foe['Bulky Thug'].traits : [], lift = a => (dc && a.dc ? { ...a, dc: a.dc + dc, t: a.t.replace(`DC ${a.dc}`, `DC ${a.dc + dc}`) } : a);
+  return { B, st, v, tier, saves, per: n(B?.per) + (has('Veteran') ? 2 : 0) + (has('Lookout') ? 3 : 0), w, breaks: R.ftier[brk].breaks, brk: /Never/.test(R.ftier[brk].breaks) ? 0 : 12, quiet: R.ftier[tier].down,
+    traits: [...(B?.traits || []), ...big].map(lift), acts: (B?.acts || []).map(lift), reacts: (B?.reacts || []).map(lift) };
+}

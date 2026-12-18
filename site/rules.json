@@ -1656,5 +1656,41 @@
    "A tram line or a bridge. Lose Them has advantage this beat",
    "An opening: an alley, a tunnel, a car park. The quarry gets advantage this beat"
   ]
+ },
+ "fvar": {
+  "Bulky": {
+   "t": "HP ×2.5. AC −1. +2 melee damage. Counts as one tier higher for breaking. <i>Thick Skull:</i> a 6 on a blunt impact roll is a vital hit instead of a knockout, unless the attacker is a Bruiser",
+   "use": "The enforcer only a Bruiser wants to brawl with"
+  },
+  "Veteran": {
+   "t": "+1 attack, +2 Perception, +1 save DC",
+   "use": "Shift leaders, senior guards, the old hand"
+  },
+  "Lookout": {
+   "t": "+3 Perception. −1 attack. Carries a radio",
+   "use": "Rooftops, gates, the man in the parked car"
+  },
+  "Armored": {
+   "t": "Add armor from Loadouts and Armor and use its AC",
+   "use": "Anyone who expects trouble"
+  }
+ },
+ "ftier": {
+  "Mook": {
+   "breaks": "Half their group is down: WIS save DC 12, or they flee or surrender",
+   "down": "Works normally"
+  },
+  "Professional": {
+   "breaks": "Three-quarters of their group is down: WIS save DC 12",
+   "down": "Works normally"
+  },
+  "Elite": {
+   "breaks": "Never",
+   "down": "Harder (see the block)"
+  },
+  "Named": {
+   "breaks": "Never",
+   "down": "Can't be taken down silently"
+  }
  }
 }

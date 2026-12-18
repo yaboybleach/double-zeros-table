@@ -54,16 +54,48 @@ I['boni']={k:dict((a,int(n)) for n,a in re.findall(r'\+(\d) ([A-Z]{3})',v['p']['
 ch=tabs(rd('Rules/Chases.md')); mn=lambda v:int(v.replace('−','-').replace('+',''))
 I['vehicle']={re.sub(r' \(.*\)','',r['Vehicle']):{'speed':mn(r['Speed']),'handling':mn(r['Handling']),'mass':r['Mass'],'dur':int(r['Durability']),'ac':int(r['AC']),'armor':int(r['Armor']),'seats':r['Seats'],'profile':r['Profile'],'cost':r['Cost']} for t in ch for r in t if 'Vehicle' in r}
 I['comp']={k:[r[c] for t in ch for r in t if 'On foot' in r] for k,c in (('foot','On foot'),('wheels','In a vehicle'))}
-# Enemies, for the combat tracker. A block is a stats table plus any weapon written as 'Name (dice' or listed in a table.
+# Enemies. A block is a stats table, weapons written as 'Name (dice, range, ammo)' or listed in a table, and bulleted abilities under Traits, Actions and Reactions.
 ARMS=I['weapon']; TIER={'Thug':'Mook','Security Guard':'Mook','Bodyguard':'Professional','CounterSpy':'Professional','Mercenary':'Professional','Special Operator':'Elite','Rogue Agent':'Named'}; FOE={}
+AMMO=r'(\d+) (attacks per (?:mag|belt)|rounds|rockets)'
+def ability(n,t):  # what an ability lets the Spy Master press, read from its own words
+    o={'n':n,'t':md(t)}; p=re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]|\*',r'\1',t)
+    m=re.search(r'\b([A-Z]{3})(?: or ([A-Z]{3}))? save at DC (\d+)',p); k=re.search(r'(\w+) check at DC (\d+)',p); z=re.search(r'Saves are at DC (\d+)',p)
+    if m: o['ask']=['save:'+x for x in m.group(1,2) if x]; o['dc']=int(m[3])
+    elif k: o['ask']=['skill:'+k[1]]; o['dc']=int(k[2])
+    elif z: o['ask']=['save:DEX','save:CON'] if 'gas' in p else ['save:DEX']; o['dc']=int(z[1])
+    m=re.search(r'(?i)\bonce per (phase|mission)',p)
+    if m: o['uses']=[1,m[1]]
+    if 'One cartridge' in p: o['uses']=[1,'cartridge']
+    m=re.search(r'(\d+) Spycraft Points',p)
+    if m: o['uses']=[int(m[1]),'mission']
+    m=re.search(r'or takes (\d+d\d+)',p)
+    if m: o['dice']=m[1]
+    m=re.search(r'Uses (\d+) attacks of ammo',p)
+    if m: o['ammo']=int(m[1])
+    if p.startswith('Attack against a target'): o['atk']=1
+    if n=='Close Calls': o['calls']=1
+    return o
 for f,tier in TIER.items():
     parts=re.split(r'(?m)^## (.+)$',rd(f'NPC Stat Blocks/{f}.md')); n=lambda v:int(re.sub('[^0-9-]','',v.replace('−','-')) or 0)
-    for name,b in [({'CounterSpy':'Counter-spy'}.get(f,f),parts[0])]+list(zip(parts[1::2],parts[2::2])):
+    intro=lambda b:md(next((l for l in re.sub(r'(?s)^---.*?---\n','',b).split('\n| HP')[0].strip().split('\n') if l and not re.match(r'[|*#-]',l)),''))
+    alert=lambda b:md((re.search(r'(?m)^\*\*Alert.*?\*\* (.*)$',b) or ['',''])[1]); top=parts[0]
+    for name,b in [({'CounterSpy':'Counter-spy'}.get(f,f),top)]+list(zip(parts[1::2],parts[2::2])):
         t=next((t[0] for t in tabs(b) if 'HP' in t[0]),None)
         if not t: continue
-        w=[(r['Weapon'],r['Damage'].split()[0]) for t2 in tabs(b) for r in t2 if 'Weapon' in r]+re.findall(r'(?:^|[:,] ?\**|, )\s*([\w][\w\- ]*?) \((\d+d\d+(?:\+\d+)?)',b[b.find('**Gear:')if '**Gear:' in b else b.find('**Weapons:'):].split('\n')[0])
-        FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),
-            'w':[[a[0].upper()+a[1:],d,'blade' if a=='Knife' else 'blunt' if re.match('(?i)bat|fists',a) else 'blast' if a in ARMS and 'launcher' in I['weapon'][a]['Class'] else 'gun'] for a,d in w]}
+        gear=re.search(r'(?m)^\*\*(?:Gear|Weapons):\*\* (.*)$',b); line=gear[1] if gear else ''
+        w=[(r['Weapon'],r['Damage'].split()[0],'' if r['Range']=='Melee' else r['Range'],re.search(AMMO,r['Notes'])) for t2 in tabs(b) for r in t2 if 'Weapon' in r]
+        for a,d,rest in re.findall(r'(?:^|[:,] ?|, )\s*([\w][\w\- ]*?) \((\d+d\d+(?:\+\d+)?)([^)]*)\)',line): w.append((a,d,(re.search(r'\d+/\d+',rest) or [''])[0],re.search(AMMO,rest)))
+        W=[]
+        for a,d,rng,am in w:
+            key=next((k for k in ARMS if a.lower()==k.lower() or a.startswith(k+' ')),'') if a!='Knife' else ''
+            kind='blade' if a=='Knife' else 'blunt' if re.match('(?i)bat|fists',a) else 'blast' if key and 'launcher' in ARMS[key]['Class'] else 'gun'
+            W.append([a[0].upper()+a[1:],d,kind]+([{**({'r':rng} if rng else {}),**({'m':int(am[1]),'u':am[2].replace('attacks per ','')} if am else {}),**({'k':key} if key else {})}] if rng or am or key else []))
+        sec={h:[ability(*q) for q in re.findall(r'(?m)^- \*\*(.+?)\.?\*\* (.*)$',x)] for h,x in re.findall(r'(?ms)^\*\*(Traits|Actions|Reactions)\*\*\n(.*?)(?=^\*\*|^## |\Z)',b)}
+        after=b[b.rfind('\n- '):].strip().split('\n\n')[1:] if '\n- ' in b else []; note=' '.join(md(x) for x in after if not x.startswith('**'))
+        FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),'w':W,
+            'about':intro(b) or intro(top),'gear':md(line),'traits':sec.get('Traits',[]),'acts':sec.get('Actions',[]),'reacts':sec.get('Reactions',[]),'alert':alert(b) or alert(top),**({'note':note} if note else {})}
+rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r['Changes'],'use':r['Use for']} for t in rub for r in t if 'Variant' in r}
+I['ftier']={r['Tier']:{'breaks':r['Breaks when'],'down':r['Silent Takedown']} for t in rub for r in t if 'Breaks when' in r}
 json.dump(I,open(sys.argv[2],'w'),ensure_ascii=False,indent=1)
 foes=sys.argv[2].replace('rules.json','foes.json'); assert foes!=sys.argv[2]
 json.dump(FOE,open(foes,'w'),ensure_ascii=False,indent=1)

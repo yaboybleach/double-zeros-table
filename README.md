@@ -11,6 +11,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 - `site/` is the whole website. There is no build step.
   - `rules.json` holds the rules text and tables, generated from the Obsidian notes.
   - `foes.json` holds the enemy stat blocks, from the same notes.
+  - `foes.js` draws the enemy stat blocks, beside the map and in the combat tracker.
   - `rules.js` turns a saved sheet into numbers. `app.js` draws the screens and saves. `live.js` is the live table: dice, log, calls and combat.
 - `supabase/migrations/` is the database. Row level security decides who can see what:
   - Players edit their own sheets. The Spy Master can read every sheet in their campaign, but not change them.
@@ -39,7 +40,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 
     node --test tests/*.mjs
 
-`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database each for `live.sql` and `maps.sql`.
+`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database each for `live.sql`, `maps.sql` and `stat_blocks.sql`.
 
 ## Not covered yet
 

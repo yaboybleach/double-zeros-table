@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS, loadMag, useField, newMission } from '../site/rules.js';
 const load = f => JSON.parse(fs.readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...load('rules.json'), foe: load('foes.json') }, mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
@@ -92,4 +92,14 @@ test('melee weapons have their own slots', () => {
   assert.deepEqual(at('Low Profile', ['MP5', 'Glock 17', K[0]]), [2, 1, false]); assert.deepEqual(at('Low Profile', ['MP5', 'Glock 17', K[0], K[1]]), [3, 1, true]); assert.deepEqual(at('Low Profile', ['MP5', K[0], K[1]]), [2, 1, false]);
   assert.deepEqual(at('Black Tie', ['Glock 17', K[2]]), [1, 1, false]); assert.deepEqual(at('Tactical', ['MP5', 'Glock 17', 'M4', K[0], K[1]]), [3, 2, false]); assert.deepEqual(at('Overcoat', ['MP5', 'Glock 17', K[0], K[1]]), [2, 2, false]);
   assert.deepEqual(at('Assault', ['MP5', 'Glock 17', 'M4', K[0], K[1], K[2]], { shield: true }), [3, 3, false]); assert.deepEqual(at('Assault', ['MP5', 'Glock 17', 'M4', ...K]), [4, 3, true]);
+});
+test('field items, signature gear and the Breacher\'s charges', () => {
+  const base = { skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], kit: 'Lockpicking kit', weapons: ['MP5', 'Garrote'], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'] }, go = o => { const d = clean({ ...base, ...o }, R); return [d, derive(d, R)]; };
+  let [d, x] = go({ field: ['Stim shot', 'Stim shot', 'Tracer magazine', 'Nonsense', "Guard's keycard"], sig: ['House Chip', 'The Zero Key'], signed: ['House Chip', 'Turncoat'] });
+  assert.equal(x.pocket, 3); assert.equal(x.caps.m, 1); assert.equal(x.mags, 1); assert.deepEqual(d.signed, ['House Chip']); assert.equal(x.signMax, 1);
+  d.state.fired.MP5 = 10; assert.ok(loadMag(d, 'Tracer magazine', 'MP5')); x = derive(d, R); assert.equal(x.mags, 1, 'an ordinary spare isn\'t spent'); assert.equal(d.state.loaded.MP5, 'Tracer magazine'); assert.equal(d.state.fired.MP5, undefined);
+  useField(d, 'Stim shot'); assert.equal(d.state.tmp, 8); assert.equal(d.field.length, 2);
+  d.state.used = { 'sig/The Zero Key/campaign': 1, 'sig/House Chip/mission': 1 }; newMission(d, R); assert.deepEqual(d.field, ['Stim shot']); assert.deepEqual(d.state.used, { 'sig/The Zero Key/campaign': 1 }); assert.deepEqual(d.state.loaded, {});
+  assert.ok(go({ field: Array(4).fill('Stim shot') })[1].problems.some(p => /carry 3/.test(p))); assert.ok(go({ gadgets: ['Door ram'] })[1].problems.some(p => /concealed/.test(p)));
+  assert.equal(go({ skillset: 'Bruiser', variant: 'Breacher', gadgets: ['Door ram', 'Taser'] })[1].gads, 1);
 });

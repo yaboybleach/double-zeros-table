@@ -29,9 +29,17 @@ I['cls']=X
 w=tabs(rd('Inventory Items/Weapons.md')); I['weapon']={r['Weapon']:r for t in w[:3] for r in t}; I['prop']={r['Property']:r['Effect'] for t in w for r in t if 'Property' in r}; I['mode']={r['Mode']:{'cost':int(r['Rounds']),'atk':r['Attack'],'dmg':r['Damage']} for t in w for r in t if 'Rounds' in r}
 I['round']={r['Round']:r for t in w for r in t if 'Round' in r}
 key=lambda f,k,v:{r[k]:r[v] for r in tabs(rd(f))[0]}
-G=lambda f,k:{r[k]:r for r in tabs(rd(f))[0]}
+G=lambda f,k:{r[k]:r for t in tabs(rd(f)) for r in t if k in r}
 I['gadget']=G('Inventory Items/Gadgets.md','Gadget'); I['special']=G('Inventory Items/Special Gear.md','Item')
 I['kit']={r['Kit']:r for r in tabs(rd('Inventory Items/Toolkits.md'))[0]}
+I['interro']={r['Interrogation use']:r['Effect'] for t in tabs(rd('Inventory Items/Toolkits.md')) for r in t if 'Interrogation use' in r}
+# Field items are used up, signature gear stays with the agent. Compromised gear is for the Spy Master only, so it never goes in this file.
+I['field']={}
+for t in tabs(rd('Inventory Items/Field Items.md')):
+    for r in t:
+        if 'Item' in r: I['field'][r['Item']]={'Action':r['Action'],'Effect':r['Effect']}
+        if 'Magazine' in r: I['field'][r['Magazine']+' magazine']={'Action':'Reload','Effect':'While it\'s loaded: '+r['Effect while loaded'][0].lower()+r['Effect while loaded'][1:],'Mag':1}
+I['sig']={r['Signature item']:{'Stamp':h,'Uses':r['Uses'],'Effect':r['What it does'],'Catch':r['The catch']} for h,b in re.findall(r'(?ms)^## (.+?)\n(.*?)(?=^## |\Z)',rd('Inventory Items/Signature Gear.md')) for t in tabs(b) for r in t if 'Signature item' in r}
 I['poison']=next(t for t in tabs(rd('Inventory Items/Toolkits.md')) if 'Poison' in t[0])
 la=tabs(rd('Inventory Items/Loadouts and Armor.md')); I['armor']={r['Armor']:r for t in la for r in t if 'Armor' in r and 'AC' in r}; I['load']={r['Variant']:r for t in la for r in t if 'Variant' in r}
 I['tier']={r['Tier']:r for t in la for r in t if 'Tier' in r and 'Spare mags' in r}

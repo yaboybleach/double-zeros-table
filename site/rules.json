@@ -17,7 +17,7 @@
     "Stat bonus": "+1 STR, +2 CON. Save proficiencies: STR, CON",
     "Armor": "Light, medium, heavy",
     "Weapons": "Firearms, melee, heavy, improvised, unarmed. Max loadout: Heavy",
-    "Kits": "Land vehicles, athletics kit",
+    "Kits": "Land vehicles, athletics kit, breaching kit, survival kit",
     "Skills (3 of 7)": "Athletics, Breaching, Endurance, Intimidation, Medicine, Perception, Survival"
    },
    "feats": [
@@ -63,7 +63,7 @@
     "Stat bonus": "+2 CHA, +1 INT. Save proficiencies: CHA, WIS",
     "Armor": "Light",
     "Weapons": "Small firearms, knives, concealed weapons. Max loadout: Light",
-    "Kits": "Disguise kit, forgery kit, cheating set",
+    "Kits": "Disguise kit, forgery kit, cheating set, concealment kit, interrogation kit",
     "Skills (3 of 6)": "Deception, Insight, Performance, Persuasion, Seduction, Sleight of Hand"
    },
    "feats": [
@@ -109,7 +109,7 @@
     "Stat bonus": "+2 WIS, +1 CHA. Save proficiencies: WIS, CHA",
     "Armor": "Light, medium",
     "Weapons": "Small firearms, batons, knives. Max loadout: Medium",
-    "Kits": "Communication kit, forgery kit",
+    "Kits": "Communication kit, forgery kit, cleaner's kit, forensics kit, interrogation kit",
     "Skills (5 of 20)": "Any skill on the master list"
    },
    "feats": [
@@ -155,7 +155,7 @@
     "Stat bonus": "+2 DEX, +1 CHA. Save proficiencies: DEX, CHA",
     "Armor": "Light",
     "Weapons": "Small firearms (pistols, SMGs), knives, garrotes, improvised, unarmed. Max loadout: Light",
-    "Kits": "Disguise kit, forgery kit, lockpicking kit. Assassins add a poisoner's kit",
+    "Kits": "Disguise kit, forgery kit, lockpicking kit, cleaner's kit, concealment kit. Assassins add a poisoner's kit",
     "Skills (3 of 6)": "Acrobatics, Athletics, Deception, Perception, Sleight of Hand, Stealth"
    },
    "feats": [
@@ -201,7 +201,7 @@
     "Stat bonus": "+2 DEX, +1 INT. Save proficiencies: DEX, INT",
     "Armor": "Light, medium, camouflage gear",
     "Weapons": "Rifles, pistols, bows, thrown. Close Quarters adds SMGs and shotguns. Max loadout: Medium",
-    "Kits": "Scope calibration tools, land navigation kit",
+    "Kits": "Scope calibration tools, land navigation kit, mechanic's kit, survival kit",
     "Skills (3 of 6)": "Athletics, Driving, Insight, Perception, Stealth, Survival"
    },
    "feats": [
@@ -247,7 +247,7 @@
     "Stat bonus": "+2 INT, +1 WIS. Save proficiencies: INT, WIS",
     "Armor": "Light",
     "Weapons": "Small firearms, light melee. Max loadout: Light",
-    "Kits": "Electronics kit, demolitions kit, tinker's tools. A hacking kit is in the base loadout",
+    "Kits": "Electronics kit, demolitions kit, tinker's tools, forensics kit, mechanic's kit. A hacking kit is in the base loadout",
     "Skills (3 of 7)": "Analysis, Hacking, Insight, Investigation, Medicine, Perception, Surveillance"
    },
    "feats": [
@@ -681,17 +681,137 @@
   }
  },
  "gadget": {
+  "Lockpick set": {
+   "Gadget": "Lockpick set",
+   "Uses": "Unlimited",
+   "Effect": "Non-metallic, disguised as a cigarette case. Counts as a lockpicking kit and passes metal detectors",
+   "Cost": "1"
+  },
+  "Explosive pen": {
+   "Gadget": "Explosive pen",
+   "Uses": "2",
+   "Effect": "Blows a quarter-sized hole through 4 inches of steel. Used on a person, 2d6 damage within 1 yard",
+   "Cost": "3"
+  },
+  "EMP lighter": {
+   "Gadget": "EMP lighter",
+   "Uses": "1",
+   "Effect": "Knocks out electronics within 10 yards for up to 30 rounds (1 minute)",
+   "Cost": "3"
+  },
+  "Door ram": {
+   "Gadget": "Door ram",
+   "Uses": "Unlimited",
+   "Effect": "Advantage on Breaching checks against doors. Loud. Can't be concealed",
+   "Cost": "1"
+  },
+  "Breaching charge": {
+   "Gadget": "Breaching charge",
+   "Uses": "2",
+   "Effect": "Opens any door, or a person-sized hole in an interior wall, with no roll. Takes an action to set and is heard across the building. Anyone within 2 yards of the far side makes a DEX save or is Deafened and Prone",
+   "Cost": "2"
+  },
+  "Glass cutter": {
+   "Gadget": "Glass cutter",
+   "Uses": "Unlimited",
+   "Effect": "Cuts a silent, hand-sized hole in a window in 1 minute. Armored glass takes 10",
+   "Cost": "1"
+  },
+  "Card cloner": {
+   "Gadget": "Card cloner",
+   "Uses": "3",
+   "Effect": "Copies a keycard or badge from within 1 yard. The copy opens whatever the original does until the original is cancelled",
+   "Cost": "2"
+  },
+  "Fingerprint film": {
+   "Gadget": "Fingerprint film",
+   "Uses": "2",
+   "Effect": "Lifts a print from anything the target touched and fools one scanner with it",
+   "Cost": "2"
+  },
   "Tracking bug": {
    "Gadget": "Tracking bug",
    "Uses": "1",
    "Effect": "A receiver shows its direction and distance out to 2 km. Advanced setups can triangulate it",
    "Cost": "1"
   },
-  "Lockpick set": {
-   "Gadget": "Lockpick set",
+  "Snake camera": {
+   "Gadget": "Snake camera",
    "Uses": "Unlimited",
-   "Effect": "Non-metallic, disguised as a cigarette case. Counts as a lockpicking kit and passes metal detectors",
+   "Effect": "See under a door or through a vent, up to 2 yards in. Takes an action",
    "Cost": "1"
+  },
+  "Recon drone": {
+   "Gadget": "Recon drone",
+   "Uses": "1",
+   "Effect": "Palm-sized, with a live picture. Flies 30 yards a round for 10 minutes, up to 300 yards away. Stealth +5 against anyone who might hear it. AC 15, 1 HP",
+   "Cost": "3"
+  },
+  "Laser microphone": {
+   "Gadget": "Laser microphone",
+   "Uses": "Unlimited",
+   "Effect": "Hear a conversation through a window up to 200 yards away. You have to stay still and see the glass",
+   "Cost": "2"
+  },
+  "Contact-lens camera": {
+   "Gadget": "Contact-lens camera",
+   "Uses": "Unlimited",
+   "Effect": "Blink to take a photo, up to 100. Passes any search short of an eye exam",
+   "Cost": "2"
+  },
+  "Motion sensor pack": {
+   "Gadget": "Motion sensor pack",
+   "Uses": "3",
+   "Effect": "Stick one to a surface. It buzzes your comms when anyone passes within 3 yards, until the mission ends",
+   "Cost": "1"
+  },
+  "Voice modulator": {
+   "Gadget": "Voice modulator",
+   "Uses": "Unlimited",
+   "Effect": "Sound like anyone you have 1 minute of recorded speech from. Advantage on Deception over a phone, radio or closed door",
+   "Cost": "2"
+  },
+  "Decoy speaker": {
+   "Gadget": "Decoy speaker",
+   "Uses": "3",
+   "Effect": "Throw it up to 15 yards. It plays footsteps, voices or gunfire. Guards who hear it make a WIS save or are Distracted and go to look",
+   "Cost": "1"
+  },
+  "Signal jammer": {
+   "Gadget": "Signal jammer",
+   "Uses": "1",
+   "Effect": "Everyone within 30 yards is Off Comms for 5 minutes, your team included",
+   "Cost": "2"
+  },
+  "Tranquilizer syringe": {
+   "Gadget": "Tranquilizer syringe",
+   "Uses": "1",
+   "Effect": "A melee hit or grapple delivers it. The target makes a CON save at DC 15 or falls unconscious for 1 hour",
+   "Cost": "2"
+  },
+  "Flashbang pack": {
+   "Gadget": "Flashbang pack",
+   "Uses": "3",
+   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded, deafened and stunned until the end of their next turn",
+   "Cost": "2"
+  },
+  "Taser": {
+   "Gadget": "Taser",
+   "Uses": "2",
+   "Effect": "Make a small firearm attack within 5 yards. On a hit, the target makes a DEX save or is Stunned",
+   "Cost": "2"
+  },
+  "Knockout gas capsule": {
+   "Gadget": "Knockout gas capsule",
+   "Uses": "1",
+   "Effect": "Fills a 3-yard sphere for 2 rounds. Anyone who breathes it makes a CON save or is Unconscious for 10 minutes",
+   "Cost": "3"
+  },
+  "Sonic emitter": {
+   "Gadget": "Sonic emitter",
+   "Uses": "2",
+   "Effect": "A 5-yard cone. CON save or Deafened and unable to take reactions until the end of their next turn. Can't be heard outside the cone",
+   "Cost": "2"
   },
   "Smoke pellet pack": {
    "Gadget": "Smoke pellet pack",
@@ -705,28 +825,28 @@
    "Effect": "Fires a wire up to 20 yards that holds 200 lbs",
    "Cost": "2"
   },
-  "Flashbang pack": {
-   "Gadget": "Flashbang pack",
-   "Uses": "3",
-   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded, deafened and stunned until the end of their next turn",
-   "Cost": "2"
-  },
-  "Tranquilizer syringe": {
-   "Gadget": "Tranquilizer syringe",
+  "Rebreather": {
+   "Gadget": "Rebreather",
    "Uses": "1",
-   "Effect": "A melee hit or grapple delivers it. The target makes a CON save at DC 15 or falls unconscious for 1 hour",
-   "Cost": "2"
+   "Effect": "10 minutes of air. You can't be Choking, and gas doesn't affect you",
+   "Cost": "1"
   },
-  "Explosive pen": {
-   "Gadget": "Explosive pen",
+  "Tire spikes": {
+   "Gadget": "Tire spikes",
    "Uses": "2",
-   "Effect": "Blows a quarter-sized hole through 4 inches of steel. Used on a person, 2d6 damage within 1 yard",
-   "Cost": "3"
+   "Effect": "Passenger action in a chase. The vehicle behind makes a Driving check at DC 15 or is Damaged at once",
+   "Cost": "2"
   },
-  "EMP lighter": {
-   "Gadget": "EMP lighter",
+  "Belt zipline": {
+   "Gadget": "Belt zipline",
+   "Uses": "Unlimited",
+   "Effect": "Slide up to 50 yards to somewhere lower, with no roll. Holds two people",
+   "Cost": "2"
+  },
+  "Pocket parachute": {
+   "Gadget": "Pocket parachute",
    "Uses": "1",
-   "Effect": "Knocks out electronics within 10 yards for up to 30 rounds (1 minute)",
+   "Effect": "Fall any distance over 20 yards without damage. Steer up to 100 yards",
    "Cost": "3"
   }
  },
@@ -852,12 +972,276 @@
    "Use": "Zeroing scopes, map and terrain work",
    "Proficient skillsets": "Sharpshooter"
   },
+  "Breaching kit": {
+   "Kit": "Breaching kit",
+   "Stat": "STR",
+   "Charges": "Unlimited",
+   "Use": "Crowbar, bolt cutters, hydraulic spreader. Force bars, shutters and locked cars",
+   "Proficient skillsets": "Bruiser"
+  },
+  "Mechanic's kit": {
+   "Kit": "Mechanic's kit",
+   "Stat": "INT",
+   "Charges": "Unlimited",
+   "Use": "Fix, sabotage or hot-wire a vehicle. In a chase, use it to Patch Up",
+   "Proficient skillsets": "Sharpshooter, Tech Operative"
+  },
+  "Survival kit": {
+   "Kit": "Survival kit",
+   "Stat": "WIS",
+   "Charges": "Unlimited",
+   "Use": "Shelter, fire, water and tracking. One check, DC 15, protects the whole team from extreme weather for a night",
+   "Proficient skillsets": "Bruiser, Sharpshooter"
+  },
+  "Forensics kit": {
+   "Kit": "Forensics kit",
+   "Stat": "INT",
+   "Charges": "3",
+   "Use": "Lift prints, match fibers, recover burned paper, date a wound",
+   "Proficient skillsets": "Handler, Tech Operative"
+  },
+  "Cleaner's kit": {
+   "Kit": "Cleaner's kit",
+   "Stat": "WIS",
+   "Charges": "3",
+   "Use": "Remove every trace of one scene: blood, prints, casings. The charge also hides a body for the rest of the mission",
+   "Proficient skillsets": "Handler, Infiltrator"
+  },
+  "Concealment kit": {
+   "Kit": "Concealment kit",
+   "Stat": "DEX",
+   "Charges": "3",
+   "Use": "Build a hiding place into clothing, luggage or a car. One charge makes one Concealable item Undetectable for the mission",
+   "Proficient skillsets": "Faceman, Infiltrator"
+  },
+  "Interrogation kit": {
+   "Kit": "Interrogation kit",
+   "Stat": "WIS",
+   "Charges": "3",
+   "Use": "Polygraph, recorder and serum (see Interrogation Kit below)",
+   "Proficient skillsets": "Faceman, Handler"
+  },
   "MedKit": {
    "Kit": "MedKit",
    "Stat": "WIS",
    "Charges": "10",
    "Use": "Treat wounds and stabilize downed agents",
    "Proficient skillsets": "Anyone with Medicine"
+  }
+ },
+ "interro": {
+  "Polygraph": "Advantage on Insight against the next three lies",
+  "Pressure file": "Counts as leverage for one question, without a threat",
+  "Serum": "CON save against DC 8 + your proficiency + your WIS modifier, or Drugged for 1 hour. If they fail, they also lose 1 Composure"
+ },
+ "field": {
+  "Stim shot": {
+   "Action": "Bonus action",
+   "Effect": "8 temporary HP for 1 minute. When it ends, you gain 1 level of Exhausted"
+  },
+  "Clotting foam": {
+   "Action": "Bonus action",
+   "Effect": "Stops all your bleeding, or an adjacent ally's"
+  },
+  "Smelling salts": {
+   "Action": "Action",
+   "Effect": "Wakes an Unconscious ally. Doesn't work on someone who's Downed"
+  },
+  "Broad antidote": {
+   "Action": "Action",
+   "Effect": "Ends Poisoned and Drugged"
+  },
+  "Adrenal-Tab": {
+   "Action": "Bonus action",
+   "Effect": "Ignore all levels of Exhausted for 4 hours"
+  },
+  "Beta blockers": {
+   "Action": "Action",
+   "Effect": "For 1 hour, you can't be Frightened and polygraphs don't work on you"
+  },
+  "Bribe envelope": {
+   "Action": "Part of the conversation",
+   "Effect": "Advantage on one Persuasion check. They keep the money either way"
+  },
+  "Blank travel papers": {
+   "Action": "10 minutes to fill in",
+   "Effect": "Pass one document check without a roll"
+  },
+  "Stolen uniform": {
+   "Action": "1 minute to change",
+   "Effect": "One failed cover check at that site isn't a strike. Site-specific: gone when the mission ends"
+  },
+  "Guard's keycard": {
+   "Action": "Interact",
+   "Effect": "Opens ordinary doors at one site until the alarm reaches Alert. Site-specific: gone when the mission ends"
+  },
+  "Blackmail photo": {
+   "Action": "Part of the conversation",
+   "Effect": "One named person does one thing they'd normally refuse. They won't forget it"
+  },
+  "Burner phone": {
+   "Action": "Action",
+   "Effect": "One call that can't be traced, then it's dead"
+  },
+  "Armor-piercing magazine": {
+   "Action": "Reload",
+   "Effect": "While it's loaded: +2 to attack rolls against a Kevlar vest, medium armor or heavy armor",
+   "Mag": 1
+  },
+  "Subsonic magazine": {
+   "Action": "Reload",
+   "Effect": "While it's loaded: on a Suppressed gun, shots are heard at half the usual distance. Max range drops by half",
+   "Mag": 1
+  },
+  "Tracer magazine": {
+   "Action": "Reload",
+   "Effect": "While it's loaded: when you hit, the next ally to attack that target has advantage. Everyone can see where you fired from",
+   "Mag": 1
+  },
+  "Rubber magazine": {
+   "Action": "Reload",
+   "Effect": "While it's loaded: hits are blunt and don't cause bleeding. Anyone dropped to 0 HP is Unconscious instead of dying",
+   "Mag": 1
+  }
+ },
+ "sig": {
+  "Turncoat": {
+   "Stamp": "Restricted",
+   "Uses": "1 per phase",
+   "Effect": "A coat with three linings. Once per phase, if nobody's watching, change your look as a bonus action. This ends Hunted",
+   "Catch": "Anyone who's seen you change once won't be fooled again"
+  },
+  "The Understudy": {
+   "Stamp": "Restricted",
+   "Uses": "1 per phase",
+   "Effect": "A signet ring that records. Once per phase, play back any sentence it has heard, in that person's voice",
+   "Catch": "It can only say what was recorded"
+  },
+  "House Chip": {
+   "Stamp": "Restricted",
+   "Uses": "1 per mission",
+   "Effect": "A casino chip from a table that no longer exists. Once per mission, reroll any d20 you just rolled and keep the new roll",
+   "Catch": "If the new roll is a natural 1, the chip stays missing until the Debrief"
+  },
+  "Widow's Umbrella": {
+   "Stamp": "Restricted",
+   "Uses": "—",
+   "Effect": "Opens as a bonus action into half cover for you and one person beside you",
+   "Catch": "It takes one hand, and you can't aim while it's up"
+  },
+  "Ghost Soles": {
+   "Stamp": "Restricted",
+   "Uses": "—",
+   "Effect": "Your steps make no sound and leave no prints. Falls of up to 6 yards do no damage",
+   "Catch": "Disadvantage on Athletics checks to sprint or climb"
+  },
+  "Courier's Satchel": {
+   "Stamp": "Restricted",
+   "Uses": "—",
+   "Effect": "One weapon of any size goes through any scanner as a packed lunch",
+   "Catch": "It takes 1 minute to put the weapon back together"
+  },
+  "Second Face": {
+   "Stamp": "Secret",
+   "Uses": "1 per mission",
+   "Effect": "Once per mission, wear the exact face of someone you've studied for 10 minutes",
+   "Catch": "It's only the face. Voice, height and habits are up to you, and any hit to the head ruins it"
+  },
+  "Spider Gloves": {
+   "Stamp": "Secret",
+   "Uses": "—",
+   "Effect": "Climb any surface at half speed with no roll, glass and ceilings included",
+   "Catch": "Both hands are busy, and a wet wall is a DC 15 Athletics check each round"
+  },
+  "Nightingale Glasses": {
+   "Stamp": "Secret",
+   "Uses": "2 per mission",
+   "Effect": "Twice per mission, see body heat through one interior wall, up to 10 yards, for 3 rounds",
+   "Catch": "Flashbangs: you fail the save automatically while looking"
+  },
+  "Skeleton Phone": {
+   "Stamp": "Secret",
+   "Uses": "1 per phase",
+   "Effect": "Once per phase, touch it to another phone to mirror that phone until the mission ends",
+   "Catch": "The link runs both ways if the owner thinks to look. Hacking DC 20"
+  },
+  "The Echo": {
+   "Stamp": "Secret",
+   "Uses": "1 per mission",
+   "Effect": "A bullet-sized beacon. Once per mission, anyone tracking you follows it instead. Ends Tagged",
+   "Catch": "It has to keep moving, so it needs a car, a courier or a dog"
+  },
+  "Two-Chamber Flask": {
+   "Stamp": "Secret",
+   "Uses": "—",
+   "Effect": "Pour from the same flask and drink first. Only their glass is dosed. Holds one poisoner's kit dose",
+   "Catch": "Someone who knows the trick will ask to swap glasses"
+  },
+  "The Quiet One": {
+   "Stamp": "Secret",
+   "Uses": "1 per phase",
+   "Effect": "A Suppressed pistol with no serial number. Once per phase, one shot makes no sound at all",
+   "Catch": "Every intelligence service has a file on the bullet"
+  },
+  "Dead Ringer": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per mission",
+   "Effect": "An injector. Once per mission, use it as an action, or the moment you're Downed, and read as dead to any check for 1 hour. If you were Downed, you're stabilized at 1 HP",
+   "Catch": "You're Unconscious for that hour, and wake with 2 levels of Exhausted"
+  },
+  "Blackout Key": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per mission",
+   "Effect": "Once per mission, cut the power to a city block for 1 minute",
+   "Catch": "It takes your gadgets and comms down too"
+  },
+  "Chameleon Suit": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per mission",
+   "Effect": "Counts as a Stealth Suit. While you stay still, you're Hidden even in plain sight, for up to 1 minute per mission",
+   "Catch": "Moving, attacking or rain breaks it"
+  },
+  "The Grey Lady": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per chase",
+   "Effect": "An Agency car that changes its plates and color, and drives underwater for 10 minutes. Once per chase, add 2 to the Gap",
+   "Catch": "She's the only one. If she's Wrecked, rebuilding her takes a full mission"
+  },
+  "Last Man's Vest": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per mission",
+   "Effect": "A Kevlar vest. Once per mission, negate all damage taken from a vital hit",
+   "Catch": "It only stops one, and cannot stop limb wounds"
+  },
+  "Puppet Strings": {
+   "Stamp": "Top Secret",
+   "Uses": "1 per mission",
+   "Effect": "Once per mission, take over every networked camera, lock and light in a building for 3 rounds, with no roll",
+   "Catch": "Whoever runs the building knows exactly what did it"
+  },
+  "Number Nine's Passport": {
+   "Stamp": "Eyes Only",
+   "Uses": "1 per mission",
+   "Effect": "Papers so old and so real that no government questions them. Once per mission, walk through any official checkpoint with no roll. As this alias, your first strike doesn't count",
+   "Catch": "Number Nine had enemies. Some of them are still alive, and they remember the name"
+  },
+  "The Black Book": {
+   "Stamp": "Eyes Only",
+   "Uses": "1 per mission",
+   "Effect": "A dead handler's ledger. Once per mission, name a person and learn one true secret about them",
+   "Catch": "Each time you use it, one more person learns that you have it"
+  },
+  "The Last Minute": {
+   "Stamp": "Eyes Only",
+   "Uses": "1 per mission",
+   "Effect": "A watch that runs 1 minute fast. Once per mission, your whole team can reroll any d20 they roll for one full round",
+   "Catch": "Call it before the round starts. Every reroll stands"
+  },
+  "The Zero Key": {
+   "Stamp": "Eyes Only",
+   "Uses": "1 per campaign",
+   "Effect": "Opens any one thing: a vault, a cell, a launch console, a sealed door",
+   "Catch": "It works once in a campaign. Then it's just a key"
   }
  },
  "poison": [

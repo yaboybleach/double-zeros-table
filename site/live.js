@@ -7,6 +7,7 @@ import { AB, SKILL, derive, sign, hurt, parseDice, modes, modeText, unarmed, sho
 import * as MS from './mission.js';
 import * as FX from './files.js';
 import * as CX from './pursuit.js';
+import * as EN from './plans.js';
 import { foeOf, attacks, spend, useUp, condsOf, inTracker, foeActions } from './foes.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
 export const P = { open: false, hid: true, mini: false }, kept = new Map(), repaint = all => { if (all) for (const q of ['#desk', '#board', '#live']) if ($(q)) $(q).was = ''; paint(); }; // kept: half-typed boxes, so news from the table never wipes them
@@ -15,7 +16,7 @@ export const asPlayer = (t, who, boss) => {
   const party = t.party.filter(p => p.owner_id !== boss), own = id => party.some(p => p.id === id && p.owner_id === who);
   return { ...t, sm: false, mission: t.mission && !t.mission.hidden ? { ...t.mission, desk: null, items: t.mission.items.filter(i => !i.hidden) } : null, past: t.past.filter(m => !m.hidden),
     handouts: t.handouts.map(h => ({ ...h, to: h.to.filter(own), readers: h.readers.filter(u => u === who) })).filter(h => !h.hidden && (h.to_all || h.to.length)), whispers: t.whispers.filter(w => own(w.character_id)),
-    chase: t.chase && !t.chase.hidden ? { ...t.chase, runners: t.chase.runners.map(r => (r.character_id ? r : Object.fromEntries(['id', 'side', 'after', 'character_id', 'name', 'gap', 'out', 'car', 'moved'].map(k => [k, r[k]])))) } : null, party, secrets: {}, waiting: [], rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
+    chase: t.chase && !t.chase.hidden ? { ...t.chase, runners: t.chase.runners.map(r => (r.character_id ? r : Object.fromEntries(['id', 'side', 'after', 'character_id', 'name', 'gap', 'out', 'car', 'moved'].map(k => [k, r[k]])))) } : null, party, secrets: {}, waiting: [], setups: [], rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
 };
 const look = l => { l.t = l.raw && S.as ? asPlayer(l.raw, S.who || S.as, me.id) : l.raw; }, viewer_ = () => S.who || S.as || me.id;
 export const table = () => L.raw, poke = () => soon(L, 0);
@@ -23,7 +24,7 @@ export const state = () => L.t, viewer = () => viewer_();
 const order = () => L.t?.order || [], sm = () => !!L.t?.sm, agentHere = () => !!S.d && S.mine && !S.edit; // an agent's own sheet is open, on its page or beside the map
 const mine = () => (agentHere() ? order().find(c => c.character_id === S.id) : null), val = id => $('#' + id)?.value.trim() ?? '', on = id => !!$('#' + id)?.checked;
 export const inFight = () => (mine() ? L.t.fight : null);
-const here = () => (LIVE_TABLE && me && !me.guest ? (S.at === 'camp' ? S.id : S.at === 'map' ? S.map : S.at === 'agent' && !S.edit ? S.cid : null) : null) || null;
+const here = () => (LIVE_TABLE && me && !me.guest ? (S.at === 'camp' || S.at === 'plan' ? S.id : S.at === 'map' ? S.map : S.at === 'agent' && !S.edit ? S.cid : null) : null) || null;
 export const rpc = (fn, a) => ask(db.rpc(fn, a));
 
 /* Staying in touch. Supabase tells us that something changed, and we ask for what we may see. If that line drops, we check every few seconds instead. */
@@ -42,7 +43,7 @@ function refresh(l = L) {
   if (l !== L || !l.cid) return; if (l.busy) return (l.next ??= l.busy.then(() => { l.next = null; return refresh(l); })); // an answer already on its way may be older than what we just did
   return (l.busy = (async () => {
     try {
-      const was = sig(), t = await ask(db.rpc('table_state', { cid: l.cid })); if (l !== L) return; l.raw = t; look(l); l.lost = false;
+      const was = sig(), t = await ask(db.rpc('table_state', { cid: l.cid })); if (l !== L) return; l.raw = t; look(l); l.lost = false; EN.tie(t);
       for (const p of t.party) { const e = document.querySelector(`[data-hp="${p.id}"]`); if (e && p.max_hp) e.textContent = `HP ${p.hp} / ${p.max_hp}, AC ${p.ac}`; }
       if (agentHere() && was !== sig()) once.redraw(); live(); settle(); if (S.at === 'map') { bars(); await sync(); }
     } catch (e) { if (l === L) { l.lost = true; l.why = e.message; paint(); } } finally { l.busy = null; soon(l, document.hidden ? 20000 : l.up && !l.lost ? 45000 : 4000); }
@@ -72,7 +73,7 @@ export function fill(e, h) {
   if (id) { const n = document.getElementById(id); n?.focus({ preventScroll: true }); try { if (typeof sel === 'number') n.setSelectionRange(sel, sel); } catch { /* number boxes */ } }
 }
 function paint() {
-  if (held) { late = true; return; } let e = $('#live'); document.body.classList.toggle('tabled', !!L.cid); if (!L.cid) return e?.remove();
+  if (held) { late = true; return; } let e = $('#live'); const off = !L.cid || S.at === 'plan'; document.body.classList.toggle('tabled', !off); if (off) { e?.remove(); return S.at === 'plan' ? EN.paint() : undefined; }
   if (!e) { e = document.createElement('aside'); e.id = 'live'; e.className = 'idx'; e.setAttribute('aria-label', 'The table'); document.body.append(e); } e.classList.toggle('open', P.open); e.classList.toggle('mini', P.mini); document.body.classList.toggle('mini', P.mini); fill(e, panel()); const k = $('#desk'); if (k && L.t) fill(k, desk()); const q = $('#board'); if (q && L.t) { q.className = L.t.mission ? 'paper dk' : ''; fill(q, MS.board(L.t)); } FX.paintFiles(L.t);
 }
 const wide = () => matchMedia('(min-width:1200px)').matches;
@@ -115,14 +116,14 @@ function blast(r) {
 const last = k => L.t.rolls.filter(r => r.kind === k && r.character_id === S.id).at(-1)?.id;
 const effect = (r, id) => { const f = order().find(c => c.id === id)?.foe; if (!f) return ''; const t = impact(r.dice, r.mod, f); return `<small>${t.kill ? 'A headshot kills a Mook outright' : `${t.dmg} damage${t.bleed ? ` and a 1d${t.bleed} bleed` : ', no bleeding'}${t.name === 'stopped by the vest' ? '. The vest stops the vital hit' : ''}`}${r.dice.hit === 6 && !r.dice.gun ? '. On a decisive blow you can drop them instead' : ''}.</small>`; };
 function panel() {
-  const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() && S.at === 'agent' ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === viewer())) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : hits ? 'You\'re hit. Open to take the damage' : t ? CX.news(t) || FX.news(t) : '';
+  const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() && S.at === 'agent' ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === viewer())) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : sm() && EN.news(t) ? EN.news(t) : hits ? 'You\'re hit. Open to take the damage' : t ? CX.news(t) || FX.news(t) : '';
   const bar = `<button type="button" class="peek" id="b-peek" data-a="lvPeek" aria-expanded="${P.open}">${news ? `<b class="say">${esc(news)}</b>` : n ? `<span>${esc(n.who)}: ${esc(n.label)}</span>${n.total != null ? `<b>${n.total}</b>` : ''}` : '<span>Dice and log</span>'}<span>${P.open ? 'Close' : 'Open'}</span></button>`;
   if (!t) return bar + `<div class="in"><p>${L.lost ? `Can't reach the table. ${esc(L.why || '')}. Trying again` : 'Connecting to the table…'}</p></div>`;
   return bar + `<div class="in"><div class="hd"><h2>The table</h2><small class="${L.lost ? 'bad' : ''}">${L.lost ? 'Connection lost. Trying again' : L.up ? 'Live' : 'Updates every few seconds'}</small>${b('lvPanel', 1, 'Hide', 'txt tuck')}</div>
   ${L.notice ? `<div class="call"><p>${esc(L.notice)}</p>${b('lvOk', 1, 'OK')}</div>` : ''}
   ${calls.map(c => `<div class="call"><p>The Spy Master calls for <b>${esc(c.label)}</b>${c.adv ? ` with ${c.adv > 0 ? 'advantage' : 'disadvantage'}` : ''}${own && c.character_id === S.id ? '' : ` from ${esc(party(c.character_id)?.codename)}`}${c.dc ? `, DC ${c.dc}` : ''}</p>${b('lvCall', c.id, own && (c.character_id === S.id || S.team?.some(a => a.id === c.character_id)) ? 'Roll' : 'Open sheet to roll', 'go')}</div>`).join('')}
   ${c && c.init == null ? `<div class="call"><p>A fight has started</p>${b('rl', 'i', 'Roll initiative', 'go')}</div>` : ''}
-  ${FX.strip(t)}${MS.strip(t, sm())}${sm() && S.at === 'camp' ? '' : CX.view(t, sm())}
+  ${FX.strip(t)}${MS.strip(t, sm())}${sm() && S.at === 'camp' ? '' : EN.strip(t) + CX.view(t, sm())}
   ${t.fight && !(sm() && S.at === 'camp') ? `<div class="turns"><div class="lbl">${t.fight.round ? `Round ${t.fight.round}` : 'Rolling initiative'}</div>${order().map(o => `<div class="${o.acting ? 'now' : ''}${o.is_out ? ' out' : ''}"><span>${o.acting ? '▸ ' : ''}${esc(o.name)}${o.hidden ? ' <small>(hidden)</small>' : ''}</span><span>${o.init ?? '—'}</span></div>`).join('')}</div>` : ''}
   <div class="row">${b('rl', 'free', 'Roll dice')}${FX.button(t)}${t.map && S.at !== 'map' ? b('lvMap', 1, 'Open the map') : ''}${own ? '<small>Or press a boxed number on your sheet. Right-click it for advantage and more. On a phone, hold it.</small>' : ''}</div>
   <div class="log" role="log" tabindex="0" aria-label="Campaign log">${t.rolls.slice().reverse().map(entry).join('') || '<p><small>No rolls yet.</small></p>'}</div></div>`;
@@ -240,11 +241,11 @@ function desk() { return sm() ? `<section class="paper dk d1" aria-label="Missio
 const wait = () => L.t?.waiting || [];
 function fight() {
   const f = L.t.fight, P_ = L.t.party, head = t => `<h2 class="sec">${t}</h2>`;
-  if (!f) return head('Combat') + (P_.length ? `<div class="ticks">${P_.map(p => `<label class="chk"><input type="checkbox" id="in-${p.id}" ${p.owner_id === me.id ? '' : 'checked'}>${esc(p.codename)}</label>`).join('')}</div>` : '<small>No agents yet. You can still run a fight between enemies.</small>') + (wait().length ? `<b>Enemies on the map</b><div class="ticks">${wait().map(t => `<label class="chk"><input type="checkbox" id="wt-${t.id}" checked>${esc(t.name)}</label>`).join('')}</div><small>Anyone you leave out can join later. Those your agents can't see join hidden.</small>` : '') + `<div class="row act">${b('lvFight', 1, 'Start a fight', 'go')}</div>`;
+  if (!f) return head('Combat') + (P_.length ? `<div class="ticks">${P_.map(p => `<label class="chk"><input type="checkbox" id="in-${p.id}" ${p.owner_id === me.id ? '' : 'checked'}>${esc(p.codename)}</label>`).join('')}</div>` : '<small>No agents yet. You can still run a fight between enemies.</small>') + (wait().length ? `<b>Enemies on the map</b><div class="ticks">${wait().map(t => `<label class="chk"><input type="checkbox" id="wt-${t.id}" checked>${esc(t.name)}</label>`).join('')}</div><small>Anyone you leave out can join later. Those your agents can't see join hidden.</small>` : '') + `<div class="row act">${b('lvFight', 1, 'Start a fight', 'go')}${b('plans', '', 'Planned encounters')}</div>` + EN.strip(L.t);
   const l = order(), now = l.find(c => c.acting), todo = l.filter(c => c.init == null).length, B = R.foe[L.add] || null, away = P_.filter(p => !l.some(c => c.character_id === p.id));
   return `<h2 class="sec">${f.round ? `Round ${f.round}` : 'Initiative'} <small>${now ? esc(now.name) + "'s turn" : todo ? `${todo} still to roll` : 'Everyone has rolled'}</small></h2>
   <div class="row act">${b('lvNext', f.round + '|' + (now?.id || ''), f.round ? 'Next turn' : 'Start round 1', 'go')}${f.round ? b('lvRound', f.round + '|' + (now?.id || ''), `End round ${f.round} now`) : ''}${l.some(c => c.foe && c.init == null) ? b('lvInit', 1, 'Roll initiative for enemies') : ''}${b('lvEnd', 1, 'End the fight', 'txt sp')}</div>
-  <div class="cbs">${l.map(row).join('')}</div>
+  ${EN.strip(L.t)}<div class="cbs">${l.map(row).join('')}</div>
   ${away.length ? `<div class="row act"><select id="late" aria-label="Agent to add">${opts(away.map(p => [p.id, p.codename]), '')}</select>${b('lvJoin', 1, 'Add agent')}</div>` : ''}
   ${wait().length ? `<div class="row act"><select id="late-e" aria-label="Enemy on the map to add">${opts([...(wait().length > 1 ? [['all', `All ${wait().length} on the map`]] : []), ...wait().map(t => [t.id, t.name])], '')}</select>${b('lvWait', 1, 'Add from map')}</div>` : ''}
   <form data-f="foe" class="add"><label class="f"><span>Add an enemy</span><select id="add-b">${opts([['', 'Someone new'], ...Object.entries(R.foe).map(([n, o]) => [n, `${n}, ${o.tier}`])], L.add || '')}</select></label><label class="f"><span>Name</span><input id="add-n" maxlength="50" required value="${esc(L.add || '')}"></label>
@@ -268,7 +269,7 @@ function calling() {
 /* Actions. app.js runs these with the rest, so a failed one shows its message. */
 const upd = (t, v, id, k = 'id') => act(() => ask(db.from(t).update(v).eq(k, id))), turnOf = (x, end) => { const [r, t] = x.split('|'); return act(() => rpc('next_turn', { cid: L.cid, at_round: +r, at_turn: t || null, skip_to_end: !!end })); };
 export const actions = {
-  ...MS.actions, ...FX.actions, ...CX.actions, ...foeActions,
+  ...MS.actions, ...FX.actions, ...CX.actions, ...foeActions, ...EN.planActions,
   lvMap: () => go('#m=' + L.cid),
   rl: open, rm: chose, f_roll: send, lvNo: shut, lvPeek: () => { if (wide()) tuck(false); else { P.open = !P.open; paint(); } }, lvPanel: () => tuck(true), lvOk: () => { L.notice = ''; paint(); },
   lvCall: async x => { const c = L.t.calls.find(c => c.id === x); if (agentHere() && S.at === 'map' && c.character_id !== S.id && S.team?.some(a => a.id === c.character_id)) await swap(c.character_id); if (agentHere() && c.character_id === S.id) return open('c:' + x); want = x; P.open = false; go('#a=' + c.character_id); },

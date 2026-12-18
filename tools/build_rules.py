@@ -96,6 +96,8 @@ for f,tier in TIER.items():
             'about':intro(b) or intro(top),'gear':md(line),'traits':sec.get('Traits',[]),'acts':sec.get('Actions',[]),'reacts':sec.get('Reactions',[]),'alert':alert(b) or alert(top),**({'note':note} if note else {})}
 rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r['Changes'],'use':r['Use for']} for t in rub for r in t if 'Variant' in r}
 I['ftier']={r['Tier']:{'breaks':r['Breaks when'],'down':r['Silent Takedown']} for t in rub for r in t if 'Breaks when' in r}
+I['cost']={r['Enemy']:int(r['Cost']) for t in rub for r in t if 'Cost' in r and 'Enemy' in r}
+bud=next(t for t in rub if 'Threat level' in t[0])[0]; I['perAgent']=[int(bud[k]) for k in ('Low','Medium','High','Extreme')]
 json.dump(I,open(sys.argv[2],'w'),ensure_ascii=False,indent=1)
 foes=sys.argv[2].replace('rules.json','foes.json'); assert foes!=sys.argv[2]
 json.dump(FOE,open(foes,'w'),ensure_ascii=False,indent=1)

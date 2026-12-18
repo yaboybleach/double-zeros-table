@@ -52,16 +52,17 @@ function body(f, live, tracker) {
   ${live ? `<div class="cnds1">${conds.map(c => `<div class="cnd"><p><b>${c}.</b> ${R.cond[c]}</p>${b('fbCond', `${id}|${c}`, 'Clear')}</div>`).join('')}<select id="fc-${id}" data-fb="cond|${id}" aria-label="Add a condition">${opts([['', 'Add a condition…'], ...Object.keys(R.cond).filter(c => !conds.includes(c) && !/^(Bleeding|Downed|Exhausted)$/.test(c)).map(c => [c, c])], '')}</select></div>` : ''}
   ${s.B?.gear || st.armor || s.v.includes('Lookout') ? `<p class="gr1"><b>Gear:</b> ${[s.B.gear.replace(/\.$/, ''), st.armor && `${st.armor} (variant)`, s.v.includes('Lookout') && 'radio'].filter(Boolean).join(', ')}.</p>` : ''}
   ${rogue && live ? training(st, id) : ''}
-  ${sec('Attacks', s.w.map((w, i) => weapon(w, i, id, live)).join('') || (rogue ? `<p>${live ? 'Choose their weapons above.' : 'You choose their skillset and weapons after placing them.'}</p>` : live ? `<div class="row">${b('rl', 'fa:' + id, `Attack ${sign(f.atk)}`)}${b('rl', 'fd:' + id, 'Damage', 'txt')}</div>` : ''))}
+  ${sec('Attacks', s.w.map((w, i) => weapon(w, i, id, live)).join('') || (rogue ? `<p>${live ? 'Choose their weapons above.' : 'No weapons chosen yet.'}</p>` : live ? `<div class="row">${b('rl', 'fa:' + id, `Attack ${sign(f.atk)}`)}${b('rl', 'fd:' + id, 'Damage', 'txt')}</div>` : ''))}
   ${sec('Traits', s.traits.map(a => ability(a, id, s, live)).join(''))}${sec('Actions', s.acts.map(a => ability(a, id, s, live)).join(''))}${sec('Reactions', s.reacts.map(a => ability(a, id, s, live)).join(''))}
   ${s.B ? `<h3>Alert</h3><p>${s.B.alert}</p>` : ''}<h3>Breaking</h3><p>${s.breaks}.</p>${live && s.brk ? `<div class="row">${b('rl', `fs:${id}|break`, `Roll their WIS save ${sign(s.saves.WIS)}`)}</div>` : ''}${s.quiet === 'Works normally' || !s.B ? '' : `<p><b>Silent Takedown:</b> ${s.quiet[0].toLowerCase() + s.quiet.slice(1)}.</p>`}${s.B?.note ? `<p><i>${s.B.note}</i></p>` : ''}${live && !tracker ? about : ''}
   ${live && !tracker ? `${b('fbMore', id, more ? 'Hide the numbers' : 'Change the numbers', 'txt', `aria-expanded="${!!more}"`)}${more ? `<div class="row nums">${[['hp', 'HP', live.hp, 0, 999], ['ac', 'AC', f.ac, 0, 40], ['atk', 'Attack', f.atk, -10, 30]].map(([k, t, v, lo, hi]) => `<label>${t} <input id="fn-${k}${id}" data-fb="${k}|${id}" type="number" inputmode="numeric" min="${lo}" max="${hi}" value="${v}"></label>`).join('')}</div><input id="fn-note${id}" data-fb="note|${id}" maxlength="300" value="${esc(live.note)}" placeholder="Note to yourself" aria-label="Note about ${esc(live.name)}">` : ''}` : ''}`;
 }
 // A rogue agent has one skillset's features up to CL3, one specialization, and weapons like an agent's.
-function training(st, id) {
-  const C = R.cls[st.sk], sel = (k, l, v, t) => `<label><span>${t}</span><select id="fr-${k}${id}" data-fb="${k}|${id}">${opts(l, v)}</select></label>`, f = C ? [...C.core.filter(([l]) => l <= 3).map(q => q[1]), ...(C.specs.includes(st.spec) ? [st.spec] : [])] : [];
+export function training(st, id, at = 'fb') {
+  const C = R.cls[st.sk], sel = (k, l, v, t) => `<label><span>${t}</span><select id="fr-${k}${id}" data-${at}="${k}|${id}">${opts(l, v)}</select></label>`, f = C ? [...C.core.filter(([l]) => l <= 3).map(q => q[1]), ...(C.specs.includes(st.spec) ? [st.spec] : [])] : [];
   return `<h3>Training</h3><div class="trn">${sel('sk', [['', 'Choose a skillset…'], ...SKILLSETS.map(n => [n, n])], st.sk || '', 'Skillset')}${C ? sel('spec', [['', 'Choose one…'], ...C.specs.map(n => [n, n])], st.spec || '', 'Specialization') : ''}${[0, 1, 2].map(i => sel('arm' + i, [['', i ? 'None' : 'Choose a weapon…'], ...Object.keys(R.weapon).map(n => [n, n])], st.arms?.[i] || '', i ? `Weapon ${i + 1}` : 'Weapon')).join('')}</div>${f.map(n => `<div class="ab1"><p><b>${n}.</b> ${C.f[n]}</p></div>`).join('')}`;
 }
+export const page = f => body(f); // the block on its own, with nothing to press
 export const inTracker = id => { const q = foeOf(id); return q ? `<div class="blk">${body(q.f, q, true)}</div>` : ''; };
 const kind = (f, s, n) => [s.v.join(', '), f.block === n ? '' : f.block || 'No stat block', s.tier].filter(Boolean).join(' · ');
 
@@ -86,6 +87,7 @@ function catalogue(M) {
   ${give ? b('fbGiven', 1, `Give it to ${esc(give.name)}`, 'go') : `<label class="lb1">Name players see <input id="fa-name" maxlength="50" value="${esc(U.name || n)}"></label><div class="row"><label class="chk"><input type="checkbox" id="fa-hide" ${U.hide ? 'checked' : ''}>Place hidden</label>${b('fbPlace', 1, 'Place on the map', 'go sp')}</div>`}`}</div><div class="bd blk">${body(f)}</div>`;
 }
 export const doneplacing = () => { if (!wide()) U.list = false; };
+export const closeList = () => quit();
 const quit = () => { U.list = false; U.pick = ''; U.v = []; U.name = ''; U.hide = false; U.give = null; for (const k of ['fa-name', 'fa-hide']) kept.delete(k); };
 
 export const foeActions = {

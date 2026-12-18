@@ -205,3 +205,27 @@ export function foeStats(R, f) {
   return { B, st, v, tier, saves, per: n(B?.per) + (has('Veteran') ? 2 : 0) + (has('Lookout') ? 3 : 0), w, breaks: R.ftier[brk].breaks, brk: /Never/.test(R.ftier[brk].breaks) ? 0 : 12, quiet: R.ftier[tier].down,
     traits: [...(B?.traits || []), ...big].map(lift), acts: (B?.acts || []).map(lift), reacts: (B?.reacts || []).map(lift) };
 }
+
+/* Planned encounters */
+export const ARRIVE = { start: 'At the start', round: 'At round', alarm: 'When the alarm reaches', call: 'When I say so' };
+// What one enemy costs, from the Enemy Rubric. A Bulky Thug is already a variant.
+export function costOf(R, block, v = []) {
+  const B = R.foe[block], odd = v.length > 0 || block === 'Bulky Thug'; if (!B) return 0; if (B.tier === 'Elite' || B.tier === 'Named') return R.cost[B.tier];
+  return B.tier === 'Mook' ? R.cost[odd ? 'Mook with a variant' : 'Mook'] : odd || B.w.some(w => /machine gun|launcher/.test(R.weapon[w[3]?.k]?.Class)) ? R.cost[Object.keys(R.cost).find(k => /^Professional with a variant/.test(k))] : R.cost.Professional;
+}
+// Accepts anything that was ever saved and returns a complete, safe plan.
+export function cleanPlan(x, R) {
+  const o = v => (v && typeof v === 'object' ? v : {}), list = v => (Array.isArray(v) ? v : []); x = o(x);
+  const groups = list(x.groups).slice(0, 12).map((g, i) => { g = o(g); const k = g.when in ARRIVE ? g.when : i ? 'call' : 'start'; return { id: str(g.id, 12) || 'g' + i, name: str(g.name, 60), when: k, n: k === 'alarm' ? num(g.n, 1, 3, 2) : num(g.n, 1, 99, 3),
+    foes: list(g.foes).filter(f => R.foe[f?.block]).slice(0, 20).map((f, j) => ({ id: str(f.id, 12) || `f${i}-${j}`, block: f.block, name: str(f.name, 50), q: num(f.q, 1, 12, 1), v: arr(f.v).filter(v => VARIANTS.includes(v) && !(v === 'Bulky' && f.block === 'Bulky Thug')).slice(0, 2), armor: R.armor[f.armor] && f.armor !== 'Riot shield' ? f.armor : 'Kevlar vest', hidden: !!f.hidden, ...(f.block === 'Rogue Agent' ? { state: { sk: R.cls[f.state?.sk] ? f.state.sk : '', spec: str(f.state?.spec, 60), arms: [0, 1, 2].map(i => (R.weapon[f.state?.arms?.[i]] ? f.state.arms[i] : '')) } } : {}) })) }; });
+  return { groups: groups.length ? groups : [{ id: 'g0', name: '', when: 'start', n: 1, foes: [] }], notes: Object.fromEntries(['setup', 'tactics', 'ends', 'loot'].map(k => [k, str(o(x.notes)[k], 2000)])) };
+}
+export const groupCost = (R, g) => g.foes.reduce((a, f) => a + f.q * costOf(R, f.block, f.v), 0), heads = g => g.foes.reduce((a, f) => a + f.q, 0);
+// The budget for this team, what's spent, and which threat level the whole thing really plays like.
+export function weigh(R, plan, threat, agents) {
+  const start = plan.groups.filter(g => g.when === 'start').reduce((a, g) => a + groupCost(R, g), 0), all = plan.groups.reduce((a, g) => a + groupCost(R, g), 0), i = R.perAgent.findIndex(p => all <= p * agents);
+  return { start, later: all - start, all, budget: R.perAgent[threat] * agents, like: all ? (i < 0 ? 4 : i) : -1 };
+}
+// What the enemy needs to go into a fight or onto a map.
+export const readyFoe = (R, f) => { const q = buildFoe(R, f.block, { v: f.v, armor: f.armor }); if (f.state) Object.assign(q.state, f.state); return q; };
+export const due = (g, round, alarm) => (g.when === 'round' ? round >= g.n : g.when === 'alarm' ? alarm >= g.n : g.when === 'start');

@@ -1692,5 +1692,19 @@
    "breaks": "Never",
    "down": "Can't be taken down silently"
   }
- }
+ },
+ "cost": {
+  "Mook": 1,
+  "Mook with a variant": 2,
+  "Professional": 2,
+  "Professional with a variant, or a Mercenary with a machine gun or launcher": 3,
+  "Elite": 4,
+  "Named": 8
+ },
+ "perAgent": [
+  2,
+  3,
+  4,
+  6
+ ]
 }

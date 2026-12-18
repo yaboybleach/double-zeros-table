@@ -975,6 +975,7 @@
    "Tier": "Light",
    "Armor": "Light",
    "Weapons": "2",
+   "Melee weapons": "1",
    "Spare mags": "2",
    "Gadgets": "3",
    "Special gear": "2"
@@ -983,6 +984,7 @@
    "Tier": "Medium",
    "Armor": "Up to medium",
    "Weapons": "3",
+   "Melee weapons": "2",
    "Spare mags": "4",
    "Gadgets": "4",
    "Special gear": "2"
@@ -991,6 +993,7 @@
    "Tier": "Heavy",
    "Armor": "Up to heavy",
    "Weapons": "3, plus a shield",
+   "Melee weapons": "3",
    "Spare mags": "6",
    "Gadgets": "5",
    "Special gear": "3"

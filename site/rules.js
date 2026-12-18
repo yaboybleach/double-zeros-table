@@ -13,7 +13,9 @@ const CLS = {
 };
 export const SKILLSETS = Object.keys(CLS), TIERS = ['Light', 'Medium', 'Heavy'];
 export const VARIANT = { 'Low Profile': ['Light', {}], 'Black Tie': ['Light', { w: -1, s: 1 }], 'Stealth Suit': ['Light', { g: 1 }], Tactical: ['Medium', {}], Overcoat: ['Medium', { w: -1 }], Recon: ['Medium', { g: -1, m: 2 }], Assault: ['Heavy', {}], Breacher: ['Heavy', { m: -2, g: 1 }] };
-const BASE = { Light: { w: 2, m: 2, g: 3, s: 2 }, Medium: { w: 3, m: 4, g: 4, s: 2 }, Heavy: { w: 3, m: 6, g: 5, s: 3 } };
+// w: weapons, k: melee weapons, m: spare mags, g: gadgets, s: special gear
+const isMelee = w => /^(Knife|Garrote|Improvised)/.test(w.Class);
+const BASE = { Light: { w: 2, k: 1, m: 2, g: 3, s: 2 }, Medium: { w: 3, k: 2, m: 4, g: 4, s: 2 }, Heavy: { w: 3, k: 3, m: 6, g: 5, s: 3 } };
 export const mod = s => Math.floor((s - 10) / 2), sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
 const num = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(b, Math.max(a, Math.round(+v))) : d);
 const arr = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : []), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -89,8 +91,8 @@ export function derive(d, R) {
   if (d.variant === 'Overcoat' && at === 1 && d.armor !== 'Tactical vest') problems.push('An Overcoat only hides the Tactical vest or light armor');
   let ac = 10 + m[1]; if (armored) { const x = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); ac = +x[1] + (x[2] ? Math.min(m[1], x[3] ? +x[3] : 99) : 0); } if (d.shield && K.tier === 2) ac += 2;
   const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, ...(launcher(w) ? { rounds: ms.map(t => R.round[t]), dc: 8 + m[i] + (p ? pb : 0) } : {}), modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
-  const slots = weapons.length + (d.shield && tier !== 'Heavy' ? 1 : 0);
-  if (slots > caps.w) problems.push(`${slots} weapons, but this loadout holds ${caps.w}`); if (d.gadgets.length > caps.g) problems.push(`${d.gadgets.length} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
+  const blades = weapons.filter(x => isMelee(x.w)).length, melee = Math.min(blades, caps.k), slots = weapons.length - melee + (d.shield && tier !== 'Heavy' ? 1 : 0); // melee weapons fill their own slots first
+  if (slots > caps.w) problems.push(`${slots} weapon slots needed, but this loadout has ${caps.w}${blades > caps.k ? `, plus ${caps.k} for melee` : ''}`); if (d.gadgets.length > caps.g) problems.push(`${d.gadgets.length} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
   if (['Low Profile', 'Overcoat', 'Black Tie'].includes(d.variant)) weapons.filter(x => !/Concealable/.test(x.w.Properties)).forEach(x => problems.push(`The ${x.n} can't be concealed in ${d.variant}`));
   weapons.filter(x => !x.prof).forEach(x => problems.push(`Not proficient with the ${x.n}`));
   const cost = o => parseInt(o?.Cost, 10) || 0, team = n => /per team/.test(R.special[n].Cost);
@@ -102,7 +104,7 @@ export function derive(d, R) {
 
   const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), sp = 2 + Math.floor((d.cl - 1) / 2), hp = Math.max(0, max - d.state.hurt);
   const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(ac, d.state.down), conds = new Set(); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed'); if (d.state.exh) conds.add('Exhausted'); if (d.state.exh > 3) conds.add('Unconscious'); for (const c of d.state.conds) conds.add(c);
-  return { bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
+  return { bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, melee, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
 }
 // Damage comes off temporary HP, then HP. Once an agent is downed it eats into their downed HP instead.
 export function hurt(d, n, R) {

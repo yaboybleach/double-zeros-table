@@ -85,3 +85,11 @@ test('launchers pick a round, spend one at a time and load their own way', () =>
   for (const [n, q] of Object.entries(R.weapon)) if (/launcher/.test(q.Class)) for (const t of q.Modes.split(', ')) { assert.ok(R.round[t]['Fired by'].includes(n), n + ' ' + t); if (R.round[t].Damage !== '—' && t === q.Modes.split(', ')[0]) assert.equal(R.round[t].Damage, q.Damage); }
   recover(d, true); assert.equal(w('AT4').left, 1);
 });
+
+test('melee weapons have their own slots', () => {
+  const K = ['Throwing knives (3)', 'Brass knuckles', 'Printed knife', 'Garrote'], at = (variant, weapons, o = {}) => { const x = mk({ skillset: 'Bruiser', variant, weapons, ...o })[1]; return [x.slots, x.melee, x.problems.some(p => /weapon slots/.test(p))]; };
+  assert.deepEqual(['Light', 'Medium', 'Heavy'].map(t => R.tier[t]['Melee weapons']), ['1', '2', '3']);
+  assert.deepEqual(at('Low Profile', ['MP5', 'Glock 17', K[0]]), [2, 1, false]); assert.deepEqual(at('Low Profile', ['MP5', 'Glock 17', K[0], K[1]]), [3, 1, true]); assert.deepEqual(at('Low Profile', ['MP5', K[0], K[1]]), [2, 1, false]);
+  assert.deepEqual(at('Black Tie', ['Glock 17', K[2]]), [1, 1, false]); assert.deepEqual(at('Tactical', ['MP5', 'Glock 17', 'M4', K[0], K[1]]), [3, 2, false]); assert.deepEqual(at('Overcoat', ['MP5', 'Glock 17', K[0], K[1]]), [2, 2, false]);
+  assert.deepEqual(at('Assault', ['MP5', 'Glock 17', 'M4', K[0], K[1], K[2]], { shield: true }), [3, 3, false]); assert.deepEqual(at('Assault', ['MP5', 'Glock 17', 'M4', ...K]), [4, 3, true]);
+});

@@ -8,7 +8,7 @@ import * as MS from './mission.js';
 import * as FX from './files.js';
 import * as CX from './pursuit.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
-export const P = { open: false, hid: true }, kept = new Map(), repaint = all => { if (all) for (const q of ['#desk', '#board', '#live']) if ($(q)) $(q).was = ''; paint(); }; // kept: half-typed boxes, so news from the table never wipes them
+export const P = { open: false, hid: true, mini: false }, kept = new Map(), repaint = all => { if (all) for (const q of ['#desk', '#board', '#live']) if ($(q)) $(q).was = ''; paint(); }; // kept: half-typed boxes, so news from the table never wipes them
 // What a player's browser would get, worked out from the Spy Master's copy. It mirrors the row level security rules, and the browser tests compare the two. Anything new that players can see (a map, say) belongs here too.
 export const asPlayer = (t, who, boss) => {
   const party = t.party.filter(p => p.owner_id !== boss), own = id => party.some(p => p.id === id && p.owner_id === who);
@@ -27,9 +27,9 @@ export const rpc = (fn, a) => ask(db.rpc(fn, a));
 
 /* Staying in touch. Supabase tells us that something changed, and we ask for what we may see. If that line drops, we check every few seconds instead. */
 export function live() {
-  const cid = here(); if (cid !== L.cid) { if (L.ch) db.removeChannel(L.ch); clearTimeout(L.timer); kept.clear(); $('#roll')?.close(); L = { cid, open: {} }; if (cid) connect(L); } else if (cid && L.at_ !== S.at) soon(L, 0); // a new screen starts with fresh news
+  const cid = here(); if (cid !== L.cid) { if (L.ch) db.removeChannel(L.ch); clearTimeout(L.timer); kept.clear(); shut(); L = { cid, open: {} }; if (cid) connect(L); } else if (cid && L.at_ !== S.at) soon(L, 0); // a new screen starts with fresh news
   L.at_ = S.at;
-  if (want && S.at === 'agent' && L.t) { const w = want; want = null; if (L.t.calls.some(c => c.id === w && c.character_id === S.id)) setTimeout(() => open('c:' + w)); }
+  if (want && S.at === 'agent' && L.t) { const w = want; want = null; if (L.t.calls.some(c => c.id === w && c.character_id === S.id)) setTimeout(() => open('c:' + w)?.catch?.(e => toast(e.message))); }
   look(L); paint();
 }
 function connect(l) {
@@ -72,8 +72,11 @@ export function fill(e, h) {
 }
 function paint() {
   if (held) { late = true; return; } let e = $('#live'); document.body.classList.toggle('tabled', !!L.cid); if (!L.cid) return e?.remove();
-  if (!e) { e = document.createElement('aside'); e.id = 'live'; e.className = 'idx'; e.setAttribute('aria-label', 'The table'); document.body.append(e); } e.classList.toggle('open', P.open); fill(e, panel()); const k = $('#desk'); if (k && L.t) fill(k, desk()); const q = $('#board'); if (q && L.t) { q.className = L.t.mission ? 'paper dk' : ''; fill(q, MS.board(L.t)); } FX.paintFiles(L.t);
+  if (!e) { e = document.createElement('aside'); e.id = 'live'; e.className = 'idx'; e.setAttribute('aria-label', 'The table'); document.body.append(e); } e.classList.toggle('open', P.open); e.classList.toggle('mini', P.mini); document.body.classList.toggle('mini', P.mini); fill(e, panel()); const k = $('#desk'); if (k && L.t) fill(k, desk()); const q = $('#board'); if (q && L.t) { q.className = L.t.mission ? 'paper dk' : ''; fill(q, MS.board(L.t)); } FX.paintFiles(L.t);
 }
+const wide = () => matchMedia('(min-width:1200px)').matches;
+function tuck(v) { P.mini = v; P.open = false; try { localStorage.setItem('dz-log', v ? 'hidden' : ''); } catch { /* storage is blocked */ } paint(); $(v ? '#b-peek' : '#b-lvPanel-1')?.focus({ preventScroll: true }); }
+try { P.mini = localStorage.getItem('dz-log') === 'hidden'; } catch { /* storage is blocked */ }
 const num = (id, v, label, x = '') => `<input id="${id}" type="number" inputmode="numeric" value="${v ?? ''}" aria-label="${esc(label)}" ${x}>`;
 const name = id => order().find(c => c.id === id)?.name, party = id => L.t.party.find(p => p.id === id);
 
@@ -96,7 +99,7 @@ function entry(r) {
     if (r.secret) x += `<div class="row">${b('lvSend', r.id, 'Send to log')}</div>`;
   } else {
     if (r.ruling || r.dc) x += `<div class="vs">${r.ruling ? `<b class="say">${esc(r.ruling)}</b>` : ''}${r.dc ? `<small>DC ${r.dc}</small>` : ''}</div>`;
-    if (own && atk && r.ruling !== 'Miss' && r.dice.key && r.id === last('attack')) x += `<div class="row">${b('lvDmg', r.id, 'Roll damage')}</div>`;
+    if (own && atk && r.ruling !== 'Miss' && r.dice.key && r.id === last('attack')) x += `<div class="row">${b('lvDmg', r.id, 'Roll damage and impact')}</div>`;
   }
   if (blastOf(r)) { x += blast(r); if (agentHere()) x += S.d.state.took.includes(r.id) ? '<div class="vs"><small>On your sheet</small></div>' : r.id === L.t.rolls.filter(blastOf).at(-1)?.id ? `<div class="row"><small>Caught in it?</small>${b('lvCaught', r.id + '|full', `Failed: take ${r.total}`)}${b('lvCaught', r.id + '|half', `Passed: take ${half(r.total)}`)}</div>` : ''; }
   if (dmg && me_ && r.target_id === me_.id) x += S.d.state.took.includes(r.id) ? '<div class="vs"><small>On your sheet</small></div>' : `<div class="row">${b('lvTake', r.id, `Take ${impact(r.dice, r.mod, { vest: hasVest(S.d) }).dmg} damage`, 'go')}</div>`;
@@ -114,24 +117,24 @@ function panel() {
   const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === viewer())) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : hits ? 'You\'re hit. Open to take the damage' : t ? CX.news(t) || FX.news(t) : '';
   const bar = `<button type="button" class="peek" id="b-peek" data-a="lvPeek" aria-expanded="${P.open}">${news ? `<b class="say">${esc(news)}</b>` : n ? `<span>${esc(n.who)}: ${esc(n.label)}</span>${n.total != null ? `<b>${n.total}</b>` : ''}` : '<span>Dice and log</span>'}<span>${P.open ? 'Close' : 'Open'}</span></button>`;
   if (!t) return bar + `<div class="in"><p>${L.lost ? `Can't reach the table. ${esc(L.why || '')}. Trying again` : 'Connecting to the table…'}</p></div>`;
-  return bar + `<div class="in"><div class="hd"><h2>The table</h2><small class="${L.lost ? 'bad' : ''}">${L.lost ? 'Connection lost. Trying again' : L.up ? 'Live' : 'Updates every few seconds'}</small></div>
+  return bar + `<div class="in"><div class="hd"><h2>The table</h2><small class="${L.lost ? 'bad' : ''}">${L.lost ? 'Connection lost. Trying again' : L.up ? 'Live' : 'Updates every few seconds'}</small>${b('lvPanel', 1, 'Hide', 'txt tuck')}</div>
   ${L.notice ? `<div class="call"><p>${esc(L.notice)}</p>${b('lvOk', 1, 'OK')}</div>` : ''}
   ${calls.map(c => `<div class="call"><p>The Spy Master calls for <b>${esc(c.label)}</b>${c.adv ? ` with ${c.adv > 0 ? 'advantage' : 'disadvantage'}` : ''}${own ? '' : ` from ${esc(party(c.character_id)?.codename)}`}${c.dc ? `, DC ${c.dc}` : ''}</p>${b('lvCall', c.id, own ? 'Roll' : 'Open sheet to roll', 'go')}</div>`).join('')}
   ${c && c.init == null ? `<div class="call"><p>A fight has started</p>${b('rl', 'i', 'Roll initiative', 'go')}</div>` : ''}
   ${FX.strip(t)}${MS.strip(t, sm())}${sm() && S.at === 'camp' ? '' : CX.view(t, sm())}
   ${t.fight && !(sm() && S.at === 'camp') ? `<div class="turns"><div class="lbl">${t.fight.round ? `Round ${t.fight.round}` : 'Rolling initiative'}</div>${order().map(o => `<div class="${o.acting ? 'now' : ''}${o.is_out ? ' out' : ''}"><span>${o.acting ? '▸ ' : ''}${esc(o.name)}${o.hidden ? ' <small>(hidden)</small>' : ''}</span><span>${o.init ?? '—'}</span></div>`).join('')}</div>` : ''}
-  <div class="row">${b('rl', 'free', 'Roll dice')}${FX.button(t)}${t.map && S.at !== 'map' ? b('lvMap', 1, 'Open the map') : ''}${own ? '<small>Or press a boxed number on your sheet.</small>' : ''}</div>
+  <div class="row">${b('rl', 'free', 'Roll dice')}${FX.button(t)}${t.map && S.at !== 'map' ? b('lvMap', 1, 'Open the map') : ''}${own ? '<small>Or press a boxed number on your sheet. Right-click it for advantage and more. On a phone, hold it.</small>' : ''}</div>
   <div class="log" role="log" tabindex="0" aria-label="Campaign log">${t.rolls.slice().reverse().map(entry).join('') || '<p><small>No rolls yet.</small></p>'}</div></div>`;
 }
 
 /* Rolling: one card for every kind of roll */
 function open(key) {
-  const [k, ...rest] = key.split(':'), a = rest.join(':'), own = agentHere(), x = own ? derive(S.d, R) : null, s = own ? S.d.state : null, t = L.t; if (!t) return toast('Still connecting to the table');
+  const [k, ...rest] = key.split(':'), a = rest.join(':'), own = agentHere(), x = own ? derive(S.d, R) : null, s = own ? S.d.state : null, t = L.t; if (!t) return toast('Still connecting to the table'); if (D?.wait || (!spot && key === tap.key && Date.now() - tap.at < 500)) return; tap = { key, at: Date.now() }; shut();
   const base = { adv: 0, extra: 0, typed: '', target: '', parts: [], who: own ? { agent: S.id } : {}, d20: true, mi: 0, impact: 'roll', crit: false, hide: false, stage: 'ask' }, pb = n => (n ? [['proficiency', n]] : []);
   if (k === 'free') D = { ...base, kind: 'dice', label: 'Dice', d20: false, text: '1d20' };
-  else if (k === 'fa' || k === 'fd') { const f = order().find(c => c.id === a), w = (R.foe[f.foe.block]?.w || []).filter(q => k === 'fd' || q[2] !== 'blast'); D = { ...base, who: { foe: a }, name: f.name, hide: P.hid, foe: f.foe, kind: k === 'fa' ? 'attack' : 'damage', d20: k === 'fa', key: a, label: k === 'fa' ? 'attack' : 'damage', parts: k === 'fa' ? [['attack', f.foe.atk]] : [], modes: [...w.flatMap(([n, q, c]) => (c === 'blast' ? R.weapon[n].Modes.split(', ').filter(t => parseDice(R.round[t].Damage)).map(t => ({ t: `${n}, ${t.toLowerCase()}`, ...parseDice(R.round[t].Damage), blast: t })) : [[n, q, c]])).map(x => (x.blast ? x : (([n, q, c]) => ({ t: n, ...parseDice(q), gun: c === 'gun', cuts: c === 'blade', best: R.weapon[n]?.Modes === 'Full' }))(x))), { t: 'Something else', other: true, gun: true }], text: '1d6+1' }; D.target = L.aim?.[a] || ''; }
+  else if (k === 'fa' || k === 'fd') { const f = order().find(c => c.id === a), w = (R.foe[f.foe.block]?.w || []).filter(q => k === 'fd' || q[2] !== 'blast'); D = { ...base, who: { foe: a }, name: f.name, hide: P.hid, foe: f.foe, kind: k === 'fa' ? 'attack' : 'damage', d20: k === 'fa', key: a, label: k === 'fa' ? 'attack' : 'damage', parts: k === 'fa' ? [['attack', f.foe.atk]] : [], modes: [...w.flatMap(([n, q, c]) => (c === 'blast' ? R.weapon[n].Modes.split(', ').filter(t => parseDice(R.round[t].Damage)).map(t => ({ t: `${n}, ${t.toLowerCase()}`, ...parseDice(R.round[t].Damage), blast: t })) : [[n, q, c]])).map(x => (x.blast ? x : (([n, q, c]) => ({ t: n, ...parseDice(q), gun: c === 'gun', cuts: c === 'blade', best: R.weapon[n]?.Modes === 'Full' }))(x))), { t: 'Something else', other: true, gun: true }], text: '1d6+1' }; D.target = L.aim?.[a] || ''; D.mi = Math.max(0, D.modes.findIndex(q => q.t === L.arm?.[a])); }
   else if (!own) return;
-  else if (k === 'w' || k === 'd') { const w = a === 'Unarmed strike' ? unarmed(S.d, x, R) : x.weapons.find(w => w.n === a); if (!w) return; const m = modes(w, S.d); if (w.rounds) { const q = m.find(q => q.t === w.mode); if (!q.dice.length) return toast(`${q.t} rounds do no damage`); D = { ...base, kind: 'dice', d20: false, text: modeText(q), blast: q.t, label: `${a}, ${q.t.toLowerCase()} blast, DC ${w.dc}` }; return show(); } const gun = w.mag > 0; if (gun && k === 'w' && !w.left) return toast(`The ${a} is empty. Reload first`); const want_ = k === 'd' && L.shot?.n === a ? L.shot.mode : w.mode, mi = Math.max(0, m.findIndex(q => q.t === want_)); D = { ...base, kind: k === 'w' ? 'attack' : 'damage', d20: k === 'w', key: a, label: a + (k === 'w' ? ' attack' : ' damage'), parts: k === 'w' ? [[w.stat, w.mod], ...pb(w.hit - w.mod)] : [], modes: m, stat: w.stat, hint: w.w.Properties, target: L.aim?.me || '', mi, adv: k === 'w' ? m[mi]?.adv || 0 : 0, gun: gun && k === 'w' ? a : null, left: w.left }; }
+  else if (k === 'w' || k === 'd') { const w = a === 'Unarmed strike' ? unarmed(S.d, x, R) : x.weapons.find(w => w.n === a); if (!w) return; const m = modes(w, S.d); if (w.rounds) { const q = m.find(q => q.t === w.mode); if (!q.dice.length) return toast(`${q.t} rounds do no damage`); D = { ...base, kind: 'dice', d20: false, text: modeText(q), blast: q.t, label: `${a}, ${q.t.toLowerCase()} blast, DC ${w.dc}` }; return launch(); } const gun = w.mag > 0; if (gun && k === 'w' && !w.left) return toast(`The ${a} is empty. Reload first`); const want_ = k === 'd' && L.shot?.n === a ? L.shot.mode : w.mode, mi = Math.max(0, m.findIndex(q => q.t === want_)); D = { ...base, kind: k === 'w' ? 'attack' : 'damage', d20: k === 'w', key: a, label: a + (k === 'w' ? ' attack' : ' damage'), parts: k === 'w' ? [[w.stat, w.mod], ...pb(w.hit - w.mod)] : [], modes: m, stat: w.stat, hint: w.w.Properties, target: L.aim?.me || '', mi, adv: k === 'w' ? m[mi]?.adv || 0 : 0, gun: gun && k === 'w' ? a : null, left: w.left }; }
   else {
     let kind = 'check', label, parts, call, adv = 0, what = k === 's' ? 'skill:' + a : k === 'v' ? 'save:' + AB[a] : ''; if (k === 'c') { call = t.calls.find(c => c.id === a && !c.roll_id); if (!call) return; what = call.what; adv = call.adv; }
     const [wk, wn] = [what.split(':')[0], what.split(':').slice(1).join(':')];
@@ -142,15 +145,47 @@ function open(key) {
   if (s?.exh && s.exh < 4 && D.d20) D.parts.push([`Exhausted level ${s.exh}`, -2 * s.exh]);
   if (own && D.d20) D.conds = [...x.conds].filter(c => c !== 'Exhausted' && /dvantage|fail/.test(R.cond[c]));
   if (D.kind === 'damage' && own) { const r = t.rolls.filter(r => r.kind === 'attack' && r.character_id === S.id).at(-1); D.crit = r?.dice.key === D.key && r.dice.sum === 20; }
-  show();
+  return launch();
 }
 // Rolls something that isn't on the sheet in front of you. after gets the roll's id once it's made.
-export const rollFor = o => { D = { adv: 0, extra: 0, typed: '', target: '', who: {}, d20: true, mi: 0, impact: 'roll', crit: false, hide: false, stage: 'ask', kind: 'check', ...o }; show(); };
+export const rollFor = o => { if (D?.wait) return; shut(); D = { adv: 0, extra: 0, typed: '', target: '', who: {}, d20: true, mi: 0, impact: 'roll', crit: false, hide: false, stage: 'ask', kind: 'check', ...o }; return launch(); };
 const total = () => D.parts.reduce((a, p) => a + p[1], 0) + (D.extra || 0), mode = () => D.modes?.[D.mi];
+// A click rolls at once. A right-click, or a long press, opens the choices first.
+let spot = null, tap = {}, fade = 0; export const choose = p => { spot = p; };
+const unmenu = () => { $('#rmenu')?.remove(); };
+export function shut() { clearTimeout(fade); unmenu(); $('#roll')?.close(); D = null; }
+function launch() {
+  const p = spot; spot = null; if (D.target && !order().some(c => c.id === D.target)) D.target = '';
+  if (/attack|damage/.test(D.kind) && !D.target) { const l = order().filter(c => !c.is_out && (D.who.foe ? c.character_id : !c.character_id)); if (l.length === 1) D.target = l[0].id; }
+  if (D.custom || (D.kind === 'dice' && !D.blast) || (D.kind === 'damage' && mode()?.other)) return show(); // these need something typed in
+  if (p || D.conds?.length) return menu(p || press); return quick();
+}
+const quick = () => { unmenu(); D.quick = true; return send(); };
+let press = { x: 200, y: 200 }; addEventListener('pointerdown', e => { press = { x: e.clientX, y: e.clientY }; if (D && !D.wait && $('#rmenu') && !e.target.closest('#rmenu')) { unmenu(); D = null; } }, true);
+addEventListener('hashchange', () => shut());
+addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog:modal')) return; if ($('#rmenu') || $('#roll[open]')) shut(); });
+function menu(p) {
+  let e = $('#rmenu'); const fresh = !e, at = document.activeElement?.id; if (fresh) { e = document.createElement('div'); e.id = 'rmenu'; e.className = 'idx'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Roll options'); document.body.append(e); }
+  const dmg = D.kind === 'damage', m = mode(), tg = /attack|damage/.test(D.kind) && !m?.blast ? order().filter(c => c.id !== D.who.foe && (!D.who.agent || c.character_id !== D.who.agent) && !c.is_out) : [], o = (x, t, on) => b('rm', x, t, on ? 'on' : '', `aria-pressed="${!!on}"`);
+  e.innerHTML = `<b>${esc(D.name ? `${D.name}: ${D.label}` : D.label)}</b>${D.conds?.length ? `<div class="warn">${D.conds.map(c => `<p><b>${c}.</b> ${R.cond[c].split(' <i>')[0]}</p>`).join('')}</div>` : ''}
+  <div class="go3">${dmg ? b('rm', 'go', 'Roll', 'go') + (m?.blast ? '' : b('rm', 'twice', 'Roll impact twice, keep the higher')) : b('rm', 'adv|0', 'Normal', D.adv === 0 ? 'go' : '') + b('rm', 'adv|1', 'Advantage', D.adv > 0 ? 'go' : '') + b('rm', 'adv|-1', 'Disadvantage', D.adv < 0 ? 'go' : '')}</div>
+  ${D.who.foe && D.modes.length > 1 ? `<small>Weapon</small><div class="chips">${D.modes.map((q, i) => o('m|' + i, esc(q.t), i === D.mi)).join('')}</div>` : ''}
+  ${tg.length ? `<small>Target</small><div class="chips">${tg.map(c => o('t|' + c.id, esc(c.name), c.id === D.target)).join('')}</div>` : ''}
+  <div class="chips">${dmg ? o('crit', 'Critical hit', D.crit) : ''}${sm() && !D.call ? o('hide', 'Only I see it', D.hide) : ''}${b('rm', 'more', 'More options', 'txt')}</div>`;
+  if (fresh) { D.at = p; } const w = e.offsetWidth, h = e.offsetHeight; e.style.left = Math.max(8, Math.min(D.at.x, innerWidth - w - 8)) + 'px'; e.style.top = Math.max(8, Math.min(D.at.y, innerHeight - h - 8)) + 'px'; (fresh ? e.querySelector('.go') : at && document.getElementById(at))?.focus({ preventScroll: true });
+}
+function chose(x) {
+  if (!D || D.wait) return; const [k, v] = x.split('|');
+  if (k === 'adv') D.adv = +v; else if (k === 'twice') D.impact = 'twice'; else if (k === 'more') { unmenu(); return show(); } else if (k !== 'go') { if (k === 'm') { D.mi = +v; if (D.kind === 'damage' && mode().other) { unmenu(); return show(); } } if (k === 't') D.target = D.target === v ? '' : v; if (k === 'crit') D.crit = !D.crit; if (k === 'hide') { D.hide = !D.hide; if (D.who.foe) P.hid = D.hide; } return menu(); }
+  return quick();
+}
 function show() {
-  let e = $('#roll'); if (!e) { e = document.createElement('dialog'); e.id = 'roll'; document.body.append(e); e.addEventListener('close', () => { D = null; }); e.addEventListener('click', v => { if (v.target === e) e.close(); }); }
-  const at = document.activeElement?.id; e.innerHTML = `<form class="idx" data-f="roll"><div class="row"><h2>${esc(D.name ? `${D.name}: ${D.label}` : D.label)}</h2>${b('lvNo', 1, 'Close', 'txt sp')}</div>${D.stage === 'ask' ? form() : result()}</form>`;
-  if (!e.open) e.showModal(); if (at && e.querySelector('#' + CSS.escape(at))) document.getElementById(at).focus(); else $('#r-go')?.focus();
+  let e = $('#roll'); if (!e) { e = document.createElement('dialog'); e.id = 'roll'; document.body.append(e); e.addEventListener('cancel', () => { D = null; }); e.addEventListener('click', v => { if (v.target === e && e.matches(':modal')) shut(); }); }
+  const ask_ = D.stage === 'ask' && !(D.quick && D.wait), on = document.activeElement, at = on?.id, was = e.open && e.matches(':modal'); e.classList.toggle('res', !ask_); clearTimeout(fade);
+  e.innerHTML = `<form class="idx" data-f="roll"><div class="row"><h2>${esc(D.name ? `${D.name}: ${D.label}` : D.label)}</h2>${b('lvNo', 1, 'Close', 'txt sp')}</div>${ask_ ? form() : D.stage === 'ask' ? '<p class="big dim">…</p>' : result()}</form>`;
+  if (ask_) { if (!was) { if (e.open) e.close(); e.showModal(); } if (at && e.querySelector('#' + CSS.escape(at))) document.getElementById(at).focus(); else $('#r-go')?.focus(); return; }
+  if (was) e.close(); if (!e.open) { e.show(); (was ? e.querySelector('.go') || e.querySelector('.act button') : on)?.focus({ preventScroll: true }); } e.setAttribute('role', 'status');
+  if (D.stage === 'done' && !e.querySelector('.go')) { const d = D, off = () => { if (D !== d) return; if (e.matches(':hover')) fade = setTimeout(off, 3000); else shut(); }; fade = setTimeout(off, 12000); }
 }
 const pick = (id, label, l, v) => `<label class="f"><span>${label}</span><select id="${id}" data-r="${id.slice(2)}">${opts(l, v)}</select></label>`;
 function form() {
@@ -169,7 +204,7 @@ function form() {
 }
 function result() {
   const r = L.t.rolls.find(r => r.id === D.got); if (!r) return '<p>Rolled. The result is in the log.</p>'; const nat = D.d20 && (r.dice.sum === 20 || r.dice.sum === 1) ? `<p><b>Natural ${r.dice.sum}.</b></p>` : '';
-  return `<p class="big">${r.total}</p><p>${dice(r)}</p>${nat}${r.kind === 'damage' ? `<p>${hitText(r)}</p>` : ''}${r.kind === 'attack' && !sm() ? '<p>Your Spy Master will tell you if it hits.</p>' : ''}<div class="row act">${r.kind === 'attack' && D.modes?.length ? b('rl', D.who.foe ? 'fd:' + D.key : 'd:' + D.key, 'Roll damage', 'go') : ''}${D.kind === 'dice' && !D.blast ? b('rl', 'free', 'Roll again') : ''}${b('lvNo', 2, 'Done')}</div>`;
+  return `<p class="big">${r.total}</p><p>${dice(r)}</p>${nat}${r.kind === 'damage' ? `<p>${hitText(r)}</p>` : ''}${r.kind === 'attack' && !sm() ? '<p>Your Spy Master will tell you if it hits.</p>' : ''}${D.note ? `<small>${esc(D.note)}</small>` : ''}<div class="row act">${r.kind === 'attack' && D.modes?.length ? b('rl', D.who.foe ? 'fd:' + D.key : 'd:' + D.key, 'Roll damage and impact', 'go') : ''}${D.kind === 'dice' && !D.blast ? b('rl', 'free', 'Roll again') : ''}</div>`;
 }
 async function send() {
   if (!D || D.wait) return; const m = mode(), dmg = D.kind === 'damage', r = { ...D.who, kind: D.kind, label: D.label, key: D.key, adv: D.adv, target: D.target || null, secret: !!D.hide, call: D.call, tie: D.tie }; let p = null;
@@ -178,8 +213,8 @@ async function send() {
   if (D.gun && D.left < m.cost && m.adv && D.adv === m.adv) r.adv = 0;
   if (dmg && m.blast) { r.kind = 'dice'; r.target = null; r.key = 'blast|' + m.blast; } else if (dmg) { r.adv = m.best ? 1 : 0; r.impact = /^\d$/.test(D.impact) ? +D.impact : D.impact; r.gun = !!m.gun; r.cuts = !!m.cuts; r.crit = D.crit; }
   if (D.blast) r.key = 'blast|' + D.blast; if (m?.blast) r.label = `${m.t} blast`; else if (m?.t && !m.other) r.label = D.who.foe ? `${m.t} ${D.label}` : `${D.label}, ${m.t.toLowerCase()}`; if (D.typed !== '') r.typed = Math.round(+D.typed);
-  const d = D; d.wait = true; show(); L.aim = { ...L.aim, [D.who.foe || 'me']: D.target };
-  try { d.got = await act(async () => { const id = await rpc('roll', { cid: L.cid, r }); await d.after?.(id); return id; }); if (d.gun && agentHere()) { const f = shoot(S.d, d.gun, R, m.t); if (f) { L.shot = { n: d.gun, mode: f.mode }; S.d.state.mode[d.gun] = m.t; changed(); toast(f.last ? `Last rounds. That's a normal attack, and the ${d.gun} is empty` : `${derive(S.d, R).weapons.find(w => w.n === d.gun).left} rounds left`); } } if (D === d) d.stage = 'done'; } finally { d.wait = false; if (D === d) show(); }
+  const d = D; d.wait = true; show(); L.aim = { ...L.aim, [D.who.foe || 'me']: D.target }; if (D.who.foe && m) L.arm = { ...L.arm, [D.who.foe]: m.t };
+  try { d.got = await act(async () => { const id = await rpc('roll', { cid: L.cid, r }); await d.after?.(id); return id; }); if (d.gun && agentHere()) { const f = shoot(S.d, d.gun, R, m.t); if (f) { L.shot = { n: d.gun, mode: f.mode }; S.d.state.mode[d.gun] = m.t; changed(); d.note = (f.last ? `Last rounds. That's a normal attack, and the ${d.gun} is empty.` : `${derive(S.d, R).weapons.find(w => w.n === d.gun).left} rounds left.`); } } if (D === d) d.stage = 'done'; } finally { d.wait = false; if (D === d) show(); }
 }
 document.addEventListener('input', e => { const k = e.target.dataset.r; if (!k || !D || e.target.tagName === 'SELECT' || e.target.type === 'checkbox') return; D[k] = k === 'extra' ? Math.max(-40, Math.min(40, Math.round(+e.target.value) || 0)) : e.target.value; if (k === 'extra' && D.d20) $('#roll .sum').textContent = `d20 ${sign(total())}`; });
 document.addEventListener('change', e => {
@@ -191,7 +226,7 @@ document.addEventListener('change', e => {
 const go_ = f => act(f).catch(e => toast(e.message));
 
 /* The Spy Master's desk, on the campaign page */
-function desk() { return sm() ? `<section class="paper dk"><div class="title"><h1>Spy Master's desk</h1><b>EYES ONLY</b></div>${MS.desk(L.t)}${fight()}${CX.desk(L.t)}${calling()}</section>` : ''; }
+function desk() { return sm() ? `<section class="paper dk d1" aria-label="Mission">${MS.desk(L.t)}</section><section class="paper dk d2" aria-label="Combat and chases">${fight()}${CX.desk(L.t)}</section><section class="paper dk d3" aria-label="Checks">${calling()}</section>` : ''; }
 const wait = () => L.t?.waiting || [];
 function fight() {
   const f = L.t.fight, P_ = L.t.party, head = t => `<h2 class="sec">${t}</h2>`;
@@ -225,7 +260,7 @@ const upd = (t, v, id, k = 'id') => act(() => ask(db.from(t).update(v).eq(k, id)
 export const actions = {
   ...MS.actions, ...FX.actions, ...CX.actions,
   lvMap: () => go('#m=' + L.cid),
-  rl: open, f_roll: send, lvNo: () => $('#roll').close(), lvPeek: () => { P.open = !P.open; paint(); }, lvOk: () => { L.notice = ''; paint(); },
+  rl: open, rm: chose, f_roll: send, lvNo: shut, lvPeek: () => { if (wide()) tuck(false); else { P.open = !P.open; paint(); } }, lvPanel: () => tuck(true), lvOk: () => { L.notice = ''; paint(); },
   lvCall: x => { const c = L.t.calls.find(c => c.id === x); if (agentHere() && c.character_id === S.id) return open('c:' + x); want = x; P.open = false; go('#a=' + c.character_id); },
   lvRule: x => { const [id, w] = x.split('|'); return upd('roll_secrets', { ruling: L.t.secrets[id]?.ruling === w ? null : w }, id, 'roll_id'); }, lvTell: x => { const [id, w] = x.split('|'); return upd('rolls', { ruling: w || null }, id); },
   lvSend: x => upd('rolls', { secret: false }, x), lvDc: x => act(() => rpc('reveal_dc', { g: x })), lvDrop: x => act(async () => { for (const c of L.t.calls.filter(c => c.group_id === x && !c.roll_id)) await ask(db.from('calls').delete().eq('id', c.id)); }),

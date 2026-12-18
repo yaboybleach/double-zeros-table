@@ -40,7 +40,7 @@ const ch = () => state().chase, get = id => ch().runners.find(r => r.id === id),
 function go(x) {
   const [id, m] = x.split('|'), c = ch(), r = get(id), sm = state().sm; if (!r) return; if (still(m)) return act(() => rpc('chase_move', { rid: id, how: m, pushing: false, rolled: null }));
   const push = !!U.push[id] && canPush(c, r, m), e = edge(c, r, m, push), p = parts(c, r, m); if (r.stats.exh) p.push([`Exhausted level ${r.stats.exh}`, -2 * r.stats.exh]); const up = e.why.filter(w => w[1] > 0).map(w => w[0]), down = e.why.filter(w => w[1] < 0).map(w => w[0]);
-  rollFor({ label: sm ? `${r.name}, ${label(c, m)}` : label(c, m), name: sm ? '' : r.name, parts: p, adv: e.adv, who: sm ? {} : { agent: r.character_id }, hide: sm && !r.character_id && P.hid, hint: [up.length && `Advantage from ${up.join(', ')}`, down.length && `Disadvantage from ${down.join(', ')}`].filter(Boolean).join('. '), after: async rolled => { await rpc('chase_move', { rid: id, how: m, pushing: push, rolled }); U.push[id] = false; } });
+  return rollFor({ label: sm ? `${r.name}, ${label(c, m)}` : label(c, m), name: sm ? '' : r.name, parts: p, adv: e.adv, who: sm ? {} : { agent: r.character_id }, hide: sm && !r.character_id && P.hid, hint: [up.length && `Advantage from ${up.join(', ')}`, down.length && `Disadvantage from ${down.join(', ')}`].filter(Boolean).join('. '), after: async rolled => { await rpc('chase_move', { rid: id, how: m, pushing: push, rolled }); U.push[id] = false; } });
 }
 // Picks each enemy's best move and rolls it in private, quarries first.
 async function auto() {

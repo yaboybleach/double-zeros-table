@@ -1,6 +1,6 @@
 // The map screen: floors, walls, doors, lights, fog, tokens and the tools to make them. One square is one yard.
 // What a player's token can see is worked out in vision.js. The database does the same sums before it sends anyone a token.
-import { $, esc, b, opts, ask, db, toast, go, S, R, me, confirmBox, show, top } from './app.js';
+import { sideOpen, $, esc, b, opts, ask, db, toast, go, S, R, me, confirmBox, show, top } from './app.js';
 import { prep, view, light, clear, step, route } from './vision.js';
 import { findGrid } from './grid.js';
 import { clean, derive } from './rules.js';
@@ -15,16 +15,17 @@ const FOGH = { 1: 'Paint what stays hidden, even from tokens that could see it.'
 
 /* Opening and staying in touch */
 export async function mapScreen(cid) {
-  const n = ++turn, [c, role, chars] = await Promise.all([ask(db.from('campaigns').select('id, name').eq('id', cid).maybeSingle()), ask(db.from('campaign_members').select('role').eq('campaign_id', cid).eq('user_id', me.id).maybeSingle()), ask(db.from('characters').select('id, codename, data').eq('campaign_id', cid))]);
+  const n = ++turn, [c, role, chars] = await Promise.all([ask(db.from('campaigns').select('id, name').eq('id', cid).maybeSingle()), ask(db.from('campaign_members').select('role').eq('campaign_id', cid).eq('user_id', me.id).maybeSingle()), ask(db.from('characters').select('id, owner_id, codename, data').eq('campaign_id', cid).order('created_at'))]);
   if (n !== turn) return false; if (!c || !role) { toast("That campaign doesn't exist, or you're not in it"); go('#'); return false; }
   const boss = role.role === 'sm', stats = {}; for (const q of chars) { const d = clean(q.data, R); stats[q.id] = { speed: derive(d, R).speed, nv: d.special.includes('Night-vision goggles') }; }
   M = { cid, boss, stats, list: [], map: null, tokens: [], eyes: [], seen: {}, key: null, f: 0, z: 0, tool: 'play', kind: { draw: 'room', walls: 'wall', light: 'lamp', fog: '1', floors: '1' }, snap: 1, color: '#9a968c', size: 1, lr: 4, ld: 8, undo: [], as: null, mid: null };
   if (boss) { await list(); let was; try { was = sessionStorage.getItem('dz-map'); } catch { /* storage is blocked */ } M.mid = (M.list.find(m => m.id === was) || M.list.find(m => m.live) || M.list[0])?.id || null; }
   await sync(true); if (n !== turn) return false;
-  return () => { // app.js sets S first, then this draws
-    show('<div class="mapv"><div class="mhead">' + top(`<a href="#c=${cid}" title="${esc(c.name)}">Back to campaign</a>`, `<small class="wide">${esc(c.name)}</small>`) + `<div id="mtop" class="mbar"></div></div><div class="mapx"><div id="mbar" class="mbar"></div><div class="stage"><canvas id="cv" tabindex="0" aria-label="Map. Select a token, then use the arrow keys to move it"></canvas><div id="mnone"></div><div class="zoom">${b('mZoom', 1.3, '+', '', 'aria-label="Zoom in"')}${b('mZoom', 0.77, '−', '', 'aria-label="Zoom out"')}${b('mFit', 1, 'Fit')}</div></div><div id="msel" class="mbar low"></div></div></div>`);
+  const mine = boss ? [] : chars.filter(q => q.owner_id === me.id), here = mine.find(q => M.tokens.some(t => t.character_id === q.id));
+  return Object.assign(() => { // app.js sets S first, then this draws
+    show('<div class="mapv"><div class="mhead">' + top(`<a href="#c=${cid}" title="${esc(c.name)}">Back to campaign</a>`, `<small class="wide">${esc(c.name)}</small>`) + `<div id="mtop" class="mbar"></div></div><div class="mapx"><div id="mbar" class="mbar"></div><aside id="mysheet" class="paper" aria-label="Your sheet" hidden></aside><div class="stage"><canvas id="cv" tabindex="0" aria-label="Map. Select a token, then use the arrow keys to move it"></canvas><div id="mnone"></div><div class="zoom">${b('mZoom', 1.3, '+', '', 'aria-label="Zoom in"')}${b('mZoom', 0.77, '−', '', 'aria-label="Zoom out"')}${b('mFit', 1, 'Fit')}</div></div><div id="msel" class="mbar low"></div></div></div>`);
     cv = $('#cv'); cx = cv.getContext('2d'); wire(); new ResizeObserver(() => { if (cv?.isConnected) { size(); } }).observe(cv.parentElement); size(); if (!boss && mineFirst()) center(); bars(); redraw();
-  };
+  }, { mine, pick: (here || mine[0])?.id }); // whose sheet can open beside the map
 }
 const mineFirst = () => { const t = M.tokens.find(own); if (t && !sel()) { M.sel = t.id; M.f = t.f; } return t; };
 const list = async () => { M.list = await ask(db.from('maps').select('id, name, live').eq('campaign_id', M.cid).order('created_at')); };
@@ -104,7 +105,7 @@ function size2(W, H) { const { w, h } = M.map; for (const f of M.map.floors) { f
 
 /* Drawing the map */
 const dpr = () => Math.min(2, devicePixelRatio || 1);
-function size() { if (!cv) return; const r = cv.parentElement.getBoundingClientRect(), d = dpr(); cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d)); if (!M.z || M.auto) fit(); redraw(); }
+function size() { if (!cv) return; const r = cv.parentElement.getBoundingClientRect(), d = dpr(); if (M.z && !M.auto && r.width > 1) { M.x += (cv.width / d - r.width) / M.z / 2; M.y += (cv.height / d - r.height) / M.z / 2; } cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d)); if (!M.z || M.auto) fit(); redraw(); }
 const extent = () => (M.wiz ? [M.wiz.bmp.width, M.wiz.bmp.height] : M.map ? [M.map.w, M.map.h] : [10, 10]);
 function fit() { if (!cv) return; const [w, h] = extent(), W = cv.width / dpr(), H = cv.height / dpr(); if (W < 20 || H < 20) return; M.z = Math.min((W - 24) / w, (H - 24) / h); M.x = w / 2 - W / M.z / 2; M.y = h / 2 - H / M.z / 2; M.auto = true; }
 function center(t = sel()) { if (!cv || !t) return; M.auto = false; M.z = Math.max(M.z, 34); M.x = t.x + 0.5 - cv.width / dpr() / M.z / 2; M.y = t.y + 0.5 - cv.height / dpr() / M.z / 2; }
@@ -263,15 +264,16 @@ let shut = false; // the tools beside the map, put away
 export function bars() {
   if (held) { late = true; return; } const m = M.map, none = $('#mnone'); if (!none) return; const X = document.querySelector('.mapx').classList; X.toggle('busy', !!M.wiz); X.toggle('side', !!M.wiz || (plain() && !!m && !shut)); X.toggle('shut', plain() && shut && !M.wiz);
   fill(none, m || M.wiz ? '' : M.boss ? `<div class="paper"><h2>Make your first map</h2><p>Start with an empty floor you can draw on. You can put a picture under it afterwards.</p>${b('mNew', 1, 'New map', 'go')}</div>` : '<div class="paper"><h2>No map on the table</h2><p>It appears here when your Spy Master puts one out.</p></div>');
-  fill($('#mtop'), M.wiz || !m ? '' : plain() ? deskTop() : playerTop()); fill($('#mbar'), M.wiz ? wizBar() : plain() ? deskBar() : playerBar()); fill($('#msel'), !m || M.wiz ? '' : selBar());
+  fill($('#mtop'), M.wiz ? '' : !m ? (mySheet() ? `<div class="row">${mySheet()}</div>` : '') : plain() ? deskTop() : playerTop()); fill($('#mbar'), M.wiz ? wizBar() : plain() ? deskBar() : playerBar()); fill($('#msel'), !m || M.wiz ? '' : selBar());
 }
 const floorPick = () => (M.map?.floors.length > 1 ? s_('f', M.map.floors.map((f, i) => [i, f.name || (i ? `Floor ${i + 1}` : 'Ground floor')]), M.f, 'Floor') : '');
 function playerBar() {
   if (M.as) return `<div class="asbar"><label for="m-as">Seeing as</label><select id="m-as" data-m="as">${opts(M.tokens0.map(t => [t.id, t.name]), M.as[0])}</select>${b('mBack', 1, 'Back to your desk', 'sp')}<small>This is what that player gets, nothing more. Only agents' tokens have players behind them, but you can look through anyone's eyes.</small></div>`;
   return '';
 }
+const mySheet = () => (S.d && !M.as ? b('side', 1, 'My sheet', '', `aria-expanded="${sideOpen()}" aria-controls="mysheet"`) : '');
 function playerTop() {
-  if (M.as) return `<div class="row"><b>${esc(M.map.name)}</b>${floorPick()}</div>`; return `<div class="row"><b>${esc(M.map.name)}</b>${floorPick()}${M.map.locked ? '<small>Movement is locked</small>' : ''}${M.map.share ? '<small>The team shares what it sees</small>' : ''}${M.tokens.some(own) ? b('mFind', 1, 'Find me') : '<small>Your agent isn\'t on this map yet</small>'}${blastPick()}</div>`;
+  if (M.as) return `<div class="row"><b>${esc(M.map.name)}</b>${floorPick()}</div>`; return `<div class="row">${mySheet()}<b>${esc(M.map.name)}</b>${floorPick()}${M.map.locked ? '<small>Movement is locked</small>' : ''}${M.map.share ? '<small>The team shares what it sees</small>' : ''}${M.tokens.some(own) ? b('mFind', 1, 'Find me') : '<small>Your agent isn\'t on this map yet</small>'}${blastPick()}</div>`;
 }
 const deskTop = () => { const m = M.map; return `<div class="row">${s_('map', [...M.list.map(q => [q.id, ((q.id === m.id ? m.live : q.live) ? '● ' : '') + q.name]), ['new', 'New map…']], m.id, 'Map')}${floorPick()}${m.live ? b('mLive', '', 'Take off the table') : b('mLive', m.id, 'Put on the table', 'go')}<button type="button" id="b-mTools" class="wideonly" data-a="mTools" aria-expanded="${!shut}">${shut ? 'Show tools' : 'Hide tools'}</button><span class="sp row">${M.undo.length ? b('mUndo', 1, 'Undo') : ''}<small id="msave">${M.dirty || M.saving ? 'Saving…' : 'Saved'}</small></span></div>`; };
 function deskBar() {

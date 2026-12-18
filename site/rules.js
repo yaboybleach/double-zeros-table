@@ -11,6 +11,7 @@ const CLS = {
   Sharpshooter: { hp: 21, die: 10, con: 3, saves: [1, 3], tier: 1, wp: (w, d) => /^Rifle|pistol/.test(w.Class) || /^Throwing/.test(w.Weapon) || (d.specs.includes('Close Quarters') && /SMG|shotgun/.test(w.Class)) },
   'Tech Operative': { hp: 17, die: 8, con: 2, saves: [3, 4], tier: 0, wp: w => /^(Small|Knife|Improvised)/.test(w.Class) },
 };
+export const SENSES = ['Perception', 'Investigation', 'Insight']; // these work without a roll, at 10 + the skill's bonus
 export const SKILLSETS = Object.keys(CLS), TIERS = ['Light', 'Medium', 'Heavy'];
 export const VARIANT = { 'Low Profile': ['Light', {}], 'Black Tie': ['Light', { w: -1, s: 1 }], 'Stealth Suit': ['Light', { g: 1 }], Tactical: ['Medium', {}], Overcoat: ['Medium', { w: -1 }], Recon: ['Medium', { g: -1, m: 2 }], Assault: ['Heavy', {}], Breacher: ['Heavy', { m: -2, g: 1 }] };
 // w: weapons, k: melee weapons, m: spare mags, g: gadgets, s: special gear
@@ -104,7 +105,7 @@ export function derive(d, R) {
 
   const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), sp = 2 + Math.floor((d.cl - 1) / 2), hp = Math.max(0, max - d.state.hurt);
   const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(ac, d.state.down), conds = new Set(); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed'); if (d.state.exh) conds.add('Exhausted'); if (d.state.exh > 3) conds.add('Unconscious'); for (const c of d.state.conds) conds.add(c);
-  return { bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, melee, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
+  return { bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, passive: n => 10 + skill(n), nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, melee, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
 }
 // Damage comes off temporary HP, then HP. Once an agent is downed it eats into their downed HP instead.
 export function hurt(d, n, R) {

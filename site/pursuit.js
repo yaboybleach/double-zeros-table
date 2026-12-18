@@ -5,7 +5,7 @@ import { clean, derive, SKILL, sign } from './rules.js';
 import { GAPS, MOVES, choices, parts, edge, canPush, carStats, stamina, damaged, beat, ready, chasers, still } from './chase.js';
 const U = { open: {}, push: {}, who: '', side: 'quarry', kind: '' }, TIER = { Mook: 2, Professional: 4, Elite: 6, Named: 7 }, val = id => $('#' + id)?.value.trim() ?? '';
 const ENDS = { caught: 'Caught', held: 'Held', fight: 'Turned to fight', lost: 'Lost them', away: 'Got away', spent: 'Spent', wrecked: 'Wrecked' }, label = (c, m) => MOVES[c.kind][m]?.[0] || m;
-const track = g => `<div class="gap" role="img" aria-label="Gap ${g}: ${GAPS[g]}">${GAPS.map((n, i) => `<i class="${i === g ? 'x' : ''}${i === 0 || i === 6 ? ' e' : ''}"></i>`).join('')}</div>`;
+const track = g => `<div class="gapt" role="img" aria-label="Gap ${g}: ${GAPS[g]}">${GAPS.map((n, i) => `<i class="${i === g ? 'x' : ''}${i === 0 || i === 6 ? ' e' : ''}"></i>`).join('')}</div>`;
 const health = (c, r) => (r.stam === undefined ? r.car ? `<small>${esc(r.car)}</small>` : '' : `<small>${c.kind === 'foot' ? `Stamina ${r.stam}${r.fails === 1 ? ', Winded' : ''}${r.bleeding ? ', bleeding' : ''}${r.hobbled ? ', Hobbled' : ''}` : `${esc(r.car || 'No vehicle')}${r.car ? `, Durability ${r.dur} of ${r.stats.max}${damaged(r) ? ', damaged' : ''}` : ''}`}</small>`);
 
 export function view(t, sm) {

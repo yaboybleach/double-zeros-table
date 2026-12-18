@@ -52,7 +52,7 @@ const told = m => `${m.shown_alarm != null ? `<div class="alarm a${m.shown_alarm
 
 /* In the table panel, on every screen */
 export function strip(t, sm) {
-  const m = t.mission; let h = ''; const own = S.at === 'agent' && S.mine && !S.edit;
+  const m = t.mission; let h = ''; const own = !!S.d && S.mine && !S.edit;
   if (own) for (const p of [m, ...t.past].filter(Boolean)) { const n = p.awards[S.id]; if (n && !S.d.state.paid.includes(p.id)) h += `<div class="call"><p>${esc(p.name)} earned you <b>${n} ${n === 1 ? 'medal' : 'medals'}</b></p>${b('msTake', p.id, 'Add to your file', 'go')}</div>`; }
   if (!m) return h;
   if (sm) return h + (S.at === 'camp' ? '' : `<div class="strip"><div class="lbl">${esc(m.name)}, ${PHASES[m.phase - 1]}</div>${alarm(m)}${items(m, 'clock').map(i => `<div class="mi"><span class="grow">${esc(i.body)}${i.hidden ? ' <small>(hidden)</small>' : ''}</span><b>${i.n ? left(i) : 'Time is up'}</b></div>`).join('')}</div>`);

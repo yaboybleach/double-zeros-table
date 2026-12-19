@@ -719,8 +719,8 @@
  "gadget": {
   "Lockpick set": {
    "Gadget": "Lockpick set",
-   "Uses": "Unlimited",
-   "Effect": "Non-metallic, disguised as a cigarette case. Counts as a lockpicking kit and passes metal detectors",
+   "Uses": "1 spare",
+   "Effect": "Polymer picks disguised as a cigarette case. Counts as a lockpicking kit, and metal detectors can't find it. Only a failed check uses the spare",
    "Cost": "1"
   },
   "Explosive pen": {

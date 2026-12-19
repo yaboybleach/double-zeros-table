@@ -182,3 +182,6 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 @media(max-width:1099px){#pnside{position:fixed;inset:0;z-index:12;border-radius:0}.pln.pane .pn{visibility:hidden}}
 @media(max-width:740px){.pln{padding:12px 8px 60px}.pn{padding:16px 12px}.pnh{grid-template-columns:1fr 90px}.nm2{grid-column:1/-1}.grp{padding:10px}}
 @media(min-width:741px){.pnn{grid-template-columns:1fr 1fr}}
+
+/* Backgrounds */
+.bgx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 14px;margin-top:12px;border-left:4px solid var(--ink);padding:4px 0 10px 14px}.bgx>p,.bgx>small,.bgx>label:has(textarea){grid-column:1/-1}.bgx p{margin:6px 0 0}.bgx textarea,.bgx select,.bgx input{width:100%}.bgr{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}@media(max-width:620px){.bgr{grid-template-columns:1fr}}

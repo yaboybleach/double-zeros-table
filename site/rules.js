@@ -49,7 +49,10 @@ export function clean(x, R) {
   return {
     v: 1, real: str(x.real, 80), det: str(x.det, 24), aliases, skillset, cl: num(x.cl, 1, 10, 1), medals: num(x.medals, 0, 999, 0),
     method: x.method === 'rolled' ? 'rolled' : 'buy', st: rolls ? pick.map(i => total(rolls[i])) : AB.map((_, i) => num(x.st?.[i], 3, 18, 8)), rolls, pick, rolled: num(x.rolled, 0, 999, 0), hpRolled: num(x.hpRolled, 0, 999, 0), inc: AB.map((_, i) => num(x.inc?.[i], 0, 4, 0)), hpRoll: +x.hpRoll > 0 ? num(x.hpRoll, 3, 36, 0) : 0,
-    skills: known(x.skills, SKILL), specs: arr(x.specs).filter(k => C.specs.includes(k)), feats: arr(x.feats).filter(k => C.feats.includes(k)),
+    bg: x.bg === OWN || R.bg[x.bg] ? x.bg : '', loose: str(x.loose, 300), own: { job: str(x.own?.job, 40), s: [0, 1].map(i => (SKILL[x.own?.s?.[i]] !== undefined && (!i || x.own.s[1] !== x.own.s[0]) ? x.own.s[i] : '')), kit: bgKits(R).includes(x.own?.kit) ? x.own.kit : '', habit: Object.values(R.bg).some(b => b.habit === x.own?.habit) ? x.own.habit : '' },
+    skills: known(x.skills, SKILL), specs: arr(x.specs).filter(k => C.specs.includes(k)), feats: arr(x.feats).filter(k => C.feats.includes(k) || Object.hasOwn(R.feat, k)), master: C.specs.includes(x.master) ? x.master : '',
+    // What some general feats ask you to choose.
+    gf: { habit: Object.values(R.bg).some(b => b.habit === x.gf?.habit) ? x.gf.habit : '', s: [0, 1].map(i => (SKILL[x.gf?.s?.[i]] !== undefined && (!i || x.gf.s[1] !== x.gf.s[0]) ? x.gf.s[i] : '')), expert: SKILL[x.gf?.expert] !== undefined ? x.gf.expert : '', arms: Object.values(R.weapon).some(w => w.Class === x.gf?.arms) ? x.gf.arms : '' },
     variant: x.variant in VARIANT ? x.variant : 'Low Profile', armor: x.armor in R.armor && x.armor !== 'Riot shield' ? x.armor : '', shield: !!x.shield,
     weapons: known(x.weapons, R.weapon), gadgets: known(x.gadgets, R.gadget), special: known(x.special, R.special), field: arr(x.field).filter(n => R.field[n]).slice(0, 20), sig: known(x.sig, R.sig), signed: known(x.signed, R.sig).filter(n => arr(x.sig).includes(n)), kit: x.kit in R.kit ? x.kit : '', kits: known(x.kits, R.kit),
     items: (Array.isArray(x.items) ? x.items : []).filter(i => i && typeof i === 'object' && str(i.n, 60).trim()).slice(0, 60).map(i => ({ n: str(i.n, 60).trim(), q: num(i.q, 1, 999, 1), t: str(i.t, 300) })),
@@ -65,35 +68,45 @@ export function derive(d, R) {
   if (d.method === 'rolled' && !d.rolls && d.st.every(v => v === 8)) problems.push('Roll your stats, or enter the ones you rolled');
   if (incLeft) problems.push(incLeft > 0 ? `${incLeft} stat increase points left to spend` : 'Too many stat increases for this Clearance Level');
 
-  const list = d.skillset === 'Handler' ? Object.keys(SKILL) : Object.values(C.p).length ? (Object.entries(C.p).find(([k]) => k.startsWith('Skills'))?.[1] || '').split(', ') : [];
-  const picks = (d.skillset === 'Handler' ? 5 : 3) + (d.cl >= 3) + (d.cl >= 6) + (d.cl >= 9), chosen = d.skills.filter(s => list.includes(s));
-  const want = Math.min(picks, list.length);
+  const bg = background(d, R), past = bg?.skills || []; if (!bg) problems.push('Choose a background'); else if (d.bg === OWN && (past.length < 2 || !bg.kit || !bg.habit || !d.own.job.trim())) problems.push('Finish your own background');
+  const full = d.skillset === 'Handler' ? Object.keys(SKILL) : Object.values(C.p).length ? (Object.entries(C.p).find(([k]) => k.startsWith('Skills'))?.[1] || '').split(', ') : [];
+  const want = (d.skillset === 'Handler' ? 3 : 2) + (d.cl >= 3) + (d.cl >= 6) + (d.cl >= 9), open = full.filter(s => !past.includes(s)), short = Math.max(0, want - open.length);
+  // A background can use up part of a skillset's list. If too little is left, the rest of the picks can come from anywhere.
+  const list = short ? Object.keys(SKILL).filter(s => !past.includes(s)) : open, chosen = d.skills.filter(s => list.includes(s)), outside = chosen.filter(s => !open.includes(s)).length;
+  if (outside > short) problems.push(`Only ${short} pick${short > 1 ? 's' : ''} can come from outside your skillset's list`);
   if (chosen.length !== want) problems.push(chosen.length < want ? `${want - chosen.length} skill pick${want - chosen.length > 1 ? 's' : ''} left` : `${chosen.length - want} skill${chosen.length - want > 1 ? 's' : ''} too many`);
-  const expert = new Set(), prof = new Set(chosen);
+  const expert = new Set(), feat = n => d.feats.includes(n), G = d.gf, prof = new Set([...past, ...chosen, ...(feat('Cross-Trained') ? G.s.filter(Boolean) : [])]);
   if (d.specs.includes('Thief')) expert.add('Stealth');
   if (d.specs.includes('Agent Provocateur')) (prof.has('Seduction') ? expert : prof).add('Seduction');
+  if (feat('Specialist') && prof.has(G.expert)) expert.add(G.expert); if (feat('Specialist') && !prof.has(G.expert)) problems.push('Choose a skill you\'re proficient in for Specialist');
+  if (feat('Cross-Trained') && (G.s.filter(Boolean).length < 2 || G.s.some(s => past.includes(s) || chosen.includes(s)))) problems.push('Choose two new skills for Cross-Trained'); if (feat('Weapon Training') && !G.arms) problems.push('Choose a weapon class for Weapon Training'); if (feat('A Past Life') && (!G.habit || G.habit === bg?.habit)) problems.push('Choose a different old habit for A Past Life');
+  const wp = w => K.wp(w, d) || (feat('Weapon Training') && w.Class === G.arms);
   const skill = n => m[SKILL[n]] + (expert.has(n) ? pb * 2 : prof.has(n) ? pb : 0);
 
-  const nSpec = (d.cl >= 3) + (d.cl >= 6), nFeat = (d.cl >= 4) + (d.cl >= 6) + (d.cl >= 10);
+  const nSpec = (d.cl >= 3) + (d.cl >= 9), nFeat = (d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10), mastered = d.cl >= 6 ? (d.specs.includes(d.master) ? d.master : d.specs[0] || '') : '';
   for (const [has, n, w] of [[d.specs.length, nSpec, 'specialization'], [d.feats.length, nFeat, 'feat']]) if (has !== n) problems.push(has < n ? `${n - has} ${w}${n - has > 1 ? 's' : ''} to choose` : `Too many ${w}s for this Clearance Level`);
   const bonusUse = (d.cl >= 5) + (d.cl >= 9), features = [];
   const feature = (group, n) => {
-    const text = C.f[n] || '', plain = text.replace(/<[^>]*>/g, ' '), uses = [];
-    for (const x of plain.matchAll(/\b(Once|once|\d+) per (phase|mission)/g)) { const max = (/once/i.test(x[1]) ? 1 : +x[1]) + (x[2] === 'mission' ? bonusUse : 0); if (!uses.some(u => u.per === x[2])) uses.push({ key: `${n}/${x[2]}`, per: x[2], max }); }
+    const text = C.f[n] || R.feat[n] || '', plain = text.replace(/<[^>]*>/g, ' '), uses = [];
+    // A Past Life's habit is counted as a habit, below.
+    if (n !== 'A Past Life') for (const x of plain.matchAll(/\b(Once|once|\d+) per (phase|mission)/g)) { const max = (/once/i.test(x[1]) ? 1 : +x[1]) + (x[2] === 'mission' ? bonusUse : 0) + (n === 'Con Artist' && mastered === n); if (!uses.some(u => u.per === x[2])) uses.push({ key: `${n}/${x[2]}`, per: x[2], max }); }
     features.push({ group, n, text, uses, extra: uses.some(u => u.per === 'mission') ? bonusUse : 0 });
   };
-  C.core.filter(([l]) => l <= d.cl).forEach(([, n]) => feature('Core features', n)); d.specs.forEach(n => feature('Specializations', n)); d.feats.forEach(n => feature('Feats', n)); if (d.cl >= 10) feature('Capstone', C.cap);
+  C.core.filter(([l]) => l <= d.cl).forEach(([, n]) => feature('Core features', n)); d.specs.forEach(n => feature('Specializations', n)); if (mastered) feature('Mastery', C.mast[mastered]); d.feats.forEach(n => feature('Feats', n)); if (d.cl >= 10) feature('Capstone', C.cap);
+  const habit = (n, t, max) => features.push({ group: 'Background', n, text: `${t}. ${max > 1 ? 'Twice' : 'Once'} per mission, no roll.`, uses: [{ key: `${n}/mission`, per: 'mission', max }], extra: 0 });
+  if (bg?.habit) habit(bg.habit, bg.t, d.cl >= 8 ? 2 : 1); if (feat('A Past Life') && G.habit && G.habit !== bg?.habit) habit(G.habit, Object.values(R.bg).find(b => b.habit === G.habit).t, 1);
 
   const [tier, ch] = VARIANT[d.variant], caps = Object.fromEntries(Object.entries(BASE[tier]).map(([k, v]) => [k, v + (ch[k] || 0)])), t = TIERS.indexOf(tier), gads = d.gadgets.filter(n => d.variant !== 'Breacher' || !/^(Breaching charge|Door ram)$/.test(n)).length, pocket = d.field.filter(n => !R.field[n].Mag).length, signMax = d.cl >= 7 ? 3 : d.cl >= 4 ? 2 : 1;
+  const pockets = 3 + feat('Pack Mule'); caps.g += +feat('Pack Mule');
   const boxes = d.field.length - pocket; if (boxes > caps.m) problems.push(`${boxes} special magazines, but this loadout holds ${caps.m} spare mags`); caps.m = Math.max(0, caps.m - boxes); // each special magazine takes a spare mag's place
-  if (pocket > 3) problems.push(`${pocket} field items, but an agent can carry 3`); if (d.signed.length > signMax) problems.push(`${d.signed.length} pieces of signature gear signed out, but the limit is ${signMax} at this Clearance Level`);
+  if (pocket > pockets) problems.push(`${pocket} field items, but this agent can carry ${pockets}`); if (d.signed.length > signMax) problems.push(`${d.signed.length} pieces of signature gear signed out, but the limit is ${signMax} at this Clearance Level`);
   if (t > K.tier) problems.push(`${d.skillset}s can't use a ${tier} loadout`);
   const A = R.armor[d.armor], at = A ? TIERS.indexOf(A.Class) : -1, armored = A && at <= K.tier;
   if (A && !armored) problems.push(`Not proficient with the ${d.armor}: it gives no AC`);
   if (at > t) problems.push(`The ${d.armor} doesn't fit a ${tier} loadout`);
   if (d.variant === 'Overcoat' && at === 1 && d.armor !== 'Tactical vest') problems.push('An Overcoat only hides the Tactical vest or light armor');
   let ac = 10 + m[1]; if (armored) { const x = A.AC.match(/^(\d+)( \+ DEX)?(?: \(max \+(\d)\))?/); ac = +x[1] + (x[2] ? Math.min(m[1], x[3] ? +x[3] : 99) : 0); } if (d.shield && K.tier === 2) ac += 2;
-  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = K.wp(w, d); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, ...(launcher(w) ? { rounds: ms.map(t => R.round[t]), dc: 8 + m[i] + (p ? pb : 0) } : {}), modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
+  const heavy = A && at === 2, weapons = d.weapons.map(n => { const w = R.weapon[n], p = wp(w); const use = w.Stat.split(' or ').map(a => AB.indexOf(a)); if (/shotgun/.test(w.Class) && d.specs.includes('Close Quarters')) use.push(1); const i = use.reduce((a, b) => (m[b] > m[a] ? b : a)); const ms = w.Modes ? w.Modes.split(', ') : []; return { n, w, ...(launcher(w) ? { rounds: ms.map(t => R.round[t]), dc: 8 + m[i] + (p ? pb : 0) } : {}), modes: ms, mode: ms.includes(d.state.mode[n]) ? d.state.mode[n] : ms[0], mag: +w.Mag || 0, left: Math.max(0, (+w.Mag || 0) - (d.state.fired[n] || 0)), prof: p, stat: AB[i], mod: m[i], hit: m[i] + (p ? pb : 0), dmg: withMod(w.Damage, m[i]) }; });
   const blades = weapons.filter(x => isMelee(x.w)).length, melee = Math.min(blades, caps.k), slots = weapons.length - melee + (d.shield && tier !== 'Heavy' ? 1 : 0); // melee weapons fill their own slots first
   if (slots > caps.w) problems.push(`${slots} weapon slots needed, but this loadout has ${caps.w}${blades > caps.k ? `, plus ${caps.k} for melee` : ''}`); if (gads > caps.g) problems.push(`${gads} gadgets, but this loadout holds ${caps.g}`); if (d.special.length > caps.s) problems.push(`${d.special.length} special gear items, but this loadout holds ${caps.s}`);
   if (['Low Profile', 'Overcoat', 'Black Tie'].includes(d.variant) && d.gadgets.includes('Door ram')) problems.push(`The door ram can't be concealed in ${d.variant}`);
@@ -101,19 +114,19 @@ export function derive(d, R) {
   weapons.filter(x => !x.prof).forEach(x => problems.push(`Not proficient with the ${x.n}`));
   const cost = o => parseInt(o?.Cost, 10) || 0, team = n => /per team/.test(R.special[n].Cost);
   const spent = d.weapons.reduce((a, n) => a + cost(R.weapon[n]), 0) + cost(A) + (d.shield ? 2 : 0) + d.gadgets.reduce((a, n) => a + cost(R.gadget[n]), 0) + d.special.filter(n => !team(n)).reduce((a, n) => a + cost(R.special[n]), 0) + d.kits.filter(k => k !== d.kit).length * 2;
-  const kitOk = k => R.kit[k]?.['Proficient skillsets'].includes(d.skillset) && (k !== "Poisoner's kit" || d.specs.includes('Assassin')), freeKits = Object.keys(R.kit).filter(k => k !== 'MedKit' && kitOk(k));
-  if (!d.kit) problems.push('Choose your free kit'); else if (!kitOk(d.kit)) problems.push(`Your free kit must be one your skillset is proficient with`);
-  const budget = 4 + 2 * Math.floor((d.cl - 1) / 2), medkit = d.kits.includes('MedKit'), allKits = [...new Set([d.kit, ...d.kits])].filter(Boolean);
+  const kitOk = k => !!R.kit[k] && (bg?.kit === k || (R.kit[k]['Proficient skillsets'].includes(d.skillset) && (k !== "Poisoner's kit" || d.specs.includes('Assassin')))), freeKits = Object.keys(R.kit).filter(k => k !== 'MedKit' && kitOk(k));
+  if (!d.kit) problems.push('Choose your free kit'); else if (!kitOk(d.kit)) problems.push(`Your free kit must be one your skillset or background is proficient with`);
+  const budget = 4 + 2 * Math.floor((d.cl - 1) / 2) + 2 * feat('Deep Pockets'), medkit = d.kits.includes('MedKit'), allKits = [...new Set([d.kit, ...d.kits])].filter(Boolean);
   const kits = allKits.filter(k => k !== 'MedKit').map(k => { const s = AB.indexOf(R.kit[k].Stat), p = kitOk(k), ch = parseInt(R.kit[k].Charges, 10) || 0; return { n: k, stat: AB[s], prof: p, mod: m[s] + (p ? pb : 0), max: ch, key: `kit/${k}` }; });
 
-  const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), sp = 2 + Math.floor((d.cl - 1) / 2), hp = Math.max(0, max - d.state.hurt);
-  const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(ac, d.state.down), conds = new Set(); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed'); if (d.state.exh) conds.add('Exhausted'); if (d.state.exh > 3) conds.add('Unconscious'); for (const c of d.state.conds) conds.add(c);
-  return { gads, pocket, signMax, bleed, downLeft: ac - down, dead: !hp && down >= ac, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, passive: n => 10 + skill(n), nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, melee, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1], max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!K.wp(R.weapon[n], d), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 5 + (prof.has('Medicine') ? pb : 0) };
+  const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), downMax = ac + 5 * feat('Hard to Kill'), sp = 2 + Math.floor((d.cl - 1) / 2) + feat('Reserves'), hp = Math.max(0, max - d.state.hurt);
+  const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(downMax, d.state.down), conds = new Set(); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed'); if (d.state.exh) conds.add('Exhausted'); if (d.state.exh > 3) conds.add('Unconscious'); for (const c of d.state.conds) conds.add(c);
+  return { bg, past, open, gads, pocket, signMax, bleed, downMax, mastered, pockets, downLeft: downMax - down, dead: !hp && down >= downMax, conds, st, m, pb, points, incLeft, incs, saves: AB.map((_, i) => m[i] + (K.saves.includes(i) ? pb : 0)), saveProf: K.saves, list, picks: want, chosen, prof, expert, skill, passive: n => 10 + skill(n), nSpec, nFeat, features, tier, maxTier: TIERS[K.tier], caps, slots, melee, weapons, kits, freeKits, medkit, ac, speed: Math.max(0, 5 + 5 * Math.max(0, m[1]) - (heavy ? 5 : 0)), init: m[1] + 2 * feat('Alert'), max, hp, sp, spLeft: Math.max(0, sp - d.state.sp), budget, spent, over: Math.max(0, spent - budget), mags: Math.max(0, caps.m - d.state.mags), problems, baseHp: K.hp, hpDice: `3d${K.die}`, canUse: n => !!wp(R.weapon[n]), armorOk: n => TIERS.indexOf(R.armor[n].Class) <= K.tier, kitOk, medHeal: 10 + (prof.has('Medicine') ? pb : 0) };
 }
 // Damage comes off temporary HP, then HP. Once an agent is downed it eats into their downed HP instead.
 export function hurt(d, n, R) {
   const s = d.state, x = derive(d, R); s.hurt = Math.min(s.hurt, x.max); const soak = Math.min(s.tmp, n); s.tmp -= soak; n -= soak;
-  if (x.hp > 0) { s.hurt = Math.min(x.max, s.hurt + n); s.down = 0; if (s.hurt >= x.max) s.tmp = 0; } else s.down = Math.min(x.ac, s.down + n);
+  if (x.hp > 0) { s.hurt = Math.min(x.max, s.hurt + n); s.down = 0; if (s.hurt >= x.max) s.tmp = 0; } else s.down = Math.min(x.downMax, s.down + n);
 }
 // n strikes against cover i. Any strike leaves the agent Suspected, and the third blows that cover.
 export function strike(d, i, n) {
@@ -125,6 +138,14 @@ export function strike(d, i, n) {
 const LASTS = ['Captured', 'Restrained', 'Charmed', 'Suspected', 'Blown', 'Hunted', 'Tagged', 'Off Comms'];
 export function recover(d, mission) { const s = d.state; s.conds = s.conds.filter(c => (mission ? c === 'Captured' : LASTS.includes(c))); s.exh = mission ? 0 : Math.max(0, s.exh - 1); if (mission) { s.strikes = [0, 0, 0]; s.fired = {}; s.loaded = {}; } }
 export function heal(d, n, R) { const s = d.state; s.hurt = Math.max(0, Math.min(s.hurt, derive(d, R).max) - n); s.down = 0; }
+// The job an agent had before the agency. 'Your own' mixes two skills, a kit and a habit from the list.
+export const OWN = 'Your own', bgKits = R => [...new Set(Object.values(R.bg).map(b => b.kit))];
+export function background(d, R) {
+  if (d.bg !== OWN) { const b = R.bg[d.bg]; return b ? { ...b, name: d.bg, loose: d.loose || b.loose } : null; }
+  const h = Object.values(R.bg).find(b => b.habit === d.own.habit); return { name: d.own.job || 'Your own background', skills: d.own.s.filter(Boolean), kit: d.own.kit, habit: h?.habit || '', t: h?.t || '', loose: d.loose, about: '' };
+}
+// Leveling up spends banked medals. 0 means there's no next level, or not enough to pay for it.
+export const nextCost = d => (d.cl < 10 ? MEDALS[d.cl + 1] - MEDALS[d.cl] : 0), canLevel = d => d.cl < 10 && d.medals >= nextCost(d);
 export const card = (d, x) => ({ hp: x.hp, max: x.max, ac: x.ac });
 
 /* The live table */

@@ -2,7 +2,7 @@ import fs from 'node:fs'; import test from 'node:test'; import assert from 'node
 import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS, loadMag, useField, newMission } from '../site/rules.js';
 const load = f => JSON.parse(fs.readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...load('rules.json'), foe: load('foes.json') }, mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
-  const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], skills: ['Stealth', 'Deception', 'Sleight of Hand', 'Acrobatics'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
+  const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], bg: 'Stunt Performer', skills: ['Stealth', 'Deception', 'Sleight of Hand'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
   assert.deepEqual([x.st, x.max, x.ac, x.speed, x.sp, x.budget, x.spent, x.skill('Stealth'), x.skill('Perception'), x.saves[1], x.weapons[0].hit, x.points], [[10, 17, 13, 10, 10, 15], 17, 14, 20, 3, 6, 6, 7, 0, 5, 5, 0]);
   assert.deepEqual(x.problems, []);
 });
@@ -33,7 +33,7 @@ test('weapons add the right stat to hit and damage', () => {
   assert.equal(w({ skillset: 'Bruiser', st: [9, 10, 8, 8, 8, 8] }, 'M4')[2], '1d10');
 });
 
-test('every condition has a rule and a group', () => { const g = Object.values(R.condg).flat(); assert.equal(g.length, 27); assert.deepEqual(g, Object.keys(R.cond)); assert.ok(g.every(c => !/undefined/.test(R.cond[c]))); });
+test('every condition has a rule and a group', () => { const g = Object.values(R.condg).flat(); assert.equal(g.length, 28); assert.deepEqual(g, Object.keys(R.cond)); assert.ok(g.every(c => !/undefined/.test(R.cond[c]))); });
 test('three strikes blow a cover', () => {
   const d = clean({}, R), s = d.state; strike(d, 0, 1); assert.deepEqual([s.strikes[0], s.conds], [1, ['Suspected']]); strike(d, 0, 2); assert.deepEqual([s.strikes[0], s.conds], [3, ['Blown']]);
   strike(d, 1, 1); assert.deepEqual(s.conds, ['Blown', 'Suspected']); assert.deepEqual(clean(JSON.parse(JSON.stringify(d)), R), d); recover(d); assert.deepEqual([s.strikes, s.conds], [[3, 1, 0], ['Blown', 'Suspected']]);

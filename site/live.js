@@ -16,7 +16,7 @@ export const asPlayer = (t, who, boss) => {
   const party = t.party.filter(p => p.owner_id !== boss), own = id => party.some(p => p.id === id && p.owner_id === who);
   return { ...t, sm: false, mission: t.mission && !t.mission.hidden ? { ...t.mission, desk: null, items: t.mission.items.filter(i => !i.hidden) } : null, past: t.past.filter(m => !m.hidden),
     handouts: t.handouts.map(h => ({ ...h, to: h.to.filter(own), readers: h.readers.filter(u => u === who) })).filter(h => !h.hidden && (h.to_all || h.to.length)), whispers: t.whispers.filter(w => own(w.character_id)),
-    chase: t.chase && !t.chase.hidden ? { ...t.chase, runners: t.chase.runners.map(r => (r.character_id ? r : Object.fromEntries(['id', 'side', 'after', 'character_id', 'name', 'gap', 'out', 'car', 'moved'].map(k => [k, r[k]])))) } : null, party, secrets: {}, waiting: [], setups: [], rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
+    chase: t.chase && !t.chase.hidden ? { ...t.chase, runners: t.chase.runners.map(r => (r.character_id ? (({ dc, ...q }) => q)(r) : Object.fromEntries(['id', 'side', 'after', 'character_id', 'name', 'gap', 'out', 'man', 'car', 'moved'].map(k => [k, r[k]])))) } : null, party, secrets: {}, waiting: [], setups: [], rolls: t.rolls.filter(r => !r.secret), order: t.order.filter(c => !c.hidden).map(c => ({ ...c, foe: null })), calls: t.calls.filter(c => party.some(p => p.id === c.character_id && p.owner_id === who)).map(c => ({ ...c, hidden_dc: null })) };
 };
 const look = l => { l.t = l.raw && S.as ? asPlayer(l.raw, S.who || S.as, me.id) : l.raw; }, viewer_ = () => S.who || S.as || me.id;
 export const table = () => L.raw, poke = () => soon(L, 0);
@@ -148,7 +148,7 @@ function open(key) {
     let kind = 'check', label, parts, call, adv = 0, what = k === 's' ? 'skill:' + a : k === 'v' ? 'save:' + AB[a] : ''; if (k === 'c') { call = t.calls.find(c => c.id === a && !c.roll_id); if (!call) return; what = call.what; adv = call.adv; }
     const [wk, wn] = [what.split(':')[0], what.split(':').slice(1).join(':')];
     if (wk === 'skill' && wn in SKILL) { const i = SKILL[wn]; label = wn; parts = [[AB[i], x.m[i]], ...pb(x.skill(wn) - x.m[i])]; } else if (wk === 'save' && AB.includes(wn)) { const i = AB.indexOf(wn); label = wn + ' save'; parts = [[wn, x.m[i]], ...pb(x.saves[i] - x.m[i])]; }
-    else if (k === 'i') { kind = 'init'; label = 'Initiative'; parts = [['DEX', x.init]]; } else if (k === 'k') { const q = x.kits.find(q => q.n === a), m = x.m[AB.indexOf(q.stat)]; label = a; parts = [[q.stat, m], ...pb(q.mod - m)]; } else { label = 'Check'; parts = []; }
+    else if (k === 'i') { kind = 'init'; label = 'Initiative'; parts = [['DEX', x.m[1]], ...(x.init > x.m[1] ? [['Alert', x.init - x.m[1]]] : [])]; } else if (k === 'k') { const q = x.kits.find(q => q.n === a), m = x.m[AB.indexOf(q.stat)]; label = a; parts = [[q.stat, m], ...pb(q.mod - m)]; } else { label = 'Check'; parts = []; }
     D = { ...base, kind, label: call?.label || label, parts, adv, call: call?.id, custom: call && !/^(skill|save):/.test(what), tie: x.st[1] };
   }
   if (s?.exh && s.exh < 4 && D.d20) D.parts.push([`Exhausted level ${s.exh}`, -2 * s.exh]);

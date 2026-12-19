@@ -7,6 +7,8 @@
     "Adrenaline Surge": "2 per mission, lasting 5 rounds. Resistance to bludgeoning, piercing and slashing damage, plus +2 melee damage. Vital hits and headshots ignore the resistance.",
     "Bodyguard": "3 per mission, as a reaction, take an attack aimed at an ally within 5 yards. Advantage on STR saves. <i>Muscle:</i> advantage on Intimidation and Deception checks to pass as security or a bodyguard.",
     "Heavy Hitter": "3 per mission, as a reaction, counterattack an enemy who attacks you in melee. A creature hit by your unarmed strike makes a DEX save or is knocked prone.",
+    "Human Shield": "When you take an attack for an ally, you take half damage from it.",
+    "Follow Through": "When your counterattack hits, push the enemy 3 yards and knock them Prone, with no save.",
     "Iron Fist": "Your unarmed strikes deal 1d6 plus your STR modifier. A creature you grapple takes damage equal to your STR modifier at the start of each of its turns.",
     "Shock and Awe": "When you drop an enemy to 0 HP, you can Intimidate every enemy within 5 yards. Each one that fails is frightened until the end of your next turn.",
     "Unstoppable Charge": "As a bonus action, Dash in a straight line. If you move at least 5 yards before striking, your melee damage gets +1d8.",
@@ -18,7 +20,7 @@
     "Armor": "Light, medium, heavy",
     "Weapons": "Firearms, melee, heavy, improvised, unarmed. Max loadout: Heavy",
     "Kits": "Land vehicles, athletics kit, breaching kit, survival kit",
-    "Skills (3 of 7)": "Athletics, Breaching, Endurance, Intimidation, Medicine, Perception, Survival"
+    "Skills (2 of 7)": "Athletics, Breaching, Endurance, Intimidation, Medicine, Perception, Survival"
    },
    "feats": [
     "Iron Fist",
@@ -43,6 +45,10 @@
     "Bodyguard",
     "Heavy Hitter"
    ],
+   "mast": {
+    "Bodyguard": "Human Shield",
+    "Heavy Hitter": "Follow Through"
+   },
    "cap": "Last Man Standing",
    "about": "The team's muscle. The Bruiser holds the line, carries the fallen and plays the heavy when the mission calls for a cover."
   },
@@ -53,6 +59,8 @@
     "Center of Attention": "As an action, choose one hostile who can see you. They have disadvantage on Perception checks until the start of your next turn.",
     "Con Artist": "Advantage on Intimidation and Sleight of Hand checks. Once per mission, plant an item on someone you're talking to, or lift one from them, without a roll.",
     "Agent Provocateur": "Advantage on Performance and Persuasion checks. You gain Seduction proficiency, or expertise if you already have it. Once per mission, automatically succeed on a social check against a non-hostile NPC.",
+    "Long Con": "Plant or lift an item without a roll twice per mission, on anyone within reach, even if you aren't talking to them.",
+    "Irresistible": "Your automatic social success also works on a hostile NPC who hasn't attacked yet. It never works on a Named enemy.",
     "Smooth Recovery": "Once per phase, reroll a failed Persuasion or Deception check.",
     "Improvised Cover Story": "Spend 1 Spycraft Point to rewrite your cover identity mid-scene. The target makes a WIS save against DC 8 + proficiency + CHA or believes the new story.",
     "Center Stage": "As a bonus action, give an ally who can hear you advantage on their next social check.",
@@ -64,7 +72,7 @@
     "Armor": "Light",
     "Weapons": "Small firearms, knives, concealed weapons. Max loadout: Light",
     "Kits": "Disguise kit, forgery kit, cheating set, concealment kit, interrogation kit",
-    "Skills (3 of 6)": "Deception, Insight, Performance, Persuasion, Seduction, Sleight of Hand"
+    "Skills (2 of 6)": "Deception, Insight, Performance, Persuasion, Seduction, Sleight of Hand"
    },
    "feats": [
     "Smooth Recovery",
@@ -89,6 +97,10 @@
     "Con Artist",
     "Agent Provocateur"
    ],
+   "mast": {
+    "Con Artist": "Long Con",
+    "Agent Provocateur": "Irresistible"
+   },
    "cap": "Anyone, Anywhere",
    "about": "The team's voice. The Faceman leads on Cover missions, and when shooting starts, keeps every eye in the room on themselves."
   },
@@ -99,6 +111,8 @@
     "Read the Room": "Once per phase, ask the Spy Master one question about the current scene and get a true answer.",
     "Spymaster": "Advantage on Insight, Perception and Surveillance checks. Once per mission, automatically pass a WIS check.",
     "Mission Control": "Allies on your comm net, at any distance, gain +1 to initiative and saves. Once per mission, give up to 2 of them an extra action.",
+    "Eyes Everywhere": "An ally on your comm net can use your automatic WIS pass, even after seeing their roll.",
+    "Conductor": "Your comm net bonus rises to +2, and up to 3 allies get the extra action.",
     "Battlefield Tactician": "Once per phase, use your action to mark a target. Allies deal +1d4 damage to it until the start of your next turn.",
     "Emergency Extraction": "Spend 2 Spycraft Points to call in outside help, such as a sniper shot, a diversion or a vehicle. You and the Spy Master narrate it together.",
     "Network of Assets": "Declare a contact in any major city or organization. Once per mission, that contact provides intel, equipment or safe passage without a roll.",
@@ -110,7 +124,7 @@
     "Armor": "Light, medium",
     "Weapons": "Small firearms, batons, knives. Max loadout: Medium",
     "Kits": "Communication kit, forgery kit, cleaner's kit, forensics kit, interrogation kit",
-    "Skills (5 of 20)": "Any skill on the master list"
+    "Skills (3 of 20)": "Any skill on the master list"
    },
    "feats": [
     "Battlefield Tactician",
@@ -135,16 +149,22 @@
     "Spymaster",
     "Mission Control"
    ],
+   "mast": {
+    "Spymaster": "Eyes Everywhere",
+    "Mission Control": "Conductor"
+   },
    "cap": "Total Control",
    "about": "The team's flexible skillset and its voice on comms. The Handler fills whatever gaps the team has and can run the mission from a van three blocks away."
   },
   "Infiltrator": {
    "f": {
-    "Ghost Entry": "Advantage on Stealth checks. A failed lockpick leaves no trace unless it fails by 5 or more.",
+    "Ghost Entry": "Advantage on Stealth checks. A failed lockpick leaves no trace unless you roll a natural 1.",
     "Cunning Action": "As a bonus action, Dash, Disengage or Hide.",
     "Silent Takedown": "Against an unaware enemy you're hidden from, roll your Stealth against their Perception. If you win, they're neutralized silently: a chokehold, a suppressed shot, a broken neck. If you lose, make a normal attack. The target becomes aware but can't call out until its next turn. Named NPCs can't be taken down this way.",
     "Assassin": "Proficiency with a poisoner's kit. Advantage on attacks against an enemy from behind. Once per mission, attempt a Silent Takedown on an aware enemy, rolling your Athletics against their Athletics or Acrobatics.",
     "Thief": "Expertise in Stealth (double your proficiency bonus). Once per mission, bypass a physical alarm or lock without a roll.",
+    "Gone Before They Fall": "After a Silent Takedown, move up to your speed and Hide for free.",
+    "Clean Sweep": "Your automatic bypass covers every physical lock and alarm in one room for a minute.",
     "Ghost Walk": "If you start your turn in cover, you can move through enemy-occupied spaces without provoking attacks of opportunity. You can sneak at full speed.",
     "Master of Shadows": "Once per phase, become invisible for 1 round after using a smoke pellet or flashbang. Advantage on Deception checks while disguised.",
     "Silent Eliminator": "Your melee attacks against an unaware enemy deal +2d6 damage. If the attack drops the target to 0 HP, drag them into cover as a free action.",
@@ -156,7 +176,7 @@
     "Armor": "Light",
     "Weapons": "Small firearms (pistols, SMGs), knives, garrotes, improvised, unarmed. Max loadout: Light",
     "Kits": "Disguise kit, forgery kit, lockpicking kit, cleaner's kit, concealment kit. Assassins add a poisoner's kit",
-    "Skills (3 of 6)": "Acrobatics, Athletics, Deception, Perception, Sleight of Hand, Stealth"
+    "Skills (2 of 6)": "Acrobatics, Athletics, Deception, Perception, Sleight of Hand, Stealth"
    },
    "feats": [
     "Ghost Walk",
@@ -181,6 +201,10 @@
     "Assassin",
     "Thief"
    ],
+   "mast": {
+    "Assassin": "Gone Before They Fall",
+    "Thief": "Clean Sweep"
+   },
    "cap": "Ghost",
    "about": "The team's ghost. The Infiltrator leads on Ghost missions: in through the vents, past the guards and into the back rooms without anyone knowing."
   },
@@ -191,6 +215,8 @@
     "Deadeye Shot": "3 per mission. After an Aim action, if your shot hits, roll the impact die twice and keep either result. If you keep a 6, the headshot is lethal: it kills an NPC or downs an agent, whatever their HP.",
     "Marksman": "No disadvantage on attacks at long range. Once per mission, a ranged attack automatically hits.",
     "Close Quarters": "Proficiency with SMGs and shotguns. You can use DEX instead of STR with shotguns. No disadvantage firing rifles or shotguns at targets in melee range. With a pistol or SMG, make 2 attacks per Attack action. The first deals its rolled damage plus your modifier. The second deals only its rolled damage. Each hit rolls its own impact. Each attack picks its own firing mode and uses its own rounds.",
+    "Called Shot": "When your automatic hit lands, roll the impact die twice and keep either result.",
+    "Clear the Room": "Once per phase, move up to 5 yards between your two attacks without provoking attacks of opportunity.",
     "Ricochet": "Once per phase, bounce a shot off a surface to hit a hiding enemy. A ricochet can't land a vital hit or headshot: impact results above 3 count as 3.",
     "Kill Zone": "Use your Attack action to cover a 10-yard cone until your next turn. An enemy who enters or acts in the cone makes a DEX save or takes 1d8 damage, with no impact roll. Enemies in the cone are Pinned Down. It uses double your mode's rounds, and bolt weapons can't do it. With a machine gun, the cone is 15 yards.",
     "Dry Fire Expert": "Reloading doesn't take your bonus action. Advantage on initiative if your first attack is with a handgun.",
@@ -202,7 +228,7 @@
     "Armor": "Light, medium, camouflage gear",
     "Weapons": "Rifles, pistols, bows, thrown. Close Quarters adds SMGs and shotguns. Max loadout: Medium",
     "Kits": "Scope calibration tools, land navigation kit, mechanic's kit, survival kit",
-    "Skills (3 of 6)": "Athletics, Driving, Insight, Perception, Stealth, Survival"
+    "Skills (2 of 6)": "Athletics, Driving, Insight, Perception, Stealth, Survival"
    },
    "feats": [
     "Ricochet",
@@ -227,6 +253,10 @@
     "Marksman",
     "Close Quarters"
    ],
+   "mast": {
+    "Marksman": "Called Shot",
+    "Close Quarters": "Clear the Room"
+   },
    "cap": "One Shot",
    "about": "The team's long gun. The Sharpshooter watches over every approach from a rooftop or a parked car, and a patient shot from them ends a fight."
   },
@@ -237,6 +267,8 @@
     "Combat Tech": "Once per phase, as an action, take control of environmental tech: lights, sprinklers, doors, alarms, elevators. The effect lasts until you take damage or the phase ends.",
     "Hacker": "2 per mission, choose one: pull sensitive data from a system, or take over a building's security and CCTV.",
     "Engineer": "2 per mission, choose one: get a building's full layout and schematics, or draw up a demolition plan whose demolitions kit checks automatically succeed.",
+    "Root Access": "Each use gives you both options: the data, and the building's security and CCTV.",
+    "Master Plan": "Each use gives you both options: the schematics, and the demolition plan.",
     "Overclock": "Once per phase, upgrade a gadget mid-mission for longer range, more uses or a stronger effect.",
     "Remote Hijack": "Once per phase, remotely disable or control an electronic device such as a camera, door or car. It costs 1 Spycraft Point if the device is especially secure.",
     "Combat Hacker": "As an action, jam one enemy carrying a radio, earpiece or electronic sight. They have disadvantage on attack rolls until your next turn.",
@@ -248,7 +280,7 @@
     "Armor": "Light",
     "Weapons": "Small firearms, light melee. Max loadout: Light",
     "Kits": "Electronics kit, demolitions kit, tinker's tools, forensics kit, mechanic's kit. A hacking kit is in the base loadout",
-    "Skills (3 of 7)": "Analysis, Hacking, Insight, Investigation, Medicine, Perception, Surveillance"
+    "Skills (2 of 7)": "Analysis, Hacking, Insight, Investigation, Medicine, Perception, Surveillance"
    },
    "feats": [
     "Overclock",
@@ -273,6 +305,10 @@
     "Hacker",
     "Engineer"
    ],
+   "mast": {
+    "Hacker": "Root Access",
+    "Engineer": "Master Plan"
+   },
    "cap": "Own the Building",
    "about": "The team's hands on the wires. The Tech Operative owns cameras, locks and networks, and builds whatever the plan forgot to bring."
   }
@@ -595,7 +631,7 @@
   "Overt": "Can't be hidden. Carrying it openly breaks any civilian disguise",
   "Undetectable": "Passes metal detectors and casual pat-downs",
   "Suppressed": "Shots can't be heard beyond the distance listed (see Suppressors below). Pistols and SMGs with it allow a ranged Silent Takedown",
-  "Suppression": "Use your Attack action to lay down suppressing fire in a 10-yard cone until your next turn, no feat needed. Anyone who enters or acts in the cone makes a DEX save against DC 8 + proficiency + STR or takes 1d8 damage, with no impact roll. Anyone in it is Pinned Down. With Kill Zone, the cone is 15 yards",
+  "Suppression": "Use your Attack action to lay down suppressing fire in a 10-yard cone until your next turn, no feat needed. Anyone in it is Pinned Down (see Conditions): entering or acting in the cone means a DEX save against DC 8 + proficiency + STR, or 1d8 damage with no impact roll. With Kill Zone, the cone is 15 yards",
   "Belt-fed": "Reloading takes an action instead of a bonus action, and uses 2 spare mags",
   "Cumbersome": "Disadvantage on attacks if you moved this turn",
   "Blast": "Hits an area instead of a target, with a save instead of an attack roll (see Launchers below)",
@@ -653,7 +689,7 @@
    "Damage": "—",
    "Radius": "10 yd",
    "Save": "CON or DEX",
-   "On a failed save": "Blinded, Deafened and Stunned until the end of your next turn"
+   "On a failed save": "Concussed and Deafened for two turns. A pass still leaves you Deafened. See Concussion in Conditions"
   },
   "Gas": {
    "Round": "Gas",
@@ -792,7 +828,7 @@
   "Flashbang pack": {
    "Gadget": "Flashbang pack",
    "Uses": "3",
-   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is blinded, deafened and stunned until the end of their next turn",
+   "Effect": "Everyone in a 10-yard sphere makes a CON or DEX save or is Concussed and Deafened for two turns, and Blinded for the first. A pass still leaves them Deafened",
    "Cost": "2"
   },
   "Taser": {
@@ -1024,9 +1060,201 @@
   "MedKit": {
    "Kit": "MedKit",
    "Stat": "WIS",
-   "Charges": "10",
+   "Charges": "6",
    "Use": "Treat wounds and stabilize downed agents",
    "Proficient skillsets": "Anyone with Medicine"
+  }
+ },
+ "feat": {
+  "A Past Life": "Learn a second old habit from any background. It works once per mission.",
+  "Alert": "You can't be Surprised, and you get +2 to initiative.",
+  "Cross-Trained": "Gain two skills from any skillset's list.",
+  "Deep Pockets": "+2 personal Requisition points every mission.",
+  "Field Medic": "Stop bleeding as a bonus action, treat wounds in 1 turn, and stabilize a downed ally without a roll, even under fire.",
+  "Hard to Kill": "When you're downed, you start with 5 extra downed HP.",
+  "Iron Will": "Advantage on saves against being Frightened, Charmed or Drugged.",
+  "Pack Mule": "Your loadout holds 1 more gadget, and you can carry 1 more field item.",
+  "Reserves": "+1 to your maximum Spycraft Points.",
+  "Specialist": "Double your proficiency bonus for a skill you are already proficient in.",
+  "Weapon Training": "Proficiency with one weapon class outside your skillset. Your loadout limits still apply.",
+  "Wheelman": "Once per chase, reroll one of your chase checks and keep either result."
+ },
+ "bg": {
+  "Actor": {
+   "about": "Stage, screen or street theater. You were always someone else",
+   "skills": [
+    "Performance",
+    "Deception"
+   ],
+   "kit": "Disguise kit",
+   "habit": "Stay in Character",
+   "t": "Reroll one of your failed cover checks. Keep the new result",
+   "loose": "An old fan or co-star could recognize you anywhere"
+  },
+  "Burglar": {
+   "about": "You took things from people who could afford it, mostly",
+   "skills": [
+    "Stealth",
+    "Sleight of Hand"
+   ],
+   "kit": "Lockpicking kit",
+   "habit": "Cased It Already",
+   "t": "Watch a building for 10 minutes. The Spy Master tells you its weakest way in",
+   "loose": "Your last crew went to prison, and you didn't"
+  },
+  "Detective": {
+   "about": "Homicide, fraud or private work. You asked questions for a living",
+   "skills": [
+    "Investigation",
+    "Insight"
+   ],
+   "kit": "Interrogation kit",
+   "habit": "One More Question",
+   "t": "The Spy Master tells you whether the last thing someone said to you was a lie",
+   "loose": "One case you never closed. The suspect is still out there"
+  },
+  "Diplomat": {
+   "about": "Embassies, dinners and deals nobody wrote down",
+   "skills": [
+    "Persuasion",
+    "Insight"
+   ],
+   "kit": "Communication kit",
+   "habit": "Protocol",
+   "t": "Get five minutes with an official who would have turned you away",
+   "loose": "You signed something you shouldn't have, and a copy exists"
+  },
+  "Doctor": {
+   "about": "A hospital, a morgue or a tent in a war zone",
+   "skills": [
+    "Medicine",
+    "Analysis"
+   ],
+   "kit": "Forensics kit",
+   "habit": "Second Opinion",
+   "t": "Examine a body or patient for a minute. Learn what hurt them, roughly when, and any drug or poison in them",
+   "loose": "A patient died, and the family blames you"
+  },
+  "Enforcer": {
+   "about": "You collected debts for people who didn't send letters",
+   "skills": [
+    "Intimidation",
+    "Endurance"
+   ],
+   "kit": "Cleaner's kit",
+   "habit": "Reputation",
+   "t": "One Mook who hears you speak won't attack or raise the alarm for a round, unless your team attacks first",
+   "loose": "Your old boss thinks you still work for him"
+  },
+  "Firefighter": {
+   "about": "You went in when everyone else was coming out",
+   "skills": [
+    "Breaching",
+    "Medicine"
+   ],
+   "kit": "Breaching kit",
+   "habit": "Through the Smoke",
+   "t": "For one minute, smoke can't make you Choking or Blinded",
+   "loose": "You left someone behind in a fire that wasn't an accident"
+  },
+  "Getaway Driver": {
+   "about": "Rally stages by day, bank jobs by night",
+   "skills": [
+    "Driving",
+    "Perception"
+   ],
+   "kit": "Mechanic's kit",
+   "habit": "Always a Car",
+   "t": "Anywhere with traffic, find a working civilian car in five minutes, unlocked and ready to go",
+   "loose": "You still owe somebody a car, with what was in the trunk"
+  },
+  "Grifter": {
+   "about": "Short cons, long cons and fourteen names",
+   "skills": [
+    "Deception",
+    "Persuasion"
+   ],
+   "kit": "Forgery kit",
+   "habit": "Don't You Remember Me",
+   "t": "A stranger doing their job, such as a clerk or a doorman, believes you've met. They do you one small favor that won't cost them the job",
+   "loose": "One mark found out who you really are"
+  },
+  "High Roller": {
+   "about": "Casinos, yachts and other people's money",
+   "skills": [
+    "Seduction",
+    "Insight"
+   ],
+   "kit": "Cheating set",
+   "habit": "On the List",
+   "t": "You and one guest get into a casino, club, hotel or party as if you were invited",
+   "loose": "You have a debt, and the interest is not money"
+  },
+  "Journalist": {
+   "about": "You found what powerful people had buried",
+   "skills": [
+    "Investigation",
+    "Surveillance"
+   ],
+   "kit": "Surveillance kit",
+   "habit": "Off the Record",
+   "t": "A source answers one question about a public person, company or event by the next phase",
+   "loose": "The story you agreed not to print"
+  },
+  "Mountain Guide": {
+   "about": "You brought people home from places with no roads",
+   "skills": [
+    "Survival",
+    "Athletics"
+   ],
+   "kit": "Survival kit",
+   "habit": "Read the Ground",
+   "t": "Look at one outdoor spot. Learn how many people passed in the last day, when, and which way they went",
+   "loose": "One client never came down, and their body was never found"
+  },
+  "Programmer": {
+   "about": "You built systems, or got into them uninvited",
+   "skills": [
+    "Hacking",
+    "Analysis"
+   ],
+   "kit": "Electronics kit and tinker's tools",
+   "habit": "Default Password",
+   "t": "Get into one ordinary civilian device, such as a phone, a shop camera or a hotel tablet",
+   "loose": "Something you wrote is still running, and someone else is using it"
+  },
+  "Smuggler": {
+   "about": "Cigarettes, medicine, people. You knew every border",
+   "skills": [
+    "Survival",
+    "Deception"
+   ],
+   "kit": "Concealment kit",
+   "habit": "Old Route",
+   "t": "Get one item, briefcase size or smaller, past a routine search",
+   "loose": "A border officer you used to bribe wants more"
+  },
+  "Soldier": {
+   "about": "You cleared roads and buildings before anyone else used them",
+   "skills": [
+    "Endurance",
+    "Perception"
+   ],
+   "kit": "Demolitions kit",
+   "habit": "Stand To",
+   "t": "When a fight starts, you and one ally who can hear you aren't Surprised",
+   "loose": "Someone from your unit is working for the other side"
+  },
+  "Stunt Performer": {
+   "about": "You fell off things for a living and got up again",
+   "skills": [
+    "Acrobatics",
+    "Athletics"
+   ],
+   "kit": "Athletics kit",
+   "habit": "Rehearsed Fall",
+   "t": "Take no damage from one fall of 9 yards or less, and land on your feet",
+   "loose": "An accident on set was covered up, and you know who paid"
   }
  },
  "interro": {
@@ -1413,13 +1641,13 @@
   "Help": "Give an ally advantage on their next roll",
   "Dash / Escape": "Move again, or break free of a grapple",
   "Disengage": "Move away without provoking attacks of opportunity",
-  "Render Aid": "Use a MedKit or first aid kit",
+  "Render Aid": "Put in a turn of work with a MedKit or first aid kit",
   "Spycraft maneuver": "Spend Spycraft Points (see below)"
  },
  "bonus": {
   "Quick Draw": "Swap weapon/gadget instantly.",
   "Reload": "Fill one firearm from a spare mag. Rounds left in the old magazine are lost. Belt-fed guns and launchers take an action, and most use 2 spare mags.",
-  "Duck &amp; Cover": "Dive into cover or go prone.",
+  "Duck &amp; Cover": "Move up to 3 yards into cover, or drop Prone.",
   "Improvised Strike": "Use environment (glass, chair, bottle) as weapons - Spymaster ruling",
   "Whisper Comms": "Relay tactical info over a headset or earpiece.",
   "Search/Scan": "Actively search for threats, traps, surveillance."
@@ -1444,21 +1672,22 @@
   "Impossible Stunt": "Physics-breaking cinematic move - Spymaster Rules limitation on this"
  },
  "cond": {
-  "Bleeding": "Each wound deals its bleed roll (1d4 non-vital, 1d6 vital or headshot, rolled once) at the end of each round, starting the round after the hit. Wounds stack. <i>Ends:</i> Someone spends an action with a first aid kit or MedKit, which stops every bleed.",
+  "Bleeding": "Each wound deals its bleed roll (1d4 non-vital, 1d6 vital or headshot, rolled once) at the end of each round, starting the round after the hit. Wounds stack. <i>Ends:</i> Someone finishes the work of stopping it with a first aid kit or MedKit: 2 turns, or 1 with Medicine proficiency. That stops every bleed.",
   "Stunned": "Can't move, act or react. Attacks against you have advantage. <i>Ends:</i> The end of your next turn.",
+  "Concussed": "On your turn you can move or take one action, not both. No bonus action or reaction. Disadvantage on attacks. <i>Ends:</i> The end of your second turn after the blast.",
   "Downed": "Unconscious, with temporary HP equal to your Armor Class. You die when they run out, or if an enemy executes you. <i>Ends:</i> You're stabilized with a MedKit.",
   "Unconscious": "You drop what you're holding and fall Prone. Can't move, act or react. You fail STR and DEX saves, and attacks against you have advantage. Any melee hit on you is an execution: it kills outright, unless the attacker says it's non-lethal. <i>Ends:</i> A knocked-out NPC wakes after 10 minutes, or 1 hour if tranquilized.",
   "Frightened": "Can't move closer to the source. Disadvantage on attacks while you can see it. <i>Ends:</i> The effect that caused it says so.",
   "Prone": "You can only crawl, at half speed. Your melee attacks have disadvantage. Melee attacks against you have advantage, and attacks from more than 2 yards away have disadvantage. <i>Ends:</i> You spend half your speed to stand.",
   "Grappled": "Speed 0. Disadvantage on attacks against anyone but the person holding you. You can't use rifles or heavy weapons. They can drag you at half speed. <i>Ends:</i> You use Dash / Escape and win Athletics or Acrobatics against their Athletics, or they let go, are stunned or go down. A Bruiser's grapple uses its own save.",
-  "Restrained": "Cuffed, tied or strapped down. Speed 0, no use of your hands, and you fail DEX saves. Attacks against you have advantage. <i>Ends:</i> An ally frees you with an action, or you slip it with Acrobatics or Sleight of Hand: DC 10 for tape, 15 for rope or zip ties, 20 for handcuffs. Failing by 5 or more alerts your captor.",
+  "Restrained": "Cuffed, tied or strapped down. Speed 0, no use of your hands, and you fail DEX saves. Attacks against you have advantage. <i>Ends:</i> An ally frees you with an action, or you slip it with Acrobatics or Sleight of Hand: DC 10 for tape, 15 for rope or zip ties, 20 for handcuffs. A natural 1 alerts your captor.",
   "Blinded": "You can't see, and fail any check that needs sight. Your attacks have disadvantage, and attacks against you have advantage. <i>Ends:</i> The cause ends, or you leave the smoke or darkness.",
   "Deafened": "You can't hear, use comms or be affected by anything you'd need to hear. You fail checks that need hearing. <i>Ends:</i> The end of your next turn, or 1 minute after a large explosion.",
-  "Pinned Down": "You're in the path of suppressing fire. Disadvantage on attacks, and you can't Dash. <i>Ends:</i> The fire stops, or you reach full cover or leave the area.",
-  "Hobbled": "A leg wound. Half speed, and you can't Dash. In a foot chase, each beat costs 1 extra Stamina. <i>Ends:</i> A MedKit's Treat Wounds action, or a long rest.",
+  "Pinned Down": "You're in the path of suppressing fire. Disadvantage on attacks, and you can't Dash. Once per round at most, make a DEX save or take 1d8 when you enter the area, attack, stand up, move upright, or use an item or kit. Staying down, crawling and talking on comms are safe. Half cover gives +2 on the save, and three-quarter cover gives +5. <i>Ends:</i> The fire stops, or you reach full cover or leave the area.",
+  "Hobbled": "A leg wound. Half speed, and you can't Dash. In a foot chase, each beat costs 1 extra Stamina. <i>Ends:</i> Someone finishes Treat Wounds with a MedKit, or a long rest.",
   "On Fire": "1d6 damage at the end of each round, starting the round after you catch fire. Armor doesn't help, and there's no impact roll. <i>Ends:</i> Someone spends an action to smother it, you spend an action to drop and roll (you end up Prone), or you hit water.",
   "Choking": "You can't breathe or speak, so you can't use comms. With a deep breath you last 1 minute plus 10 seconds per point of CON modifier. Caught off guard, you last 5 rounds plus your CON modifier (minimum 1). After that you're Unconscious, and 5 rounds later an agent is Downed and an NPC dies. <i>Ends:</i> You can breathe again.",
-  "Poisoned": "Disadvantage on attacks and skill checks. <i>Ends:</i> The poison's time is up, or someone spends an action and a MedKit charge and passes a Medicine check at DC 15.",
+  "Poisoned": "Disadvantage on attacks and skill checks. <i>Ends:</i> The poison's time is up, or someone spends 2 turns of work and a MedKit charge and passes a Medicine check at DC 15.",
   "Drugged": "Sedatives, truth serum or too many martinis. Disadvantage on WIS and CHA saves, and on Insight, Deception, Perception and Endurance. <i>Ends:</i> 1 hour, or after a short rest for alcohol.",
   "Exhausted": "Each level gives −2 on every d20 you roll, up to 3 levels. A fourth leaves you Unconscious. <i>Ends:</i> A long rest removes one level. The Debrief clears them all.",
   "Hidden": "Enemies don't know where you are and can't target you. Your first attack has advantage, and you can use Silent Takedown if you have it. An invisible agent counts as Hidden even in plain sight. <i>Ends:</i> You attack, make a loud noise, step into view, or lose Stealth against Perception. A Suppressed shot only gives you away to people close enough to hear it (see Weapons).",
@@ -1476,6 +1705,7 @@
   "Combat conditions": [
    "Bleeding",
    "Stunned",
+   "Concussed",
    "Downed",
    "Unconscious",
    "Frightened",
@@ -1508,9 +1738,10 @@
   ]
  },
  "med": {
-  "Stop bleeding": "1 action, no charge. Ends the Bleeding condition.",
-  "Treat wounds": "1 action + 1 charge each. Heal 5 HP per action, plus your proficiency bonus with Medicine. Also stops bleeding.",
-  "Stabilize a downed agent": "1 action + 1 charge. Medicine check DC 10, DC 15 under fire. On a success, they wake at 1 HP. On a failure, the charge is spent and they're still downed."
+  "Stop bleeding": "Ends every bleed. <i>Needs:</i> First aid kit use, or a MedKit. <i>Takes:</i> 2 turns. With Medicine: 1 turn. Field Medic: Bonus action.",
+  "Treat wounds": "Heals 10 HP, plus your proficiency bonus with Medicine. Ends every bleed and Hobbled. <i>Needs:</i> 1 MedKit charge. <i>Takes:</i> 3 turns. With Medicine: 2 turns. Field Medic: 1 turn.",
+  "Stabilize": "They wake at 1 HP. Ends every bleed. <i>Needs:</i> 1 MedKit charge. <i>Takes:</i> 1 turn, then a Medicine check. With Medicine: 1 turn, then a Medicine check. Field Medic: 1 turn, no check.",
+  "Treat poison": "Ends Poisoned. <i>Needs:</i> 1 MedKit charge. <i>Takes:</i> 2 turns, then a Medicine check at DC 15. With Medicine: 2 turns, then a Medicine check at DC 15. Field Medic: 1 turn, then the same check."
  },
  "boni": {
   "Bruiser": {
@@ -1641,17 +1872,17 @@
  },
  "comp": {
   "foot": [
-   "A crowd closes in. Sprint has disadvantage; Weave doesn't",
-   "A locked gate or fence. Parkour (DC 15) or lose 1 Gap",
-   "A dead end. Shortcut (DC 15) or lose 1 Gap",
+   "A crowd closes in. Sprint has disadvantage for both sides",
+   "A locked gate or fence. The quarry's call must be Parkour, DC 15",
+   "A dead end. The quarry's call must be Shortcut, DC 15",
    "Police on the corner. Anyone armed and running draws attention",
-   "Stairs, a roof or a fire escape. Parkour or Athletics, DC 12",
+   "Stairs, a roof or a fire escape. The quarry's call must be Parkour or Sprint, DC 10",
    "An opening: a crowd, a doorway, a passing tram. The quarry gets advantage this beat"
   ],
   "wheels": [
-   "Gridlock. Floor It has disadvantage; Cut Through doesn't",
-   "A turning lorry. Cut Through (DC 15) or collide",
-   "A wrong turn. Navigate (DC 15) or lose 1 Gap",
+   "Gridlock. Floor It has disadvantage for both sides",
+   "A turning lorry. The quarry's call must be Cut Through, DC 15",
+   "A wrong turn. The quarry's passenger passes Navigate at DC 15, or the driver has disadvantage",
    "A police car joins the chase as a second pursuer",
    "A tram line or a bridge. Lose Them has advantage this beat",
    "An opening: an alley, a tunnel, a car park. The quarry gets advantage this beat"

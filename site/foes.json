@@ -362,7 +362,7 @@
    },
    {
     "n": "Breach and Clear",
-    "t": "Once per phase, kicks a door and throws a flashbang. Everyone in a 10-yard sphere makes a CON or DEX save at DC 13 or is blinded, deafened and stunned.",
+    "t": "Once per phase, kicks a door and throws a flashbang. Everyone in a 10-yard sphere makes a CON or DEX save at DC 13 or is Concussed and Deafened for two turns, and Blinded for the first. A pass still leaves them Deafened.",
     "ask": [
      "save:CON",
      "save:DEX"
@@ -665,7 +665,7 @@
    },
    {
     "n": "Stack and Breach",
-    "t": "Once per phase, the fireteam breaches a room together. One operator throws a flashbang (10-yard sphere, CON or DEX save at DC 14, blinded, deafened and stunned on a failure), and the rest attack with advantage that round.",
+    "t": "Once per phase, the fireteam breaches a room together. One operator throws a flashbang (10-yard sphere, CON or DEX save at DC 14, Concussed and Deafened for two turns and Blinded for the first on a failure, Deafened on a pass), and the rest attack with advantage that round.",
     "ask": [
      "save:CON",
      "save:DEX"

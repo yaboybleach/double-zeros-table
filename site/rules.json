@@ -927,7 +927,7 @@
   "Lockpicking kit": {
    "Kit": "Lockpicking kit",
    "Stat": "DEX",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Advanced mechanical locks and safes",
    "Proficient skillsets": "Infiltrator"
   },
@@ -970,13 +970,13 @@
    "Kit": "Hacking rig",
    "Stat": "INT",
    "Charges": "Unlimited",
-   "Use": "Field terminal for getting into systems",
+   "Use": "Field terminal for getting into systems. A failure on a watched system lets them hack back: see Counter-hacking below",
    "Proficient skillsets": "Tech Operative (standard issue)"
   },
   "Electronics kit and tinker's tools": {
    "Kit": "Electronics kit and tinker's tools",
    "Stat": "INT",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Build, fix and rewire devices",
    "Proficient skillsets": "Tech Operative"
   },
@@ -990,14 +990,14 @@
   "Cheating set": {
    "Kit": "Cheating set",
    "Stat": "DEX",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Rig cards, dice and games",
    "Proficient skillsets": "Faceman"
   },
   "Athletics kit": {
    "Kit": "Athletics kit",
    "Stat": "STR",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Climbing gear and ropes",
    "Proficient skillsets": "Bruiser"
   },
@@ -1011,21 +1011,21 @@
   "Breaching kit": {
    "Kit": "Breaching kit",
    "Stat": "STR",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Crowbar, bolt cutters, hydraulic spreader. Force bars, shutters and locked cars",
    "Proficient skillsets": "Bruiser"
   },
   "Mechanic's kit": {
    "Kit": "Mechanic's kit",
    "Stat": "INT",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Fix, sabotage or hot-wire a vehicle. In a chase, use it to Patch Up",
    "Proficient skillsets": "Sharpshooter, Tech Operative"
   },
   "Survival kit": {
    "Kit": "Survival kit",
    "Stat": "WIS",
-   "Charges": "Unlimited",
+   "Charges": "3 spares",
    "Use": "Shelter, fire, water and tracking. One check, DC 15, protects the whole team from extreme weather for a night",
    "Proficient skillsets": "Bruiser, Sharpshooter"
   },

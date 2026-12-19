@@ -117,7 +117,7 @@ export function derive(d, R) {
   const kitOk = k => !!R.kit[k] && (bg?.kit === k || (R.kit[k]['Proficient skillsets'].includes(d.skillset) && (k !== "Poisoner's kit" || d.specs.includes('Assassin')))), freeKits = Object.keys(R.kit).filter(k => k !== 'MedKit' && kitOk(k));
   if (!d.kit) problems.push('Choose your free kit'); else if (!kitOk(d.kit)) problems.push(`Your free kit must be one your skillset or background is proficient with`);
   const budget = 4 + 2 * Math.floor((d.cl - 1) / 2) + 2 * feat('Deep Pockets'), medkit = d.kits.includes('MedKit'), allKits = [...new Set([d.kit, ...d.kits])].filter(Boolean);
-  const kits = allKits.filter(k => k !== 'MedKit').map(k => { const s = AB.indexOf(R.kit[k].Stat), p = kitOk(k), ch = parseInt(R.kit[k].Charges, 10) || 0; return { n: k, stat: AB[s], prof: p, mod: m[s] + (p ? pb : 0), max: ch, key: `kit/${k}` }; });
+  const kits = allKits.filter(k => k !== 'MedKit').map(k => { const s = AB.indexOf(R.kit[k].Stat), p = kitOk(k), ch = parseInt(R.kit[k].Charges, 10) || 0; return { n: k, stat: AB[s], prof: p, mod: m[s] + (p ? pb : 0), max: ch, spare: /spare/.test(R.kit[k].Charges), key: `kit/${k}` }; });
 
   const max = (d.hpRoll || K.hp) + K.con * ((d.cl >= 4) + (d.cl >= 7) + (d.cl >= 10)), downMax = ac + 5 * feat('Hard to Kill'), sp = 2 + Math.floor((d.cl - 1) / 2) + feat('Reserves'), hp = Math.max(0, max - d.state.hurt);
   const bleed = d.state.wounds.reduce((a, w) => a + w.b, 0), down = hp ? 0 : Math.min(downMax, d.state.down), conds = new Set(); if (bleed) conds.add('Bleeding'); if (!hp) conds.add('Downed'); if (d.state.exh) conds.add('Exhausted'); if (d.state.exh > 3) conds.add('Unconscious'); for (const c of d.state.conds) conds.add(c);

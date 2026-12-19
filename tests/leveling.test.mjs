@@ -20,3 +20,8 @@ test('the general feats do what they say', () => {
 test('hard to kill is five more hits taken while down', () => { const [d, x] = mk({ cl: 4, feats: ['Hard to Kill'] }); hurt(d, x.max, R); hurt(d, x.ac, R); let y = derive(d, R); assert.ok(!y.dead); assert.equal(y.downLeft, 5); hurt(d, 5, R); assert.ok(derive(d, R).dead); });
 test('paying for a level', () => { assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(cl => nextCost({ cl })), [3, 4, 6, 6, 8, 8, 10, 10, 12]); assert.equal(MEDALS[10], 67); assert.ok(canLevel({ cl: 3, medals: 6 }) && !canLevel({ cl: 3, medals: 5 }) && !canLevel({ cl: 10, medals: 99 })); });
 test('odd data is cleaned', () => { for (const gf of [null, 4, { s: 'x' }, { s: ['Hacking', 'Hacking'], arms: 'x', habit: 3, expert: 'constructor' }]) { const [d] = mk({ gf, master: 'x', feats: ['Alert', 'nope', 'constructor'], cl: 4 }); assert.deepEqual(clean(d, R), d); assert.equal(d.gf.arms, ''); } });
+test('kits that break have spares, digital ones never run out', () => {
+  const of = n => derive(clean({ skillset: 'Tech Operative', bg: 'Soldier', kits: [n] }, R), R).kits.find(k => k.n === n), q = n => [of(n).max, of(n).spare];
+  for (const n of ['Lockpicking kit', "Electronics kit and tinker's tools", 'Cheating set', 'Athletics kit', 'Breaching kit', "Mechanic's kit", 'Survival kit']) assert.deepEqual(q(n), [3, true], n);
+  for (const n of ['Communication kit', 'Hacking rig', 'Scope calibration and land navigation']) assert.deepEqual(q(n), [0, false], n); assert.deepEqual(q('Forgery kit'), [3, false]);
+});

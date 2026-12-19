@@ -103,3 +103,5 @@ test('field items, signature gear and the Breacher\'s charges', () => {
   assert.ok(go({ field: Array(4).fill('Stim shot') })[1].problems.some(p => /carry 3/.test(p))); assert.ok(go({ gadgets: ['Door ram'] })[1].problems.some(p => /concealed/.test(p)));
   assert.equal(go({ skillset: 'Bruiser', variant: 'Breacher', gadgets: ['Door ram', 'Taser'] })[1].gads, 1);
 });
+
+test('rules as written cards', () => { assert.equal(Object.keys(R.raw).length, 5); for (const t of Object.values(R.raw)) assert.ok(t.length > 100 && !/[|*#]|undefined/.test(t)); assert.match(R.raw['What to expect from the Spy Master'], /fair, fun, and active\./); });

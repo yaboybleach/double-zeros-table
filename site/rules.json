@@ -1937,5 +1937,12 @@
   3,
   4,
   6
- ]
+ ],
+ "raw": {
+  "Rules as written and rulings": "<b>Rules as written (RAW)</b> are the rules as they're published here. They're the default, so everyone knows what to expect. A <b>ruling</b> is a decision the Spy Master makes at the table. The Spy Master has the final say, and can approve, change or veto anything here.",
+  "Which one applies": "If a rule covers it, use the rule, unless the Spy Master says otherwise.<br><br>If no rule covers it, the Spy Master decides. Usually that means picking a check and a DC.<br><br>If a rule gets in the way of a fair or fun game, the Spy Master can bend it.",
+  "At the table": "Say what your agent is trying to do. You don't need to know which rule applies.<br><br>The Spy Master makes the call, and play goes on.<br><br>If you think a rule was missed, say so once and briefly. The Spy Master's answer stands for the rest of the session.<br><br>Still disagree? Talk about it after the game. A ruling that keeps coming up should be written down as a house rule.",
+  "What to expect from the Spy Master": "If a ruling changes a rule your plan depends on, you'll hear it before you commit.<br><br>Rulings apply to agents and enemies alike, unless the story gives a reason.<br><br>Some DCs, rolls and results stay secret. The Spy Master may adjust them to keep the game fair, fun, and active.",
+  "Examples of rulings": "<b>One swap of a feat, specialization or skill pick per campaign.</b><br>A ruling could be: allowing a second swap after a major event in the story.<br><br><b>No medals for a session you miss.</b><br>A ruling could be: giving medals because your agent was still part of the mission.<br><br><b>You can write your own background.</b><br>A ruling could be: approving it, adjusting it or turning it down.<br><br><b>A kit with no charges or spares left can't be used until the next mission.</b><br>A ruling could be: letting you improvise parts, at a higher DC.<br><br><b>Breaking the plan ends the Plan bonus.</b><br>A ruling could be: keeping the bonus, because the new idea still fits the plan."
+ }
 }

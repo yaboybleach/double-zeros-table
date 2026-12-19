@@ -102,6 +102,9 @@ rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r[
 I['ftier']={r['Tier']:{'breaks':r['Breaks when'],'down':r['Silent Takedown']} for t in rub for r in t if 'Breaks when' in r}
 I['cost']={r['Enemy']:int(r['Cost']) for t in rub for r in t if 'Cost' in r and 'Enemy' in r}
 bud=next(t for t in rub if 'Threat level' in t[0])[0]; I['perAgent']=[int(bud[k]) for k in ('Low','Medium','High','Extreme')]
+# Rules as written: the intro, then one card for each heading under it
+gr=rd('Rules/General Rules.md'); raw=re.search(r'(?ms)^## Rules as Written and Rulings\n(.*?)(?=^## )',gr)[1]; hd=re.split(r'(?m)^### (.+)$',raw); blk=lambda b:'<br><br>'.join(md(l[2:] if l.startswith('- ') else l) for l in b.strip().split('\n') if l)
+I['raw']={'Rules as written and rulings':blk(hd[0])}|{h:'<br><br>'.join(f"<b>{r['Rules as written']}.</b><br>A ruling could be: {r['A ruling could be'][0].lower()+r['A ruling could be'][1:]}." for r in tabs(b)[0]) if '\n| ' in b else blk(b) for h,b in zip(hd[1::2],hd[2::2])}
 json.dump(I,open(sys.argv[2],'w'),ensure_ascii=False,indent=1)
 foes=sys.argv[2].replace('rules.json','foes.json'); assert foes!=sys.argv[2]
 json.dump(FOE,open(foes,'w'),ensure_ascii=False,indent=1)

@@ -8,6 +8,7 @@ import * as MS from './mission.js';
 import * as FX from './files.js';
 import * as CX from './pursuit.js';
 import * as EN from './plans.js';
+import * as DS from './dossier.js';
 import { foeOf, attacks, spend, useUp, condsOf, inTracker, foeActions } from './foes.js';
 let L = { cid: null }, want = null, D = null, held = false, late = false; // L: the table we're connected to. D: the open roll. want: a call to answer once the sheet opens.
 export const P = { open: false, hid: true, mini: false }, kept = new Map(), repaint = all => { if (all) for (const q of ['#desk', '#board', '#live']) if ($(q)) $(q).was = ''; paint(); }; // kept: half-typed boxes, so news from the table never wipes them
@@ -73,7 +74,7 @@ export function fill(e, h) {
   if (id) { const n = document.getElementById(id); n?.focus({ preventScroll: true }); try { if (typeof sel === 'number') n.setSelectionRange(sel, sel); } catch { /* number boxes */ } }
 }
 function paint() {
-  if (held) { late = true; return; } let e = $('#live'); const off = !L.cid || S.at === 'plan'; document.body.classList.toggle('tabled', !off); if (off) { e?.remove(); return S.at === 'plan' ? EN.paint() : undefined; }
+  if (held) { late = true; return; } DS.paint(L.t, !!L.cid && sm()); let e = $('#live'); const off = !L.cid || S.at === 'plan'; document.body.classList.toggle('tabled', !off); if (off) { e?.remove(); return S.at === 'plan' ? EN.paint() : undefined; }
   if (!e) { e = document.createElement('aside'); e.id = 'live'; e.className = 'idx'; e.setAttribute('aria-label', 'The table'); document.body.append(e); } e.classList.toggle('open', P.open); e.classList.toggle('mini', P.mini); document.body.classList.toggle('mini', P.mini); fill(e, panel()); const k = $('#desk'); if (k && L.t) fill(k, desk()); const q = $('#board'); if (q && L.t) { q.className = L.t.mission ? 'paper dk' : ''; fill(q, MS.board(L.t)); } FX.paintFiles(L.t);
 }
 const wide = () => matchMedia('(min-width:1200px)').matches;
@@ -269,7 +270,7 @@ function calling() {
 /* Actions. app.js runs these with the rest, so a failed one shows its message. */
 const upd = (t, v, id, k = 'id') => act(() => ask(db.from(t).update(v).eq(k, id))), turnOf = (x, end) => { const [r, t] = x.split('|'); return act(() => rpc('next_turn', { cid: L.cid, at_round: +r, at_turn: t || null, skip_to_end: !!end })); };
 export const actions = {
-  ...MS.actions, ...FX.actions, ...CX.actions, ...foeActions, ...EN.planActions,
+  ...MS.actions, ...DS.actions, ...FX.actions, ...CX.actions, ...foeActions, ...EN.planActions,
   lvMap: () => go('#m=' + L.cid),
   rl: open, rm: chose, f_roll: send, lvNo: shut, lvPeek: () => { if (wide()) tuck(false); else { P.open = !P.open; paint(); } }, lvPanel: () => tuck(true), lvOk: () => { L.notice = ''; paint(); },
   lvCall: async x => { const c = L.t.calls.find(c => c.id === x); if (agentHere() && S.at === 'map' && c.character_id !== S.id && S.team?.some(a => a.id === c.character_id)) await swap(c.character_id); if (agentHere() && c.character_id === S.id) return open('c:' + x); want = x; P.open = false; go('#a=' + c.character_id); },

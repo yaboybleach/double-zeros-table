@@ -185,3 +185,18 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 
 /* Backgrounds */
 .bgx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 14px;margin-top:12px;border-left:4px solid var(--ink);padding:4px 0 10px 14px}.bgx>p,.bgx>small,.bgx>label:has(textarea){grid-column:1/-1}.bgx p{margin:6px 0 0}.bgx textarea,.bgx select,.bgx input{width:100%}.bgr{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}@media(max-width:620px){.bgr{grid-template-columns:1fr}}
+
+/* Enemy files: a manila tab on the left edge of the Spy Master's screens */
+#dossier{position:fixed;left:0;top:0;z-index:6;color-scheme:light;--ink:#1f1e1b;--dim:#55524a;--line:#aaa28f;--red:#a8261f;color:var(--ink);font-family:"Courier Prime","Courier New",monospace}
+#dossier .dtab{position:fixed;left:0;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;background:#d9c497;border:1px solid #9c8650;border-left:0;border-radius:6px 0 0 6px;padding:16px 9px;min-width:44px;font:400 16px/1 "Special Elite","Courier New",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);box-shadow:-2px 0 8px #0004;cursor:pointer}
+#dossier .dtab:hover{background:#e6d4ab}#dossier.open .dtab{left:min(560px,100vw)}
+#dossier .dwr.idx{position:fixed;left:0;top:0;bottom:0;width:min(560px,100vw);box-sizing:border-box;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 32px;background:#d9c497;border-right:1px solid #9c8650;box-shadow:4px 0 24px #0007;display:grid;gap:12px;align-content:start}
+#dossier .dhd{justify-content:space-between;flex-wrap:nowrap;border:0;margin:0}#dossier .dhd h2{font-size:24px;margin:0}#dossier .dhd button{min-height:40px;font-size:16px}
+#ds-q{width:100%;box-sizing:border-box;min-height:44px;font-size:16px}#dossier .dwr>.blk{background:#f6f0e1;border:1px solid #b9a273;padding:4px 14px 14px}
+.dfold{position:relative;padding-top:26px;margin:0}.dlbl{position:absolute;top:0;left:18px;background:#d9c497;border:1px solid #9c8650;border-bottom:0;border-radius:6px 6px 0 0;padding:4px 14px;font:400 13px/1.2 "Special Elite","Courier New",monospace;letter-spacing:.08em;max-width:calc(100% - 50px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsheet{background:#f6f0e1;border:1px solid #9c8650;box-shadow:0 2px 0 #b9a273;padding:16px 18px 18px;display:grid;gap:8px}
+.dtop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:flex-start;border-bottom:2px solid var(--ink);padding-bottom:10px}.dtop>div{flex:1 1 220px;min-width:0}.dtop .dfile{display:block;font:400 12px/1.2 "Special Elite","Courier New",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.dsheet h2{font:400 30px/1.1 "Special Elite","Courier New",monospace;margin:4px 0 2px;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:break-word;font-size:clamp(24px,7vw,30px)}
+.dstamp{flex:none;border:3px solid #a3241c;color:#a3241c;font:400 15px/1.1 "Special Elite","Courier New",monospace;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;transform:rotate(-7deg);margin-top:10px}
+.dfoot{margin:6px 0 0!important;font:400 12px/1.2 "Special Elite","Courier New",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:right}
+@media print{#dossier{display:none}}

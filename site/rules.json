@@ -70,7 +70,7 @@
     "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
     "Stat bonus": "+2 CHA, +1 INT. Save proficiencies: CHA, WIS",
     "Armor": "Light",
-    "Weapons": "Small firearms, knives, concealed weapons. Max loadout: Light",
+    "Weapons": "Small firearms, knives, concealed weapons, unarmed. Max loadout: Light",
     "Kits": "Disguise kit, forgery kit, cheating set, concealment kit, interrogation kit",
     "Skills (2 of 6)": "Deception, Insight, Performance, Persuasion, Seduction, Sleight of Hand"
    },
@@ -122,7 +122,7 @@
     "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
     "Stat bonus": "+2 WIS, +1 CHA. Save proficiencies: WIS, CHA",
     "Armor": "Light, medium",
-    "Weapons": "Small firearms, batons, knives. Max loadout: Medium",
+    "Weapons": "Small firearms, batons, knives, unarmed. Max loadout: Medium",
     "Kits": "Communication kit, forgery kit, cleaner's kit, forensics kit, interrogation kit",
     "Skills (3 of 20)": "Any skill on the master list"
    },
@@ -226,7 +226,7 @@
     "HP": "21 fixed, or 3d10 rolled three times keeping the best. +3 per Conditioning",
     "Stat bonus": "+2 DEX, +1 INT. Save proficiencies: DEX, INT",
     "Armor": "Light, medium, camouflage gear",
-    "Weapons": "Rifles, pistols, bows, thrown. Close Quarters adds SMGs and shotguns. Max loadout: Medium",
+    "Weapons": "Rifles, pistols, bows, thrown, unarmed. Close Quarters adds SMGs and shotguns. Max loadout: Medium",
     "Kits": "Scope calibration tools, land navigation kit, mechanic's kit, survival kit",
     "Skills (2 of 6)": "Athletics, Driving, Insight, Perception, Stealth, Survival"
    },
@@ -278,7 +278,7 @@
     "HP": "17 fixed, or 3d8 rolled three times keeping the best. +2 per Conditioning",
     "Stat bonus": "+2 INT, +1 WIS. Save proficiencies: INT, WIS",
     "Armor": "Light",
-    "Weapons": "Small firearms, light melee. Max loadout: Light",
+    "Weapons": "Small firearms, light melee, unarmed. Max loadout: Light",
     "Kits": "Electronics kit, demolitions kit, tinker's tools, forensics kit, mechanic's kit. A hacking kit is in the base loadout",
     "Skills (2 of 7)": "Analysis, Hacking, Insight, Investigation, Medicine, Perception, Surveillance"
    },
@@ -1071,6 +1071,7 @@
   "Cross-Trained": "Gain two skills from any skillset's list.",
   "Deep Pockets": "+2 personal Requisition points every mission.",
   "Field Medic": "Stop bleeding as a bonus action, treat wounds in 1 turn, and stabilize a downed ally without a roll, even under fire.",
+  "Hand-to-Hand": "Your unarmed strikes deal 1d4 plus STR or DEX, whichever is higher. Iron Fist's 1d6 plus STR is still better, and the two don't stack. When you take the Attack action and make an unarmed strike, you can make a second one as a bonus action. Once per turn, when an unarmed strike hits, you can add a move. The target resists with a STR or DEX save against DC 8 + proficiency + the stat you struck with. Disarm: they drop what's in one hand. Trip: they're knocked Prone. Shove: they're pushed 2 yards. Grab: they're Grappled, which needs both your hands free.",
   "Hard to Kill": "When you're downed, you start with 5 extra downed HP.",
   "Iron Will": "Advantage on saves against being Frightened, Charmed or Drugged.",
   "Pack Mule": "Your loadout holds 1 more gadget, and you can carry 1 more field item.",

@@ -179,13 +179,14 @@ export function useField(d, n) { if (!spend(d, n)) return false; const s = d.sta
 export function newMission(d, R) { recover(d, true); d.field = d.field.filter(n => !/Site-specific/.test(R.field[n].Effect)); const s = d.state; s.used = Object.fromEntries(Object.entries(s.used).filter(([k]) => k.endsWith('/campaign'))); s.mags = 0; }
 export function modes({ n, w, mod: m, rounds }, d) {
   if (rounds) return rounds.map(q => ({ t: q.Round, cost: 1, blast: true, dice: parseDice(q.Damage)?.dice || [], mod: 0, radius: q.Radius }));
-  const gun = /firearm|Rifle|Heavy/.test(w.Class), cuts = /^Knife/.test(w.Class), o = (t, x, e) => ({ t, ...x, mod: x.mod + m, gun, cuts, ...e }), fist = d.feats.includes('Iron Fist') ? { dice: [[1, 6]], mod: 0 } : { dice: [], mod: 1 };
+  const gun = /firearm|Rifle|Heavy/.test(w.Class), cuts = /^Knife/.test(w.Class), o = (t, x, e) => ({ t, ...x, mod: x.mod + m, gun, cuts, ...e }), fist = d.feats.includes('Iron Fist') ? { dice: [[1, 6]], mod: 0 } : d.feats.includes('Hand-to-Hand') ? { dice: [[1, 4]], mod: 0 } : { dice: [], mod: 1 };
   if (n === 'Unarmed strike') return [o('', fist)]; if (/unarmed/.test(w.Damage)) return [o('', { dice: [...fist.dice, [1, 4]], mod: fist.mod })];
   const out = w.Damage.split(', ').map(t => { const q = t.match(/^(\d+d\d+)(?: (\w+))?$/); return q && o(q[2] ? q[2][0].toUpperCase() + q[2].slice(1) : '', parseDice(q[1])); }).filter(Boolean); if (!w.Modes) return out;
   return w.Modes.split(', ').map(t => ({ ...out[0], t, cost: COSTS[t], ...(t === 'Burst' ? { adv: -1, dice: out[0].dice.map(([n, f]) => [n + 1, f]) } : t === 'Full' ? { best: true } : {}) }));
 }
-// An unarmed strike uses STR. Proficiency comes from the skillset's weapon list.
-export const unarmed = (d, x, R) => ({ n: 'Unarmed strike', w: { Class: 'Unarmed', Damage: '1', Properties: 'Blunt. A 6 knocks out' }, stat: 'STR', mod: x.m[0], hit: x.m[0] + (/unarmed/i.test(R.cls[d.skillset].p.Weapons) ? x.pb : 0) });
+// Every agent is proficient with an unarmed strike. It uses STR, or STR or DEX with Hand-to-Hand, which also adds a second strike and martial moves.
+export const unarmed = (d, x, R) => { const h = d.feats.includes('Hand-to-Hand'), dex = h && x.m[1] > x.m[0], m = x.m[dex ? 1 : 0];
+  return { n: 'Unarmed strike', w: { Class: 'Unarmed', Damage: '1', Properties: h ? 'Blunt. A 6 knocks out. A second strike as a bonus action. Once a turn on a hit: Disarm, Trip, Shove or Grab (both hands free)' : 'Blunt. A 6 knocks out' }, stat: dex ? 'DEX' : 'STR', mod: m, hit: m + (/unarmed/i.test(R.cls[d.skillset].p.Weapons) ? x.pb : 0) }; };
 // What a damage roll does to this target. q is the roll's dice. A vest turns a firearm's torso hit into a non-vital one.
 export function impact(q, mod, { vest, mook } = {}) {
   const { hit, sum, gun, cuts } = q, saved = !!(vest && gun && (hit === 4 || hit === 5)), mult = saved ? 1 : hit > 5 ? (gun ? 3 : 1) : hit > 3 ? 2 : 1, bleeds = (gun || cuts) && !saved;

@@ -70,7 +70,15 @@ test('firing modes spend rounds', () => {
   const had = derive(d, R).mags; assert.ok(reload(d, 'M4', R)); assert.deepEqual([g('M4').left, derive(d, R).mags], [30, had - 1]); assert.equal(reload(d, 'M4', R), false); shoot(d, 'M4', R, 'Full', true); assert.equal(g('M4').left, 20);
   assert.deepEqual(clean({ weapons: ['M4'], state: { fired: { M4: 999, Nope: 3 }, mode: { M4: 'Burst' } } }, R).state.mode, {}); recover(d, true); assert.equal(g('M24').left, 5);
 });
-test('who is proficient with unarmed strikes', () => { const u = s => { const d = clean({ skillset: s, st: [14, 8, 8, 8, 8, 8] }, R), x = derive(d, R); return unarmed(d, x, R).hit - x.m[0]; }; assert.deepEqual(SKILLSETS.filter ? ['Bruiser', 'Infiltrator', 'Handler', 'Sharpshooter'].map(u) : [], [2, 2, 0, 0]); });
+test('who is proficient with unarmed strikes', () => { const u = s => { const d = clean({ skillset: s, st: [14, 8, 8, 8, 8, 8] }, R), x = derive(d, R); return unarmed(d, x, R).hit - x.m[0]; }; assert.deepEqual(SKILLSETS.map(u), SKILLSETS.map(() => 2)); });
+test('Hand-to-Hand', () => {
+  const mk = (st, feats) => { const d = clean({ skillset: 'Infiltrator', cl: 4, st, feats }, R), x = derive(d, R); return [unarmed(d, x, R), x, d]; };
+  const [u, x, d] = mk([8, 16, 10, 10, 10, 10], ['Hand-to-Hand']); assert.equal(u.stat, 'DEX'); assert.equal(u.mod, x.m[1]); assert.equal(u.hit, x.m[1] + x.pb); assert.deepEqual(modes(u, d)[0].dice, [[1, 4]]); assert.match(u.w.Properties, /Grab \(both hands free\)/);
+  const [s] = mk([16, 8, 10, 10, 10, 10], ['Hand-to-Hand']); assert.equal(s.stat, 'STR');
+  const [n, , nd] = mk([8, 16, 10, 10, 10, 10], []); assert.equal(n.stat, 'STR'); assert.deepEqual(modes(n, nd)[0].dice, []);
+  const b = clean({ skillset: 'Bruiser', cl: 7, st: [16, 8, 10, 10, 10, 10], feats: ['Iron Fist', 'Hand-to-Hand'] }, R); assert.deepEqual(modes(unarmed(b, derive(b, R), R), b)[0].dice, [[1, 6]]);
+  assert.match(R.feat['Hand-to-Hand'], /both your hands free/);
+});
 test('machine guns suppress without a feat and eat two spares a reload; suppressed guns carry their own distance', () => {
   const d = clean({ skillset: 'Bruiser', weapons: ['M249 SAW', 'M4', 'Suppressed pistol'] }, R), w = n => derive(d, R).weapons.find(q => q.n === n), m0 = derive(d, R).mags;
   assert.deepEqual([canSuppress(w('M249 SAW').w, d, 'Full'), canSuppress(w('M4').w, d, 'Full'), canSuppress(w('Suppressed pistol').w, d, 'Bolt')], [true, false, false]);

@@ -6,7 +6,7 @@ const SOCIAL = new Set(['Deception', 'Persuasion', 'Intimidation', 'Seduction', 
 export const is = (cls, cl = 1) => AGENT.cls === cls && AGENT.cl >= cl;
 // Uses at the start of a mission. Per-mission ones grow at Clearance Levels 5 and 9.
 export const uses = ({ cls, cl }) => { const b = (cl >= 5) + (cl >= 9), at = (l, n) => (cl >= l ? n : 0); return { Bruiser: { stunt: at(2, 1), surge: at(3, 2 + b) }, Faceman: { tongue: at(2, 3 + b) }, Handler: { intel: 1, car: 1, presence: at(2, 3 + b), room: at(3, 1) }, Sharpshooter: { deadeye: at(3, 3 + b) }, 'Tech Operative': { gadget: at(2, 3 + b), tech: at(3, 1) } }[cls] || {}; };
-export const ready = sheet => ({ uses: uses(sheet), thp: 0, surge: 0, watching: false, aimed: false, nest: false, still: 0, boost: false, intel: false });
+export const ready = sheet => ({ gear: {}, points: 4 + 2 * Math.floor((sheet.cl - 1) / 2), lent: 0, was: null, uses: uses(sheet), thp: 0, surge: 0, watching: false, aimed: false, nest: false, still: 0, boost: false, intel: false });
 const PHASE = ['stunt', 'intel', 'room', 'tech']; // these come back when the bug is in and the way out begins
 
 export function skilled(g, m) {
@@ -21,6 +21,7 @@ export function skilled(g, m) {
     if (label === 'Deception' && is('Faceman')) { edge = 1; why.push('Cover Identity'); }
     if (m.intel && (label === 'Investigation' || label === 'Perception')) { m.intel = false; edge = 1; why.push('Tactical Intel'); }
     if (SOCIAL.has(label) && m.agents) { const me = m.cur; let from = -1; m.each(i => { if (i !== me && from < 0 && left('tongue') && far(g, m.agents[me].g) <= REACH) { from = i; spend('tongue'); } }); if (from >= 0) { plus += d(4); why.push('Silver Tongue'); } }
+    if (m.asked?.includes('camera') && label === 'Hacking') { edge = 1; why.push('good intel'); } if (m.asked?.includes('code') && label === 'Investigation' && g.f === 1) { edge = 1; why.push('good intel'); } if (m.follows?.(label)) { plus += 2; why.push('the plan'); }
     if (m.boost) { m.boost = false; plus += d(4); why.push('Command Presence'); } return { edge, plus, why: why.join(', ') };
   };
   m.soften = (r, where) => { // what armor of the soul takes off a hit

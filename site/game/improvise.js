@@ -21,6 +21,7 @@ export function improvising(g, m) {
   m.goals = h => (h.guard ? ['bluff', 'distract', 'trap'] : h.at ? ['distract', 'learn', 'trap', 'hide'] : ['distract', 'open', 'hide', 'break', 'learn', 'trap']);
   m.readIdea = (text, h) => read(text, h, m.goals(h), SKILLS, bonusOf);
   const spots = h => { if (h.at) return [h.at]; if (h.thing) return h.thing.spots; const p = h.win ? h.win.p : h.door ? [h.door.a, h.door.b, h.door.c, h.door.d] : h.wall ? null : h.camera ? [19, 12, 20, 13] : h.lamp !== undefined ? (l => [l.x, l.y, l.x + 1, l.y + 1])(g.map.floors[g.f].lights[h.lamp]) : null; if (h.wall) return [h.wall.near[0], h.wall.far].filter(q => g.isFree(0, ...q)); const out = [], flat = p[1] === p[3], thin = flat || p[0] === p[2]; for (let y = p[1] - 1; y <= p[3]; y++) for (let x = p[0] - 1; x <= p[2]; x++) { if (thin && (flat ? x < p[0] || x >= p[2] : y < p[1] || y >= p[3])) continue; if (g.isFree(g.f, x, y) && (!h.win || g.inside(x, y) === g.inside(g.x, g.y))) out.push([x, y]); } return out; };
+  m.spots = spots; m.bonusOf = bonusOf;
   const nameOf = h => (h.guard ? h.guard.n : h.at ? 'this spot' : `the ${m.menu(h).n.toLowerCase()}`);
   m.improvise = (h, goal, skill, idea) => {
     const G = GOALS[goal], name = nameOf(h), idea_ = m.readIdea(idea || '', h), mine = idea_.goal === goal, way = mine ? idea_.way?.id : null, key = goal + (way || skill), act = () => m.work(goal === 'bluff' ? 'Talking' : 'Improvising', goal === 'bluff' ? 0.8 : 2.5, () => {

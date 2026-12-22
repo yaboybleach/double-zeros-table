@@ -4,7 +4,7 @@ import { MAX } from './party.js';
 
 const EVERY = 170, BEAT = 1000, GONE = 7000, SAVE = 15000; // milliseconds between updates, heartbeats, giving up on someone, and saves
 // `net` carries messages: { send(msg), on: null, save(state), load() }. Without one, you're playing alone.
-export function session({ map, id, sheet, net, first, ui, now = () => performance.now(), rand }) {
+export function session({ map, id, sheet, net, first, brief, ui, now = () => performance.now(), rand }) {
   const s = { role: 'seek', w: null, me: 0, seats: [], run: '', ep: 0, host: null, sent: 0 }; const seen = {}; let n = 0, last = {}, lastSend = -1e9, lastHost = now(), lastHi = -1e9, lastPing = -1e9, lastSave = now(), began = now(), flush = false, ev = null, logged = 0, queue = [], hostHi = 0, asked = -1e9, wasFight = false, saved, resend = false, alone = now();
   const send = q => { if (net) { s.sent++; net.send(q); } }, say = q => JSON.parse(JSON.stringify(q)), events = () => (ev ||= { dice: [], log: [], fx: [] });
   const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
@@ -13,11 +13,11 @@ export function session({ map, id, sheet, net, first, ui, now = () => performanc
   function host(state) { // start running the mission, fresh or from what's known of it
     s.role = 'host'; s.host = id; s.ep = (state?.ep || s.ep || 0) + 1;
     if (state) { const had = !!s.w && s.run === state.run; s.run = state.run; if (!had) { enter(state.seats); s.w.m.log.splice(0, 9, ...state.log); s.w.m.said = Math.max(0, ...state.log.map(l => l.id)); } unpack(s.w, state.d, true); adopt(s.w, state.d.h); }
-    else { s.run = Math.random().toString(36).slice(2, 8); enter([{ id, sheet }]); } logged = s.w.m.said || 0;
+    else { s.run = Math.random().toString(36).slice(2, 8); enter([{ id, sheet }]); if (brief) s.w.m.scene = 'brief'; } logged = s.w.m.said || 0;
     s.seats.forEach((q, i) => { s.w.p.leave(i, q.id !== id && now() - (seen[q.id] ?? -1e9) > GONE); }); if (!s.seats.some(q => q.id === id)) seat(id, sheet); s.w.p.me = s.me = s.seats.findIndex(q => q.id === id); if (s.w.p.agents[s.me]?.away) s.w.p.leave(s.me, false); s.w.p.use(s.me); full(); ui.role?.(s);
   }
   const seat = (who, sh) => { let i = s.seats.findIndex(q => q.id === who); if (i < 0) { if (s.seats.length >= MAX || !sh || s.w.m.over) return -1; i = s.w.p.add(say(sh)); if (i < 0) return -1; s.seats.push({ id: who, sheet: say(sh) }); s.w.p.run(i, () => s.w.m.say(`${sh.name} has joined the mission.`, 'good')); } s.w.p.leave(i, false); return i; };
-  s.again = () => { if (s.role !== 'host') return; const keep = s.seats.filter((q, i) => q.id === id || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); logged = 0; n++; full(); };
+  s.again = () => { if (s.role !== 'host') return; const old = s.w.m, kit = new Map(s.seats.map((q, i) => [q.id, s.w.p.run(i, () => Object.keys(old.gear))])), plan = { ...old.plan, locked: false, bonus: false, why: '' }, asked = old.asked; const keep = s.seats.filter((q, i) => q.id === id || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); if (brief) { const { m } = s.w; m.scene = 'plan'; m.plan = plan; m.asked = asked; m.questions = Math.max(0, m.questions - asked.length); keep.forEach((q, i) => s.w.p.run(i, () => kit.get(q.id)?.forEach(n => m.sceneDo('buy', n)))); } logged = 0; n++; full(); };
   s.act = o => { if (!s.w) return; if (s.role === 'host') { const r = perform(s.w, s.me, o); flush = true; s.w.p.use(s.me); return r; } send({ t: 'o', id, o }); };
 
   function get(q) {

@@ -5,7 +5,7 @@ import { AGENT } from './mission.js';
 import { ready } from './abilities.js';
 
 const G = ['x', 'y', 'f', 'px', 'py', 'dx', 'dy', 'path', 'then', 'next', 'moving', 'part', 'sneak', 'lamp', 'wait', 'reach', 'hid', 'pace', 'job', 'load', 'steps', 'walked', 'see', 'lit', 'flipped', 'refused'];
-const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel'];
+const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel', 'gear', 'points', 'lent', 'was'];
 const F = ['mine', 'map', 'before', 'hidden'], W = ['held', 'low', 'lost'];
 const SPOTS = [[16, 23], [15, 23], [17, 23], [14, 23]];
 export const MAX = 4;
@@ -46,10 +46,10 @@ export function party(g, m, sheets) {
     if (drawn === g.changed && !force) return; drawn = g.changed; save(); g.team.forEach((t, k) => { t.fill(0); for (const a of agents) { if (a.away) continue; const s = a.g.see[k]; for (let i = 0; i < n; i++) if (s[i] > t[i]) t[i] = s[i]; } });
   };
   const nudge = a => { const [u, v] = a.hold; if (!g.moving && (!m.fight || (m.myTurn() && m.fight.mine.move > 0))) g.nudge(u, v); };
-  p.frozen = () => !m.fight && m.asking();
+  p.frozen = () => !!m.scene || !m.fight && m.asking();
   p.tick = dt => { // on the host only
-    if (m.over) return; const stop = p.frozen(); if (!stop) m.each(i => { if (m.ask || m.over) return; if (agents[i].hold) nudge(agents[i]); g.tick(dt); if (!m.fight) { if (g.moving) { m.still = 0; m.aimed = false; m.nest = false; } else m.still += dt; } });
-    m.tick(dt); if (m.reveal > 0 && !stop) m.reveal -= dt; p.sight(); use(p.me);
+    if (m.over) return; if (m.scene) { m.sceneCheck(); p.sight(); use(p.me); return; } const stop = p.frozen(); if (!stop) m.each(i => { if (m.ask || m.over) return; if (agents[i].hold) nudge(agents[i]); g.tick(dt); if (!m.fight) { if (g.moving) { m.still = 0; m.aimed = false; m.nest = false; } else m.still += dt; } m.watchPlan(); });
+    m.tick(dt); if (!stop) { if (m.reveal > 0) m.reveal -= dt; m.planTick(dt); m.checkPlan(); } p.sight(); use(p.me);
   };
   sheets.forEach(s => p.add(s)); use(0); p.sight(true); return p;
 }

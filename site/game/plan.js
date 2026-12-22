@@ -1,0 +1,103 @@
+// Briefing and Planning, by the handbook: truthful questions, a plan locked in three lines for +2, Requisition and contingencies.
+// The numbers come from the mission's threat level, in the table's own alarm.js.
+import { BUDGET, breaks } from '../alarm.js';
+import { sees } from '../vision.js';
+import { AGENT } from './mission.js';
+
+const THREAT = 1; // Medium
+export const APPROACH = { Ghost: ['Ghost', 'No one ever sees you. +2 to Stealth'], Cover: ['Cover', 'Seen, but not recognized. +2 to talking'], Breach: ['Breach', 'Fast and loud, so an Alert won’t break the plan. +2 to Breaching and Athletics'] };
+export const ENTRY = { front: ['Front door', 'Two double doors, straight into the hall'], side: ['Side door', 'Locked. Leads to the camera corridor'], low: ['Ground floor window', 'Latched from inside'], up: ['Upstairs window', 'A climb, then the ledge'] };
+export const TASK = { code: ['Find the safe’s code', 'Investigation'], crack: ['Crack the safe', 'Lockpicks'], blow: ['Blow it open', 'needs an explosive pen'] };
+export const EXFIL = { gate: ['Out through the front gate', ''], wall: ['Over the garden wall', 'Athletics'] };
+export const QUESTIONS = {
+  routes: ['Where do the guards walk?', 'They keep to rounds, but in no fixed order. You’ll know where each of them is for your first 30 seconds.'],
+  code: ['Where does he keep the safe’s code?', 'On paper, in the study desk. He can’t remember it either. You have advantage on searching for it.'],
+  camera: ['Who looks after the camera?', 'Nobody. The cable runs along the corridor wall, by the camera. You have advantage on hacking it.'],
+  window: ['Is any window left open?', 'The bathroom, upstairs. He smokes in there and thinks nobody knows.'],
+  key: ['Is there a spare key?', 'For the side door. The gardener buries it under the west hedge.'],
+};
+// cost, uses, what it does. Costs and uses are the handbook's.
+export const GEAR = {
+  'Lockpick set': [1, 1, 'One more spare pick'], 'Decoy speaker': [1, 3, 'Throw it. Guards who hear it go and look'], 'Glass cutter': [1, 0, 'Opens a latched window in silence, slowly'], 'Snake camera': [1, 0, 'Look under a door and see who’s near'],
+  'Grappling hook watch': [2, 0, 'Up a wall or to the window above, no roll'], 'Tranquilizer syringe': [2, 1, 'Drops a guard you can touch, if he fails his save'], 'Flashbang pack': [2, 3, 'Throw it. Guards nearby lose their turn. Loud'], 'Breaching charge': [2, 2, 'Opens any door. Straight to Lockdown'], 'EMP lighter': [3, 1, 'Lights and cameras within 10 yards, off for a minute'], 'Explosive pen': [3, 1, 'Opens the safe. Straight to Lockdown'],
+};
+export const SLOTS = 3;
+const FLASHBACKS = {
+  door: ['We paid the gardener to leave the side door open', 'Persuasion', 15, 'He took the money, and he talked.'],
+  radio: ['We swapped the batteries in their radios', 'Sleight of Hand', 15, 'Someone noticed the batteries.'],
+  camera: ['That camera has been showing yesterday since noon', 'Hacking', 15, 'Yesterday it was sunny. Someone noticed.'],
+  kit: ['There’s a first aid kit taped behind the sofa', 'Medicine', 10, 'The cleaner found it.'],
+  car: ['A car backfires in the street when we say so', 'Deception', 10, 'It backfires. Nobody even looks up.'],
+};
+export const budgetOf = cl => 4 + 2 * Math.floor((cl - 1) / 2);
+
+export function planning(g, m) {
+  const { say, die, cap } = m, [questions, pool, conts] = BUDGET[THREAT], face = g.map.floors;
+  Object.assign(m, { scene: null, plan: { approach: '', entry: [], task: '', exfil: '', locked: false, bonus: false, why: '' }, asked: [], questions, pool, conts, okay: [], jam: 0, emp: null });
+  const present = () => { const l = []; m.all(i => { if (!m.agents?.[i ?? 0]?.away) l.push(i ?? 0); }); return l; }, full = () => m.plan.approach && m.plan.entry.length && m.plan.task && m.plan.exfil;
+  m.planned = full;
+
+  // ---- before the mission: every choice comes through here
+  m.sceneDo = (d, v) => {
+    if (!m.scene) return false; const me = m.cur || 0, P = m.plan, change = () => { m.okay = []; m.news++; return true; }, alone = present().length < 2;
+    if (d === 'next' && m.scene === 'brief') { m.scene = 'plan'; return change(); } if (d === 'back') { m.scene = 'brief'; return change(); } if (d === 'skip' && alone) { Object.assign(P, { approach: '', entry: [], task: '', exfil: '' }); m.deploy(); return true; }
+    if (m.scene !== 'plan') return false;
+    if (d === 'ask' && QUESTIONS[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.news++; return true; }
+    if (d === 'approach' && APPROACH[v]) { P.approach = v; return change(); } if (d === 'task' && TASK[v]) { P.task = v; return change(); } if (d === 'exfil' && EXFIL[v]) { P.exfil = v; return change(); }
+    if (d === 'entry' && ENTRY[v]) { P.entry = P.entry.includes(v) ? P.entry.filter(q => q !== v) : [...P.entry, v].slice(-2); return change(); }
+    if (d === 'buy' && GEAR[v] && !(v in m.gear) && Object.keys(m.gear).length < SLOTS) { const cost = GEAR[v][0], mine = Math.min(m.points, cost), rest = cost - mine; if (rest > m.pool) return false; m.points -= mine; m.pool -= rest; m.gear = { ...m.gear, [v]: GEAR[v][1] }; m.lent += rest; m.news++; return true; }
+    if (d === 'drop' && v in m.gear) { const cost = GEAR[v][0], back = Math.min(m.lent, cost); m.lent -= back; m.pool += back; m.points += cost - back; m.gear = Object.fromEntries(Object.entries(m.gear).filter(([k]) => k !== v)); if (v === 'Explosive pen' && P.task === 'blow') { let any = false; m.all(() => { any ||= v in m.gear; }); if (!any) P.task = ''; } m.news++; return true; }
+    if (d === 'ready') { m.okay = v ? [...new Set([...m.okay, me])] : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
+  };
+  m.sceneCheck = () => { if (m.scene === 'plan' && m.okay.length) { const l = present(); if (l.length && l.every(i => m.okay.includes(i))) m.deploy(); } };
+  m.deploy = () => {
+    m.scene = null; m.okay = []; const P = m.plan; P.locked = P.bonus = !!full(); P.why = ''; m.all(() => { if ('Lockpick set' in m.gear) m.picks++; });
+    if (m.asked.includes('routes')) m.reveal = 30; if (m.asked.includes('window')) { const w = face[1].walls.find(q => q.t === 'window' && q.p[0] < 13 && face[0].walls.some(r => r.t === 'window' && r.p.join() === q.p.join())); if (w) { m.setWindow(w, 1, 'open'); m.odd.delete('window ' + w.id); } }
+    say(P.bonus ? 'The plan is locked: +2 on every check that follows it.' : 'No plan, so no Plan bonus. Good luck.'); m.news++;
+  };
+
+  // ---- the plan, once you're in
+  m.follows = label => {
+    const P = m.plan; if (!P.bonus) return false; const outside = !g.inside(g.x, g.y), by = a => P.approach === a;
+    if (/^(Stealth|Silent Takedown)/.test(label)) return by('Ghost'); if (/^(Deception|Persuasion|Intimidation|Seduction|Performance)$/.test(label)) return by('Cover'); if (label === 'Breaching') return by('Breach') || P.entry.includes('side');
+    if (label === 'Lockpicks') return g.f ? P.task === 'crack' : P.entry.includes('side'); if (label === 'Investigation') return g.f === 1 && P.task === 'code'; if (label === 'Sleight of Hand') return outside ? P.entry.includes(g.f ? 'up' : 'low') : g.f === 1 && m.folder;
+    if (label.startsWith('Athletics')) return by('Breach') || (outside && (P.entry.includes('up') || (P.exfil === 'wall' && (m.bug || !P.entry.length)))); return false;
+  };
+  m.breakPlan = why => { const P = m.plan; if (!P.bonus) return; P.bonus = false; P.why = why; say(`The plan is broken: ${why}. The +2 is gone.`, 'bad'); };
+  m.watchPlan = () => { // called for each agent after they move
+    const was = m.was, here = [g.x, g.y, g.f]; if (was && was[0] === g.x && was[1] === g.y && was[2] === g.f) return; m.was = here; if (!was || !m.plan.bonus || was[2] !== g.f || g.inside(was[0], was[1]) || !g.inside(g.x, g.y)) return;
+    const d = g.doorAt(g.f, was[0], was[1], g.x, g.y), way = g.f ? 'up' : d ? (d === m.sideDoor ? 'side' : 'front') : 'low'; if (!m.plan.entry.includes(way)) m.breakPlan('someone went in another way');
+  };
+  m.checkPlan = () => { const P = m.plan; if (!P.bonus) return; if (breaks(P.approach, m.alarm.alarm)) return m.breakPlan('the alarm is at Alert'); if (P.task === 'crack' && m.safe === 'locked') { let any = false; m.all(() => { any ||= m.picks >= 0; }); if (!any) m.breakPlan('the last lockpick is gone'); } };
+
+  // ---- contingencies: something the team already did
+  m.flashbacks = () => Object.entries(FLASHBACKS).filter(([k]) => !m.used?.includes(k) && !(k === 'door' && m.side !== 'locked') && !(k === 'camera' && m.off.camera)).map(([k, [n, skill, dc, bad]]) => ({ n: `“${n}”`, how: `${skill} ${m.bonusOf(skill) < 0 ? '−' : '+'}${Math.abs(m.bonusOf(skill))}`, go: m.conts < 1 ? null : () => {
+    m.conts--; m.used = [...(m.used || []), k]; const r = m.roll(skill + ', looking back', m.bonusOf(skill)); if (r.total < dc) { say(`${r.text}. ${bad}`, 'bad'); if (k === 'door' || k === 'radio' || k === 'camera') m.slip(); return; }
+    if (k === 'door') m.unlock(); if (k === 'radio') m.jam = 1; if (k === 'camera') { m.off.camera = true; m.watch.find(w => w.kind === 'camera').cells.clear(); } if (k === 'kit') m.aid += 2; if (k === 'car') { m.noise(16, 21, 0, 40); }
+    say(`${r.text}. ${{ door: 'The side door swings open. He even oiled it.', radio: 'Their radios are dead. The next call for help goes nowhere.', camera: 'The camera sees yesterday.', kit: 'It’s right where you left it, and it’s yours: 2 more first aid uses.', car: 'Bang! Every guard who hears it goes to look at the gate.' }[k]}`, 'good');
+  } }));
+
+  // ---- gadgets
+  const has = n => n in m.gear && (GEAR[n][1] === 0 || m.gear[n] > 0), use = n => { if (GEAR[n][1]) m.gear = { ...m.gear, [n]: m.gear[n] - 1 }; m.news++; }, left = n => (GEAR[n][1] ? `${m.gear[n]} left` : 'as often as you like'), far = (a, b) => (a.f === b.f ? Math.hypot(a.x - b.x, a.y - b.y) : 99), guards = () => m.watch.filter(w => w.kind === 'guard' && !w.out);
+  const boom = (r, t) => { m.alarm = { ...m.alarm, alarm: 3, slips: 0 }; m.noise(g.x, g.y, g.f, 60); say(`${t} Alarm: Lockdown`, 'bad'); };
+  const jab = w => { if (m.fight && !m.spend(0)) return; use('Tranquilizer syringe'); g.face(w.x - g.x, w.y - g.y); g.reach = 0.35; const fresh = !w.aware && w.mode !== 'hunt'; if (!w.grip) { const r = m.roll('Syringe', AGENT.mods[1] + AGENT.pb, fresh ? 1 : 0); if (r.total < w.ac) { say(`${r.text}. He knocks it out of your hand.`, 'bad'); return m.start(w, '', false, fresh); } } if (die() >= 15) { say('The needle goes in, and he stays on his feet.', 'bad'); if (!w.grip) m.start(w, '', false, fresh); return; } w.grip = null; say(`${cap(w)} folds up quietly.`, 'good'); m.drop(w, 'out cold'); };
+  const menu = m.menu; m.menu = h => {
+    const q = menu(h); if (!q || h.mate !== undefined) return q; const add = (n, how, t, label, done) => q.list.push({ n, how, go: () => { const s = m.spots(h); if (!g.goDo(s, () => { if (s.some(([x, y]) => x === g.x && y === g.y)) m.work(label, t, done); })) say('You can’t get to that from here.'); } }), out = !g.inside(g.x, g.y);
+    if (h.guard && !h.guard.out && has('Tranquilizer syringe') && (!h.guard.grip || m.load === h.guard)) q.list.push({ n: 'Use the syringe', how: `${left('Tranquilizer syringe')}, quiet`, go: () => (h.guard.grip ? jab(h.guard) : m.get(h.guard, jab)) });
+    if (h.win && out && has('Glass cutter') && q.list.some(o => o.n === 'Slip the latch')) add('Cut the glass', 'silent, no roll, 12 seconds', 12, 'Cutting the glass', () => { m.setWindow(h.win, g.f, 'open'); m.odd.delete('window ' + h.win.id); say('A neat circle, and a hand through to the latch.', 'good'); });
+    if (h.win && has('Grappling hook watch') && q.list.some(o => o.n === 'Climb to the window above')) add('Wire up to the window above', 'no roll', 1.5, 'Going up', () => { g.f = 1; g.flipped = 1; g.look(); say('Up you go. You’re on the ledge.', 'good'); });
+    if (h.wall && has('Grappling hook watch')) q.list.push({ n: 'Wire over the wall', how: 'no roll', go: () => { const { near: [a], far: b } = h.wall; if (!g.goDo([a, b], () => { const to = g.x === a[0] && g.y === a[1] ? b : a; if (g.isFree(0, ...to)) m.work('Going over', 1.5, () => { g.path = [to]; }); })) say('You can’t get to that from here.'); } });
+    if (h.door && !g.open[h.door.id]) { if (has('Snake camera')) add('Snake camera', 'who’s near?', 2, 'Looking under the door', () => { m.reveal = Math.max(m.reveal, 8); say('You can see who’s about for the next few seconds.', 'good'); }); if (has('Breaching charge')) add('Breaching charge', `${left('Breaching charge')}, straight to Lockdown`, 2, 'Setting the charge', () => { use('Breaching charge'); if (h.door === m.sideDoor && m.side === 'locked') m.unlock(); else { g.open[h.door.id] = true; g.onDoor(h.door, true); g.look(); } boom(60, 'The door leaves its frame.'); }); }
+    if (h.thing?.safe && m.safe === 'locked' && has('Explosive pen')) q.list.push({ n: 'Explosive pen', how: 'opens it, straight to Lockdown', go: () => { if (!g.goDo([[21, 11], [22, 11]], () => m.work('Setting the pen', 2, () => { use('Explosive pen'); m.safe = 'open'; boom(60, 'The safe door sags open.'); }))) say('You can’t get to that from here.'); } });
+    if (h.thing?.id === 'w00n47' && m.asked.includes('key') && m.side === 'locked') add('Dig for the key', 'the gardener’s spare', 3, 'Digging', () => { m.side = 'open'; say('A muddy key. The side door is yours.', 'good'); }); return q;
+  };
+  const list = m.abilities; m.abilities = () => { const l = list(); for (const n of ['Decoy speaker', 'Flashbang pack']) if (n in m.gear) l.push({ n, how: `${left(n)}. ${GEAR[n][2]}`, aim: true, go: has(n) ? () => {} : null });
+    if ('EMP lighter' in m.gear) l.push({ n: 'EMP lighter', how: `${left('EMP lighter')}. ${GEAR['EMP lighter'][2]}`, go: has('EMP lighter') ? () => { if (m.fight && !m.spend(0)) return; use('EMP lighter'); const keys = face[g.f].lights.map((q, i) => [q, i]).filter(([q, i]) => Math.hypot(q.x - g.x, q.y - g.y) <= 10 && !g.dark.has(g.f + ':' + i)).map(([, i]) => g.f + ':' + i); keys.forEach(k => g.dark.add(k)); m.emp = { t: 60, keys }; const c = m.watch.find(w => w.kind === 'camera'); if (far(c, g) <= 10) c.fooled = 60; g.look(); say('Click. Everything electric goes quiet.', 'good'); } : null });
+    for (const n in m.gear) if (!l.some(o => o.n === n) && n !== 'Lockpick set') l.push({ n, how: `${left(n)}. ${GEAR[n][2]}. Click what you want to use it on` }); return l; };
+  m.throwGear = (n, x, y) => {
+    if (!has(n) || !['Decoy speaker', 'Flashbang pack'].includes(n)) return; if (Math.hypot(x - g.x, y - g.y) > 15 || !g.isFree(g.f, x, y) || !g.see[g.f][g.id(x, y)]) return say('You can’t throw it there. Pick a square you can see, within 15 yards.'); if (m.fight && !m.spend(0)) return; use(n); m.flash = { x, y, f: g.f, t: 1 }; const at = { x, y, f: g.f };
+    if (n === 'Decoy speaker') { let hit = 0; for (const w of guards()) if (w.mode !== 'hunt' && !w.aware && !w.grip && far(w, at) < 16 && die() < 13) { m.check(w, x, y, g.f); hit++; } return say(hit ? `Footsteps, from nowhere. ${hit === 1 ? 'One guard goes' : `${hit} guards go`} to look.` : 'Footsteps, from nowhere. Nobody falls for it.', hit ? 'good' : ''); }
+    let hit = 0; for (const w of guards()) if (!w.grip && far(w, at) <= 10 && sees(g.eye(), { ...at, nv: true }, w.x, w.y, w.f) && die() + 2 < 13) { w.trip = 4; hit++; } m.noise(x, y, g.f, 25); say(hit ? `Flash! ${hit === 1 ? 'One guard is' : `${hit} guards are`} blinded.` : 'Flash! They looked away in time.', hit ? 'good' : 'bad');
+  };
+  m.planTick = dt => { if (m.emp && (m.emp.t -= dt) <= 0) { m.emp.keys.forEach(k => g.dark.delete(k)); m.emp = null; g.look(); say('The lights come back.'); } };
+}

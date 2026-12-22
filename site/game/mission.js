@@ -4,6 +4,7 @@ import { sees, light } from '../vision.js';
 import { furnish } from './things.js';
 import { fighting } from './fight.js';
 import { skilled } from './abilities.js';
+import { planning } from './plan.js';
 import { improvising } from './improvise.js';
 import { raise, ALARMS } from '../alarm.js'; // the table's own alarm rules
 
@@ -149,7 +150,7 @@ export function brief(g, rand = Math.random) {
   Object.assign(m, { die, check, cap, toward, patrol, aim, near, post, test, wrap, end: (r, w) => end(r, w), say, roll, slip, work, safeJob: safe, deskJob: desk, rand, inView });
   m.todo = () => (m.over ? '' : !m.folder ? (m.safe === 'open' ? 'Take the folder from the safe' : 'Find the safe upstairs, in the study') : !m.bug ? 'Leave the bug in the safe' : 'Get back out to the street');
 
-  function end(result, why) { m.over = { result, why, time: LIMIT - m.time, slips: m.slips, alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
+  function end(result, why) { m.over = { result, why, time: LIMIT - m.time, slips: m.slips, plan: m.plan.locked ? (m.plan.bonus ? 'The plan held.' : `The plan broke: ${m.plan.why}.`) : '', alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
   // Off the grounds with the job done. You can slip away from quiet rounds, but not from a fight.
   function leave() {
     if (!m.bug) return; const off = () => g.f === 0 && ((m.car && !g.inside(g.x, g.y)) || g.y >= 22 || g.y < 2 || g.x < 2 || g.x >= 30); let all = true, left = 0; m.each(() => { if (!off() || g.moving) all = false; }); if (!all) return; m.all(() => { if (m.down && !off()) left++; });
@@ -176,5 +177,5 @@ export function brief(g, rand = Math.random) {
     for (const w of m.watch) { mind(w, dt); if (m.over || m.fight || m.asking()) return; }
     leave();
   };
-  say('Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); skilled(g, m); return m;
+  say('Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); skilled(g, m); planning(g, m); return m;
 }

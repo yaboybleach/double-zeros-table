@@ -82,7 +82,7 @@ export function newGame(map) {
     }
   };
   // Orders given mid-step wait until the agent reaches the next square, so nobody jumps or loses their footing.
-  for (const k of ['walk', 'useDoor', 'goDo']) { const now = g[k]; g[k] = (...a) => { g.hid = null; g.onOrder?.(); if (!g.moving) { g.next = null; return now(...a); } g.next = () => now(...a); g.path.length = 1; g.then = null; return true; }; }
+  for (const k of ['walk', 'useDoor', 'goDo']) { const now = g[k]; g[k] = (...a) => { g.hid = null; g.onOrder?.(); if (!g.moving) { g.next = null; return now(...a); } g.next = () => now(...a); g.path = g.path.slice(0, 1); g.then = null; return true; }; }
   // Stop on the nearest square, for when something can't wait until the end of the step
   g.halt = () => { if (g.moving && g.path.length) { const [u, v] = g.path[0]; if (g.part >= 0.5 && !stairs.has(id(u, v))) { g.x = u; g.y = v; g.steps++; } } g.moving = false; g.px = g.x; g.py = g.y; g.path = []; g.next = null; g.then = null; g.wait = 0; g.look(); };
   g.goal = () => g.path[g.path.length - 1];

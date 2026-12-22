@@ -3,6 +3,7 @@
 import { sees, light } from '../vision.js';
 import { furnish } from './things.js';
 import { fighting } from './fight.js';
+import { skilled } from './abilities.js';
 import { improvising } from './improvise.js';
 import { raise, ALARMS } from '../alarm.js'; // the table's own alarm rules
 
@@ -28,9 +29,18 @@ export function brief(g, rand = Math.random) {
     { kind: 'camera', n: 'the camera', x: 19, y: 12, px: 19, py: 12, f: 0, half: 0.3, reach: 7, ang: -0.35, want: -0.35, look: [[-0.36, 3], [0.36, 3]], at: 0, wait: 3, cells: new Set(), seenFor: 0, held: null, drawn: NaN, mode: 'post' },
   ];
   const [front, house] = m.watch;
+  // Two guards for each player. These six come on shift as the team grows.
+  const garden = (x, y, f) => f === 0 && !g.inside(x, y), at = (x, y, f, ...look) => ({ x, y, f, look: look.map(a => [a, 1.5]) }), SHIFT = [
+    { n: 'the garden guard', x: 16, y: 4, f: 0, ang: S, lap: true, dir: 1, home: garden, beat: [at(16, 4, 0, S, E), at(28, 5, 0, S), at(28, 14, 0, WW), at(20, 20, 0, WW, N), at(4, 17, 0, N), at(4, 5, 0, E)] },
+    { n: 'the upstairs guard', x: 11, y: 14, f: 1, ang: E, home: (x, y, f) => f === 1, beat: [at(11, 14, 1, E, WW), at(15, 15, 1, E, WW), at(10, 9, 1, S), at(20, 17, 1, N, WW), at(14, 11, 1, E)] },
+    { n: 'the kitchen guard', x: 11, y: 12, f: 0, ang: N, home: (x, y, f) => f === 0 && x < 13, beat: [at(11, 12, 0, N), at(9, 13, 0, E, WW), at(15, 9, 0, S, E), at(11, 17, 0, E)] },
+    { n: 'the lawn guard', x: 26, y: 20, f: 0, ang: N, home: garden, beat: [at(26, 20, 0, N, WW), at(12, 18, 0, E), at(5, 20, 0, N, E), at(27, 17, 0, WW)] },
+    { n: 'the dining room guard', x: 21, y: 15, f: 0, ang: WW, home: (x, y, f) => f === 0 && x > 18, beat: [at(21, 15, 0, WW, N), at(21, 12, 0, WW, E), at(21, 10, 0, S), at(17, 14, 0, N, S)] },
+    { n: 'the study guard', x: 19, y: 12, f: 1, ang: N, home: (x, y, f) => f === 1 && x > 18, beat: [at(19, 12, 1, N, E), at(20, 7, 1, S), at(20, 16, 1, WW), at(17, 14, 1, N)] }];
+  m.recruit = () => { for (let i = 0; i < 2; i++) { const q = SHIFT[m.watch.length - 3]; if (!q) return; const post = q.beat.find(b => !g.team?.[b.f][g.id(b.x, b.y)]) || q.beat[0], w = guard({ ...q, x: post.x, y: post.y, f: post.f, at: q.beat.indexOf(post) }); m.arm(w); m.watch.push(w); } m.news++; };
 
   // ---- dice. You see your own roll, never what you had to beat.
-  const roll = (label, mod, edge = 0) => { const a = die(), b = edge ? die() : a, d = edge > 0 ? Math.max(a, b) : Math.min(a, b); m.show({ who: 'You', label, dice: edge ? [a, b] : [a], keep: d, mod, total: d + mod }); return { d, total: d + mod, text: `${label}: ${edge ? `${a} and ${b}, keep ${d},` : d} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${d + mod}` }; }; // edge: 1 is advantage, -1 disadvantage
+  const roll = (label, mod, edge = 0) => { const q = m.tweak?.(label.split(',')[0]) || {}; edge = Math.sign(edge + (q.edge || 0)); mod += q.plus || 0; const a = die(), b = edge ? die() : a, d = edge > 0 ? Math.max(a, b) : Math.min(a, b); m.show({ who: 'You', label, dice: edge ? [a, b] : [a], keep: d, mod, total: d + mod }); return { d, total: d + mod, text: `${label}${q.why ? ` (${q.why})` : ''}: ${edge ? `${a} and ${b}, keep ${d},` : d} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${d + mod}` }; }; // edge: 1 is advantage, -1 disadvantage
   const alarm = what => { const was = m.alarm.alarm; m.alarm = { ...m.alarm, ...raise(m.alarm, 0, what) }; if (m.alarm.alarm > was) say(`Alarm: ${ALARMS[m.alarm.alarm]}`, 'bad'); m.news++; };
   m.stealthEdge = () => (AGENT.ghost ? (g.sneak ? 1 : 0) : g.sneak ? 0 : -1); // the Infiltrator's Ghost Entry; anyone else is worse off walking
   m.show = q => { m.dice.push({ ...q, by: m.cur || 0 }); if (m.dice.length > 6) m.dice.shift(); }; // for the screen to animate
@@ -41,8 +51,8 @@ export function brief(g, rand = Math.random) {
     w.cells = new Set(); w.drawn = w.ang; w.stamp = g.changed + ':' + w.x + ',' + w.y + ',' + w.f; const r = w.reach, e = { x: w.x, y: w.y, f: w.f }, cx = w.x, cy = w.y;
     for (let y = Math.max(0, cy - r); y <= Math.min(map.h - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) { const u = x - cx, v = y - cy, q = Math.hypot(u, v); if ((w.kind === 'camera' && q < 1) || q > r + 0.3 || (q > 0 && q > 1.5 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half) || (q <= 1.5 && q > 0 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half + (w.kind === 'camera' ? 0 : 0.5))) continue; if (q > 6 && w.kind === 'guard' && light(g.eye(), x, y, w.f) < 2) continue; if (sees(g.eye(), e, x, y, w.f)) w.cells.add(y * W + x); }
   };
-  const inView = w => w.f === g.f && !(g.hid && !g.hid.seen) && !m.off?.[w.kind] && !w.out && !(w.fooled > 0) && w.cells.has(g.y * W + g.x);
-  const post = (w, go) => { w.mode = go; w.path.length = w.moving ? 1 : 0; w.wait = 0; };
+  const inView = w => w.f === g.f && !w.grip && !(g.hid && !g.hid.seen) && !m.off?.[w.kind] && !w.out && !(w.fooled > 0) && w.cells.has(g.y * W + g.x);
+  const post = (w, go) => { w.mode = go; w.path = w.path.slice(0, +w.moving); w.wait = 0; };
   // Where a guard looks once he's suspicious: the spot itself, then good hiding places close by.
   const nooks = (x, y, f, n) => m.things.filter(t => t.hide && t.f === f && t.spots.length && Math.hypot(t.cx - x, t.cy - y) < 7 && g.roomAt(f, ...t.spots[0]) === g.roomAt(f, x, y)).sort(() => rand() - 0.5).slice(0, n).map(t => ({ x: t.spots[0][0], y: t.spots[0][1], f }));
   const check = (w, x, y, f, n = 1) => { if (w.out) return; w.goal = { x, y, f }; w.next = nooks(x, y, f, n); post(w, 'check'); w.stay = 0; w.hold = 0.9; };
@@ -51,10 +61,10 @@ export function brief(g, rand = Math.random) {
   m.noise = (x, y, f, r, why) => { let any = false; for (const w of m.watch) { if (w.kind !== 'guard' || w.out || w.mode === 'hunt' || Math.hypot(w.px - x, w.py - y) + (w.f === f ? 0 : 7) > r) continue; any = true; check(w, x, y, f); } if (any && why) say(why, 'bad'); return any; };
   const spotted = w => { if (w.mode === 'hunt') return; post(w, 'hunt'); w.next = nooks(g.x, g.y, g.f, 3); w.goal = { x: g.x, y: g.y, f: g.f }; w.stay = 0; m.start(w, `You’re spotted by ${w.n}!`); };
   // One roll against each watcher, kept for as long as he has a clear line to you. The light doesn't matter here, only walls.
-  const line = w => w.f === g.f && !g.hid && !!sees(g.eye(), { x: w.x, y: w.y, f: w.f, nv: true }, g.x, g.y, g.f);
+  const line = w => w.f === g.f && !w.grip && !g.hid && !!sees(g.eye(), { x: w.x, y: w.y, f: w.f, nv: true }, g.x, g.y, g.f);
   function test(w) {
     const mine = roll('Stealth', AGENT.stealth, m.stealthEdge()), bonus = UP[m.alarm.alarm]; let theirs = 15 + bonus; w.seenFor = 0;
-    if (w.kind === 'guard') { const a = die(), b = w.home(g.x, g.y, g.f) ? a : die(); theirs = Math.min(a, b) + bonus; } // paid by the hour: he's worse at noticing things off his post
+    if (w.kind === 'guard') { const a = die(), b = w.home(g.x, g.y, g.f) && !(w.charm && w.charm.by !== (m.cur || 0)) ? a : die(); theirs = Math.min(a, b) + bonus; } // paid by the hour: he's worse at noticing things off his post
     if (mine.total >= theirs) { w.held = 'passed'; w.low = g.sneak; if (g.job) (g.job.ok ||= new Set()).add(w); say(`${mine.text}. ${w.kind === 'camera' ? 'The camera misses you' : `${cap(w)} doesn’t notice you`}. That stands until you’re out of sight.`, 'good'); return; }
     w.held = 'failed'; g.job = null; say(`${mine.text}. ${w.kind === 'camera' ? 'The camera caught something.' : w.mode === 'post' && m.alarm.alarm < 2 ? '“Who’s there?” Get out of his sight!' : 'He sees you.'}`, 'bad'); slip(); if (m.over) return;
     if (w.kind === 'camera') { if (house.mode !== 'hunt') check(house, g.x, g.y, g.f); } else if (w.mode === 'post' && m.alarm.alarm < 2) check(w, g.x, g.y, g.f); else spotted(w);
@@ -97,7 +107,7 @@ export function brief(g, rand = Math.random) {
   }
   const near = w => !(w.hold > 0) && w.f === g.f && Math.hypot(w.px - g.px, w.py - g.py) < 1.5 && !(g.hid && !g.hid.seen) && (w.cells.has(g.y * W + g.x) || sees(g.eye(), w, g.x, g.y, g.f));
   function patrol(w, dt) {
-    if (w.out) return; if (w.trip > 0) { w.trip -= dt; return; }
+    if (w.out || w.grip) return; if (w.trip > 0) { w.trip -= dt; return; } if (w.charm) { w.charm.t -= dt; if (w.charm.t <= 0) w.charm = null; else { const q = w.charm.by === (m.cur || 0) ? g : m.agents[w.charm.by].g; w.want = Math.atan2(q.py - w.py, q.px - w.px); if (w.moving) step(w, dt, 2); return; } }
     if (w.kind === 'camera') { w.wait -= dt; if (w.wait <= 0) { w.at = (w.at + 1) % w.look.length; [w.want, w.wait] = w.look[w.at]; } return; }
     if (w.mode === 'post') {
       for (const [k, o] of m.odd) if (o.f === w.f && !o.known && o.at.some(([x, y]) => w.cells.has(y * W + x))) { o.known = true; if (!o.slip && rand() < 0.45) continue; say(`${cap(w)}: “${o.say}”`, 'bad'); if (o.slip) slip(); check(w, o.at[0][0], o.at[0][1], o.f, o.slip ? 2 : 1); w.fix = k; return; } // he notices what you changed
@@ -108,7 +118,7 @@ export function brief(g, rand = Math.random) {
       else { const old = w.at, near = w.beat.map((q, i) => i).filter(i => i !== old && i !== w.was && (w.beat[i].f === w.f || rand() < 0.45)); w.was = old; w.at = near.length ? near[Math.floor(rand() * near.length)] : (old + 1) % w.beat.length; }
       return;
     }
-    w.there = false; if (w.mode === 'hunt' && inView(w)) { if (w.goal.x !== g.x || w.goal.y !== g.y || w.goal.f !== g.f) { w.goal = { x: g.x, y: g.y, f: g.f }; if (!w.moving) w.path = []; else w.path.length = 1; } w.stay = 0; }
+    w.there = false; if (w.mode === 'hunt' && inView(w)) { if (w.goal.x !== g.x || w.goal.y !== g.y || w.goal.f !== g.f) { w.goal = { x: g.x, y: g.y, f: g.f }; if (!w.moving) w.path = []; else w.path = w.path.slice(0, 1); } w.stay = 0; }
     if (w.mode === 'hunt' && !(w.hold > 0) && (inView(w) || near(w))) return m.start(w, `${cap(w)} has found you again!`);
     if (w.mode === 'hunt' && w.hold > 0) { w.hold -= dt; return; }
     if (!(w.stay > 0 || toward(w, w.goal, dt, w.mode === 'hunt' ? 2.9 : 2))) return;
@@ -122,7 +132,7 @@ export function brief(g, rand = Math.random) {
   }
 
   // ---- the job
-  const work = (label, t, done) => { if (g.moving) { g.path.length = 1; g.next = () => { work(label, t, done); return true; }; return; } if (m.fight) { if (!m.spend(t)) return; t = 0.5; } g.job = { label, t: 0, total: t, done, x: g.x, y: g.y }; g.path = []; };
+  const work = (label, t, done) => { if (g.moving) { g.path = g.path.slice(0, 1); g.next = () => { work(label, t, done); return true; }; return; } if (m.fight) { if (!m.spend(t)) return; t = 0.5; } g.job = { label, t: 0, total: t, done, x: g.x, y: g.y }; g.path = []; };
   const pick = (dc, label, won) => { if (m.picks < 0) return say('Your last pick is broken.', 'bad'); work(label, 3, () => { const r = roll('Lockpicks', AGENT.picks); if (r.total >= dc) { say(`${r.text}. It opens.`, 'good'); won(); } else { m.picks--; say(`${r.text}. A pick snaps. ${m.picks < 0 ? 'That was your last one.' : m.picks ? `${m.picks} spare${m.picks > 1 ? 's' : ''} left.` : 'No spares left, one pick in hand.'}`, 'bad'); } }); };
   const side = g.doors.find(d => d.id === 'w00n25'); m.sideDoor = side;
   m.unlock = () => { m.side = 'open'; g.open[side.id] = true; g.onDoor?.(side, true); g.reach = 0.26; g.look(); };
@@ -132,17 +142,17 @@ export function brief(g, rand = Math.random) {
     g.face(0, -1);
     if (m.safe === 'locked') { if (m.code) return work('Dialing the code', 2, () => { m.safe = 'open'; say('The code works. The safe swings open.', 'good'); }); return m.picks < 0 ? say('No picks left. The code must be written down somewhere, maybe in the desk.', 'bad') : pick(20, 'Working the safe', () => { m.safe = 'open'; }); }
     if (!m.folder) return work('Taking the folder', 1.5, () => { m.folder = true; say('You have the red folder. Now leave the bug in its place.', 'good'); });
-    if (!m.bug) return work('Planting the bug', 3, () => { const r = roll('Sleight of Hand', AGENT.hands); if (r.total >= 15) { m.bug = true; say(`${r.text}. The bug is in. Get back to the street.`, 'good'); } else say(`${r.text}. It’s showing. Try again.`, 'bad'); });
+    if (!m.bug) return work('Planting the bug', 3, () => { const r = roll('Sleight of Hand', AGENT.hands); if (r.total >= 15) { m.bug = true; m.newPhase(); say(`${r.text}. The bug is in. Get back to the street.`, 'good'); } else say(`${r.text}. It’s showing. Try again.`, 'bad'); });
     say('Nothing left to do here. Get back to the street.');
   };
   const desk = () => { g.face(0, 1); if (m.code || m.safe !== 'locked') return say('Nothing else of use in the desk.'); work('Searching the desk', 5, () => { const r = roll('Investigation', AGENT.search); if (r.total >= 15) { m.code = true; say(`${r.text}. Four numbers on the back of a receipt: the safe code.`, 'good'); } else say(`${r.text}. Only bills. You could look again.`); }); };
   Object.assign(m, { die, check, cap, toward, patrol, aim, near, post, test, wrap, end: (r, w) => end(r, w), say, roll, slip, work, safeJob: safe, deskJob: desk, rand, inView });
   m.todo = () => (m.over ? '' : !m.folder ? (m.safe === 'open' ? 'Take the folder from the safe' : 'Find the safe upstairs, in the study') : !m.bug ? 'Leave the bug in the safe' : 'Get back out to the street');
 
-  function end(result, why) { m.over = { result, why, time: LIMIT - m.time, slips: m.slips, alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path.length = g.moving ? 1 : 0; g.then = null; g.job = null; m.news++; }
+  function end(result, why) { m.over = { result, why, time: LIMIT - m.time, slips: m.slips, alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
   // Off the grounds with the job done. You can slip away from quiet rounds, but not from a fight.
   function leave() {
-    if (!m.bug) return; const off = () => g.f === 0 && (g.y >= 22 || g.y < 2 || g.x < 2 || g.x >= 30); let all = true, left = 0; m.each(() => { if (!off() || g.moving) all = false; }); if (!all) return; m.all(() => { if (m.down && !off()) left++; });
+    if (!m.bug) return; const off = () => g.f === 0 && ((m.car && !g.inside(g.x, g.y)) || g.y >= 22 || g.y < 2 || g.x < 2 || g.x >= 30); let all = true, left = 0; m.each(() => { if (!off() || g.moving) all = false; }); if (!all) return; m.all(() => { if (m.down && !off()) left++; });
     const loud = m.alarm.alarm >= 2, gone = m.watch.some(w => w.out); end(loud || gone || left ? 'Dirty' : 'Clean', left ? 'You got the folder, but you left someone behind.' : loud ? 'You got the folder, but they know someone was here.' : gone ? 'You got the folder, but a missing guard won’t stay a secret.' : 'Nobody will know until the bug starts talking.');
   }
   // One watcher going about his business for dt seconds: walking, turning, and looking for you
@@ -166,5 +176,5 @@ export function brief(g, rand = Math.random) {
     for (const w of m.watch) { mind(w, dt); if (m.over || m.fight || m.asking()) return; }
     leave();
   };
-  say('Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); return m;
+  say('Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); skilled(g, m); return m;
 }

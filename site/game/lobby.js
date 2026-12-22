@@ -13,23 +13,26 @@ async function wire(mission) {
   await db.realtime.setAuth(); const channel = db.channel('game:' + mission.id, { config: { private: true, broadcast: { self: false } } }).on('broadcast', { event: 'm' }, ({ payload }) => net.on?.(payload));
   await new Promise((ok, no) => { const late = setTimeout(() => no(Error('timeout')), 12000); channel.subscribe((s, e) => { net.up = s === 'SUBSCRIBED'; if (net.up) { clearTimeout(late); ok(); } else if (e) console.warn(s, e.message); }); }); return net;
 }
-const chosen = () => agents[+(new FormData($('member')).get('agent') || -1)] || null;
+const chosen = () => agents[+(document.querySelector('#agents input:checked')?.value || -1)] || null;
 const leave = () => { location.href = '/game/'; };
-const solo = () => { $('lobby').hidden = true; const a = user && chosen(); play(a ? { sheet: a.sheet, own: a, leave } : { leave }).catch(broken); };
+const solo = () => { $('lobby').hidden = true; const a = chosen(); play(a ? { sheet: a.sheet, own: a, leave } : { leave }).catch(broken); };
 async function enter(fn, args, first) {
   trouble(''); const a = chosen(), buttons = $('member').querySelectorAll('button'); buttons.forEach(b => { b.disabled = true; });
   try {
-    const { data, error } = await db.rpc(fn, args); if (error) return trouble(error.message + '.'); const [m] = data; keep('dz-mission', m.code); keep('dz-agent', a?.id || ''); let net; try { net = await wire(m); } catch (e) { console.error(e); return trouble('Couldn’t reach the other players. Check your connection and try again.'); }
+    const { data, error } = await db.rpc(fn, args); if (error) return trouble(error.message + '.'); const [m] = data; keep('dz-mission', m.code); keep('dz-agent', a?.id || a?.sheet.name || ''); let net; try { net = await wire(m); } catch (e) { console.error(e); return trouble('Couldn’t reach the other players. Check your connection and try again.'); }
     history.replaceState(null, '', '?m=' + m.code); $('lobby').hidden = true; const { data: me } = await db.from('profiles').select('name').eq('id', user.id).single(); const started = await play({ id: user.id, net, first, leave, code: m.code, ...(a ? { sheet: a.sheet, own: a } : { name: me?.name || 'Agent' }) }); window.addEventListener('pagehide', () => { net.up = false; }); return started;
   } catch (e) { broken(e); } finally { buttons.forEach(b => { b.disabled = false; }); }
 }
 async function open() {
-  $('wait').hidden = true; $('lobby').hidden = false; const { data } = db ? await db.auth.getSession() : { data: {} }; user = data?.session?.user || null; $('guest').hidden = !!user; $('member').hidden = !user; $('login').hidden = !db; if (!db) trouble('The login didn’t load. You can still play alone.'); if (!user) return;
+  const ready = await fetch(new URL('starters.json', import.meta.url)).then(r => r.json()).catch(() => []); $('wait').hidden = true; $('lobby').hidden = false; const { data } = db ? await db.auth.getSession() : { data: {} }; user = data?.session?.user || null; $('guest').hidden = !!user; $('member').hidden = !user; $('login').hidden = !db; if (!db) trouble('The login didn’t load. You can still play alone.'); if (!user) { agents = ready; return show(); }
   const [R, { data: rows, error }] = await Promise.all([fetch('/rules.json').then(r => r.json()), db.from('characters').select('id, codename, data').eq('owner_id', user.id).order('created_at')]); if (error) trouble('Your agents didn’t load. You can still play as the Infiltrator.');
   for (const c of rows || []) { try { agents.push({ id: c.id, ...agentOf(c.data, c.codename, R) }); } catch (e) { console.warn('Couldn’t read', c.codename, e); } }
-  const last = keep('dz-agent'), pick = agents.findIndex(a => a.id === last), row = (v, n, t, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), k = document.createElement('small'); l.className = 'who'; Object.assign(i, { type: 'radio', name: 'agent', value: v, checked: on }); s.append(Object.assign(document.createElement('b'), { textContent: n })); k.textContent = t; s.append(k); l.append(i, s); return l; };
-  $('agents').append(...agents.map((a, i) => row(i, a.sheet.name, `${a.sheet.cls}, Clearance Level ${a.sheet.cl}. HP ${a.sheet.hp}, AC ${a.sheet.ac}, Stealth ${a.sheet.stealth < 0 ? '−' : '+'}${Math.abs(a.sheet.stealth)}`, i === Math.max(0, pick))), row('-1', 'The Infiltrator', 'A ready-made agent, Clearance Level 3', !agents.length));
+  agents.push(...ready); show();
   $('code').value = (new URLSearchParams(location.search).get('m') || keep('dz-mission') || '').slice(0, 12);
+}
+function show() {
+  const last = keep('dz-agent'), pick = agents.findIndex(a => (a.id || a.sheet.name) === last), row = (v, n, t, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), k = document.createElement('small'); l.className = 'who'; Object.assign(i, { type: 'radio', name: 'agent', value: v, checked: on }); s.append(Object.assign(document.createElement('b'), { textContent: n })); k.textContent = t; s.append(k); l.append(i, s); return l; };
+  $('agents').append(...agents.map((a, i) => row(i, a.sheet.name, `${a.id ? '' : 'Ready-made. '}${a.sheet.cls}, Clearance Level ${a.sheet.cl}. HP ${a.sheet.hp}, AC ${a.sheet.ac}, Stealth ${a.sheet.stealth < 0 ? '−' : '+'}${Math.abs(a.sheet.stealth)}`, i === Math.max(0, pick))));
 }
 $('login').onclick = async () => { const m = new URLSearchParams(location.search).get('m'); if (m) keep('dz-mission', m); const { error } = await db.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + '/game/' } }); if (error) trouble(error.message); };
 $('solo1').onclick = $('solo2').onclick = solo; $('start').onclick = () => enter('start_game', {}, true); $('member').onsubmit = e => { e.preventDefault(); if (!$('code').value.trim()) return trouble('Type the code from whoever started the mission.'); enter('join_game', { join_code: $('code').value }, false); };

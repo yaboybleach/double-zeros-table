@@ -2,9 +2,10 @@
 // so everything else (doors, guards, the alarm, the clock) stays shared.
 import { sees } from '../vision.js';
 import { AGENT } from './mission.js';
+import { ready } from './abilities.js';
 
 const G = ['x', 'y', 'f', 'px', 'py', 'dx', 'dy', 'path', 'then', 'next', 'moving', 'part', 'sneak', 'lamp', 'wait', 'reach', 'hid', 'pace', 'job', 'load', 'steps', 'walked', 'see', 'lit', 'flipped', 'refused'];
-const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load'];
+const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel'];
 const F = ['mine', 'map', 'before', 'hidden'], W = ['held', 'low', 'lost'];
 const SPOTS = [[16, 23], [15, 23], [17, 23], [14, 23]];
 export const MAX = 4;
@@ -21,12 +22,12 @@ export function party(g, m, sheets) {
   m.each = f => { const was = cur; for (let i = 0; i < agents.length; i++) if (!agents[i].away && !down(i)) { use(i); f(i); } use(was); };
   m.all = f => { const was = cur; for (let i = 0; i < agents.length; i++) { use(i); f(i); } use(was); };
   p.add = sheet => {
-    const i = agents.length; if (i >= MAX) return -1; if (i) save();
+    const i = agents.length; if (i >= MAX) return -1; if (i) { save(); m.recruit(); agents.forEach(a => { while (a.w.length < m.watch.length) a.w.push({ held: null, low: false, lost: 0 }); }); }
     const [x, y] = SPOTS[i]; agents.push({ sheet, away: false, hold: null, g: { x, y, f: 0, px: x, py: y, dx: 0, dy: -1, path: [], then: null, next: null, moving: false, part: 0, sneak: false, lamp: false, wait: 0, reach: 0, hid: null, pace: 0, job: null, load: false, steps: 0, walked: 0, see: floors.map(() => new Uint8Array(n)), lit: 0, flipped: 0, refused: false },
-      m: { hp: sheet.hp, wounds: [], gun: 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: false, temp: 0, dead: false, load: null }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
+      m: { hp: sheet.hp, wounds: [], gun: 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: false, temp: 0, dead: false, load: null, ...ready(sheet) }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
     if (i) run(i, () => g.look()); else { load(0); g.look(); } if (m.fight && m.fight.side === 'players') run(i, () => { m.fight.mine = { act: 1, bonus: 1, move: Math.floor(sheet.speed), steps: g.steps }; }); m.news++; return i;
   };
-  p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; if (away && m.paused === i) m.paused = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path.length = g.moving ? 1 : 0; g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };
+  p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; if (away && m.paused === i) m.paused = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path = g.path.slice(0, +g.moving); g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };
   g.lamps = () => agents.map((a, i) => (i === cur ? g : a.g)).filter((q, i) => q.lamp && !agents[i].away);
   m.haul = i => { const q = agents[i].g; q.x = g.x; q.y = g.y; q.f = g.f; q.px = g.px; q.py = g.py; q.path = []; q.moving = false; };
   m.med = () => AGENT.med;
@@ -47,7 +48,7 @@ export function party(g, m, sheets) {
   const nudge = a => { const [u, v] = a.hold; if (!g.moving && (!m.fight || (m.myTurn() && m.fight.mine.move > 0))) g.nudge(u, v); };
   p.frozen = () => !m.fight && m.asking();
   p.tick = dt => { // on the host only
-    if (m.over) return; const stop = p.frozen(); if (!stop) m.each(i => { if (m.ask || m.over) return; if (agents[i].hold) nudge(agents[i]); g.tick(dt); });
+    if (m.over) return; const stop = p.frozen(); if (!stop) m.each(i => { if (m.ask || m.over) return; if (agents[i].hold) nudge(agents[i]); g.tick(dt); if (!m.fight) { if (g.moving) { m.still = 0; m.aimed = false; m.nest = false; } else m.still += dt; } });
     m.tick(dt); if (m.reveal > 0 && !stop) m.reveal -= dt; p.sight(); use(p.me);
   };
   sheets.forEach(s => p.add(s)); use(0); p.sight(true); return p;

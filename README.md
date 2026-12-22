@@ -37,10 +37,11 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 
 `site/game/` is a co-op mission for one to four players, at `/game`. The table's own pages don't use it or link to it.
 
-- `sim.js` moves people, `mission.js` runs the guards and the job, `fight.js` the rounds, `things.js` and `improvise.js` what you can do with objects. `party.js` puts several agents in one house. None of them touch the page, so tests can run them.
+- `sim.js` moves people, `mission.js` runs the guards and the job, `fight.js` the rounds, `things.js` and `improvise.js` what you can do with objects. `abilities.js` has each skillset's features, and `party.js` puts several agents in one house, with two guards for each player. None of them touch the page, so tests can run them.
 - `vision.js`, `alarm.js` and `rules.js` are the table's own files, shared.
 - One player's browser (the host) runs the mission. `sync.js` packs up what changed and `net.js` sends it about six times a second over a private Realtime channel. If the host disappears, the next player's browser takes over.
 - Because a player's browser is the referee, a player could cheat with developer tools. That's a choice: it's for friends.
+- `starters.json` holds six ready-made agents, one for each skillset.
 - `agents.js` turns a saved sheet into game numbers. A teammate's browser gets those numbers (abilities, skills, HP, AC), but not the rest of the sheet. The game never writes to a sheet.
 - `game_missions` and `game_players` hold the codes, who joined and the last save. Missions untouched for 7 days are deleted when anyone starts a new one.
 - For the Discord login to come straight back to the game, `https://<site>/game/` has to be in Supabase's list of redirect URLs.

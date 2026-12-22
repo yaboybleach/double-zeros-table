@@ -10,12 +10,26 @@ export const ENTRY = { front: ['Front door', 'Two double doors, straight into th
 export const TASK = { code: ['Find the safe’s code', 'Investigation'], crack: ['Crack the safe', 'Lockpicks'], blow: ['Blow it open', 'needs an explosive pen'] };
 export const EXFIL = { gate: ['Out through the front gate', ''], wall: ['Over the garden wall', 'Athletics'] };
 export const QUESTIONS = {
-  routes: ['Where do the guards walk?', 'They keep to rounds, but in no fixed order. You’ll know where each of them is for your first 30 seconds.'],
-  code: ['Where does he keep the safe’s code?', 'On paper, in the study desk. He can’t remember it either. You have advantage on searching for it.'],
-  camera: ['Who looks after the camera?', 'Nobody. The cable runs along the corridor wall, by the camera. You have advantage on hacking it.'],
+  routes: ['Who’s guarding it?', 'They keep to rounds, but in no fixed order. You’ll know where each of them is for your first 30 seconds.'],
+  code: ['Where’s the safe’s code?', 'On paper, in the study desk. He can’t remember it either. You have advantage on searching for it.'],
+  camera: ['Who watches the camera?', 'Nobody. The cable runs along the corridor wall, by the camera. You have advantage on hacking it.'],
   window: ['Is any window left open?', 'The bathroom, upstairs. He smokes in there and thinks nobody knows.'],
   key: ['Is there a spare key?', 'For the side door. The gardener buries it under the west hedge.'],
 };
+// What Harker says: her words, her face, and the tab of the folder it adds to. `no` is for a failed check.
+export const LINES = {
+  hello: { f: 'flat', t: '“The owner’s at the opera until half past ten. There’s a red folder in the safe in his study. Take it, leave our bug where it was, and be back on the street in ten minutes.”' },
+  again: { f: 'shut', t: '“Same house, same folder. I’ve told them you’re a different team. Try to look it.”', tab: 'The plan' },
+  routes: { f: 'flat', t: '“They keep to rounds, but in no fixed order. It’s all in your folder. You’ll know where each of them is for your first 30 seconds.”', tab: 'Targets' },
+  code: { f: 'brow', t: '“On paper, in the study desk. He can’t remember it either. Three thousand marks for a safe, and he keeps the number next to the paperclips.”', tab: 'Map' },
+  camera: { f: 'flat', t: '“Nobody. The cable runs along the corridor wall, right beside it. Anyone who can strip a wire can make it lie.”', tab: 'Map' },
+  window: { f: 'brow', t: '“The bathroom, upstairs. He smokes in there and thinks nobody knows.”', tab: 'Map' },
+  key: { f: 'flat', t: '“For the side door. The gardener buries it under the west hedge. Bring a clean pair of gloves.”', tab: 'Map' },
+  hunch: { f: 'shut', t: '“That I asked for more time, and didn’t get it. You noticed. That’s a start. Ask me one more thing than you’re allowed.”', no: '“Nothing you’ll need to know in there. Next.”' },
+  favor: { f: 'brow', t: '“You’re not the first to ask. You’re the first to ask nicely. Fine. One more, and I never heard about it.”', no: '“Two. The last team got two, and most of them came back.”', tab: 'The plan' },
+};
+// Skill checks in the conversation. One try each, for the whole team.
+export const CHECKS = { hunch: { t: 'What aren’t you saying?', skill: 'Insight', dc: 13 }, favor: { t: 'Give us one more contingency.', skill: 'Persuasion', dc: 15 } };
 // cost, uses, what it does. Costs and uses are the handbook's.
 export const GEAR = {
   'Lockpick set': [1, 1, 'One more spare pick'], 'Decoy speaker': [1, 3, 'Throw it. Guards who hear it go and look'], 'Glass cutter': [1, 0, 'Opens a latched window in silence, slowly'], 'Snake camera': [1, 0, 'Look under a door and see who’s near'],
@@ -33,23 +47,23 @@ export const budgetOf = cl => 4 + 2 * Math.floor((cl - 1) / 2);
 
 export function planning(g, m) {
   const { say, die, cap } = m, [questions, pool, conts] = BUDGET[THREAT], face = g.map.floors;
-  Object.assign(m, { scene: null, plan: { approach: '', entry: [], task: '', exfil: '', locked: false, bonus: false, why: '' }, asked: [], questions, pool, conts, okay: [], jam: 0, emp: null });
+  Object.assign(m, { scene: null, plan: { approach: '', entry: [], task: '', exfil: '', locked: false, bonus: false, why: '' }, asked: [], questions, pool, conts, okay: [], talk: { k: 'hello' }, tried: [], jam: 0, emp: null });
   const present = () => { const l = []; m.all(i => { if (!m.agents?.[i ?? 0]?.away) l.push(i ?? 0); }); return l; }, full = () => m.plan.approach && m.plan.entry.length && m.plan.task && m.plan.exfil;
   m.planned = full;
 
   // ---- before the mission: every choice comes through here
   m.sceneDo = (d, v) => {
     if (!m.scene) return false; const me = m.cur || 0, P = m.plan, change = () => { m.okay = []; m.news++; return true; }, alone = present().length < 2;
-    if (d === 'next' && m.scene === 'brief') { m.scene = 'plan'; return change(); } if (d === 'back') { m.scene = 'brief'; return change(); } if (d === 'skip' && alone) { Object.assign(P, { approach: '', entry: [], task: '', exfil: '' }); m.deploy(); return true; }
-    if (m.scene !== 'plan') return false;
-    if (d === 'ask' && QUESTIONS[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.news++; return true; }
+    if (d === 'skip' && alone) { Object.assign(P, { approach: '', entry: [], task: '', exfil: '' }); m.deploy(); return true; }
+    if (d === 'check' && CHECKS[v] && !m.tried.includes(v)) { const c = CHECKS[v], a = die(), mod = m.bonusOf(c.skill), total = a + mod, ok = a !== 1 && total >= c.dc; m.tried.push(v); m.hold = true; m.show({ who: 'You', label: c.skill, dice: [a], keep: a, mod, total }); m.talk = { k: v, ok, by: me, roll: `${c.skill}: ${a} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${total}` }; if (ok && v === 'hunch') m.questions++; if (ok && v === 'favor') m.conts++; m.news++; return true; }
+    if (d === 'ask' && QUESTIONS[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.talk = { k: v }; m.news++; return true; }
     if (d === 'approach' && APPROACH[v]) { P.approach = v; return change(); } if (d === 'task' && TASK[v]) { P.task = v; return change(); } if (d === 'exfil' && EXFIL[v]) { P.exfil = v; return change(); }
     if (d === 'entry' && ENTRY[v]) { P.entry = P.entry.includes(v) ? P.entry.filter(q => q !== v) : [...P.entry, v].slice(-2); return change(); }
     if (d === 'buy' && GEAR[v] && !(v in m.gear) && Object.keys(m.gear).length < SLOTS) { const cost = GEAR[v][0], mine = Math.min(m.points, cost), rest = cost - mine; if (rest > m.pool) return false; m.points -= mine; m.pool -= rest; m.gear = { ...m.gear, [v]: GEAR[v][1] }; m.lent += rest; m.news++; return true; }
     if (d === 'drop' && v in m.gear) { const cost = GEAR[v][0], back = Math.min(m.lent, cost); m.lent -= back; m.pool += back; m.points += cost - back; m.gear = Object.fromEntries(Object.entries(m.gear).filter(([k]) => k !== v)); if (v === 'Explosive pen' && P.task === 'blow') { let any = false; m.all(() => { any ||= v in m.gear; }); if (!any) P.task = ''; } m.news++; return true; }
     if (d === 'ready') { m.okay = v ? [...new Set([...m.okay, me])] : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
   };
-  m.sceneCheck = () => { if (m.scene === 'plan' && m.okay.length) { const l = present(); if (l.length && l.every(i => m.okay.includes(i))) m.deploy(); } };
+  m.sceneCheck = () => { if (m.scene && m.okay.length) { const l = present(); if (l.length && l.every(i => m.okay.includes(i))) m.deploy(); } };
   m.deploy = () => {
     m.scene = null; m.okay = []; const P = m.plan; P.locked = P.bonus = !!full(); P.why = ''; m.all(() => { if ('Lockpick set' in m.gear) m.picks++; });
     if (m.asked.includes('routes')) m.reveal = 30; if (m.asked.includes('window')) { const w = face[1].walls.find(q => q.t === 'window' && q.p[0] < 13 && face[0].walls.some(r => r.t === 'window' && r.p.join() === q.p.join())); if (w) { m.setWindow(w, 1, 'open'); m.odd.delete('window ' + w.id); } }

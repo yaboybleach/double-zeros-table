@@ -1925,19 +1925,104 @@
    "down": "Can't be taken down silently"
   }
  },
- "cost": {
-  "Mook": 1,
-  "Mook with a variant": 2,
-  "Professional": 2,
-  "Professional with a variant, or a Mercenary with a machine gun or launcher": 3,
-  "Elite": 4,
-  "Named": 8
+ "cf": {
+  "agent": {
+   "light": [
+    1.6,
+    1.6,
+    1.7,
+    1.9,
+    2.2,
+    2.2,
+    2.3,
+    2.6,
+    2.8,
+    3.0
+   ],
+   "Sharpshooter": [
+    2.3,
+    2.3,
+    2.3,
+    2.5,
+    2.7,
+    2.9,
+    3.0,
+    3.2,
+    3.4,
+    3.7
+   ],
+   "Bruiser": [
+    2.5,
+    2.7,
+    3.0,
+    3.3,
+    3.6,
+    3.9,
+    4.2,
+    4.4,
+    4.5,
+    4.7
+   ]
+  },
+  "foe": {
+   "Thug": 0.5,
+   "Bulky Thug": 0.75,
+   "Security Guard": 1.0,
+   "Counter-spy": 1.3,
+   "Grenadier": 1.5,
+   "Bodyguard": 2.3,
+   "Assaulter": 2.6,
+   "Sniper": 2.6,
+   "Breacher": 3.0,
+   "Machine Gunner": 3.0,
+   "Rocket Gunner": 3.0,
+   "Rogue Agent": 3.5,
+   "Special Operator": 3.9
+  },
+  "variant": {
+   "Bulky": 1.35,
+   "Armored": 1.2,
+   "Veteran": 1.1,
+   "Lookout": 0.95
+  }
  },
- "perAgent": [
-  2,
-  3,
-  4,
-  6
+ "intg": [
+  [
+   "Interrogation",
+   "<p>An interrogation is a social scene, not a fight. One side is the <b>interrogator</b> and the other is the <b>captive</b>. The interrogator asks one question at a time, and the captive chooses how to answer. These rules cover both sides: enemies questioning your agents, and your agents questioning a prisoner.</p>"
+  ],
+  [
+   "Composure",
+   "<p>Composure is how long a captive can hold out.</p><div class=\"tw\"><table><thead><tr><th>Captive</th><th>Composure</th><th>Resists with</th><th>After breaking</th></tr></thead><tbody><tr><td>Your agent</td><td>3 + CON modifier</td><td>Endurance or Deception</td><td>Half, rounded up</td></tr><tr><td>Mook</td><td>1</td><td>+2</td><td>1</td></tr><tr><td>Professional</td><td>2</td><td>+4</td><td>1</td></tr><tr><td>Elite</td><td>3</td><td>+6</td><td>2</td></tr><tr><td>Lieutenant</td><td>4</td><td>+7</td><td>2</td></tr><tr><td>Handler</td><td>5</td><td>+8</td><td>3</td></tr><tr><td>Mastermind</td><td>6</td><td>+9</td><td>3</td></tr></tbody></table></div><p>A long rest restores all of it. Bosses can't spend Close Calls on a question (see Named Encounters).</p>"
+  ],
+  [
+   "Sessions",
+   "<ul><li><b>Length:</b> when an enemy is asking, the threat level sets it: 3 questions on Low, 4 on Medium, 5 on High and 6 on Extreme. When your team is asking, it's 5.</li><li><b>In a hurry:</b> one question takes about a minute. With an alarm ringing, the Spy Master may allow only one or two.</li><li><b>Another session:</b> this needs at least an hour's break. Keeping a captive awake so they can't recover counts as pain.</li></ul>"
+  ],
+  [
+   "Asking",
+   "<p>The interrogator asks a question and picks an approach. Using the same approach twice in a row gives disadvantage.</p><div class=\"tw\"><table><thead><tr><th>Approach</th><th>Skill</th><th>If you win</th></tr></thead><tbody><tr><td>Pressure</td><td>Intimidation</td><td>They can't lie on the next question</td></tr><tr><td>Rapport</td><td>Persuasion</td><td>They also give you one small thing that's true</td></tr><tr><td>Trick</td><td>Deception</td><td>Say something you suspect. The Spy Master tells you if you're right</td></tr><tr><td>Evidence</td><td>Investigation</td><td>They can't deny what you've shown them again</td></tr></tbody></table></div><ul><li><b>Leverage</b> gives advantage on one question: real proof, a teammate in the next room, or something they care about. Each piece works once.</li><li><b>Enemy interrogators</b> use their Intimidation bonus for every approach. A professional has leverage for 1 question a session, and an elite has it for 3 (see Enemy Rubric).</li></ul>"
+  ],
+  [
+   "Answering",
+   "<div class=\"tw\"><table><thead><tr><th>Choice</th><th>What's rolled</th><th>If the captive wins</th><th>If the captive loses</th></tr></thead><tbody><tr><td>Stonewall</td><td>Endurance against the approach's skill</td><td>Says nothing</td><td>Says nothing and loses 1 Composure</td></tr><tr><td>Lie</td><td>Deception against Insight</td><td>The lie is believed</td><td>Loses 1 Composure, and the interrogator knows it was a lie</td></tr><tr><td>Truth</td><td>Nothing</td><td>Costs nothing</td><td>—</td></tr></tbody></table></div><ul><li><b>Prisoners</b> use their one resist bonus for both stonewalling and lying.</li><li><b>Ties</b> go to the captive.</li><li><b>Natural 20:</b> a captive who rolls one always wins, and learns something from the question, such as what the interrogator doesn't know.</li><li><b>Natural 1:</b> a captive who rolls one always loses, and loses 2 Composure.</li><li><b>A misleading truth needs no roll.</b> A true answer that supports a lie the listener already believes is free. The risk lives in the original lie.</li><li><b>Dodging half a question is contested</b> (Deception against Insight), but losing costs no Composure, because it wasn't a lie. The interrogator notices the dodge and presses that point.</li><li><b>Wounded:</b> a captive below half HP has disadvantage on Endurance.</li></ul>"
+  ],
+  [
+   "Between questions",
+   "<p>A captured agent can do one of these after each question:</p><ul><li><b>Work on the restraints:</b> Acrobatics or Sleight of Hand, DC 10 for tape, 15 for rope or zip ties, 20 for handcuffs. A natural 1 alerts the interrogator.</li><li><b>Signal a teammate:</b> Performance or Sleight of Hand, DC 15.</li><li><b>Study the interrogator:</b> Insight, DC 15. You learn the next approach, and have advantage on that answer.</li><li><b>Steady yourself:</b> Endurance, DC 15, to regain 1 Composure. You can try this once a session.</li></ul>"
+  ],
+  [
+   "Breaking",
+   "<p>At 0 Composure the captive breaks, and answers <b>that question</b> truthfully and completely. A player chooses their agent's words. Composure then goes back to the \"after breaking\" number in the first table.</p>"
+  ],
+  [
+   "Pain",
+   "<p>Pain uses up a question and costs the captive 1 Composure with no roll. It has a price:</p><ul><li><b>It works once a session,</b> and Rapport is off the table until the captive has had a long rest.</li><li><b>The answer can't be trusted.</b> If they break in a session where pain was used, the Spy Master secretly rolls a d6. On 1–3 they say whatever will make it stop.</li><li><b>When it's your agent,</b> you roll the d6. On 1–3 you can make up the answer, and the interrogator believes it.</li></ul>"
+  ],
+  [
+   "How it ends",
+   "<p>The threat level sets what happens after questioning (see Mission Phases). The scene itself can also end it: a lie can make the agent worth more released than held, and an agent with free hands and a team that knows which room she's in isn't finished yet.</p>"
+  ]
  ],
  "raw": {
   "Rules as written and rulings": "<b>Rules as written (RAW)</b> are the rules as they're published here. They're the default, so everyone knows what to expect. A <b>ruling</b> is a decision the Spy Master makes at the table. The Spy Master has the final say, and can approve, change or veto anything here.",

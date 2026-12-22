@@ -208,3 +208,6 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 .pts.dr0{color:#3d6b3a}.pts.dr1{color:#7a6618}.pts.dr2{color:#9a5514}.pts.dr3{color:#a8261f}.pts.dr4{color:#4e0d0a}
 @media(max-width:740px){.tm1{grid-template-columns:minmax(0,1fr) 1fr 72px;row-gap:4px}.tm1>small{grid-column:1}}
 @media(max-width:740px){#dossier .dtab{min-width:0;padding:12px 4px;font-size:12px;letter-spacing:.08em;opacity:.92}}
+
+/* Notes with tables and lists inside a manual card (Interrogation) */
+.det .tw,#card .tw{overflow-x:auto;margin:8px 0}.det table,#card table{border-collapse:collapse;font-size:14px;width:100%}.det th,.det td,#card th,#card td{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 30%,transparent);padding:4px 7px;text-align:left;vertical-align:top}.det p,.det ul{margin:6px 0}

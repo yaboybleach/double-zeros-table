@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { cleanPlan, rate, agentCF, foeCF, readyFoe, due, foeStats } from '../site/rules.js';
+import { cleanPlan, rate, agentCF, foeCF, CF, readyFoe, due, foeStats } from '../site/rules.js';
 const read = f => JSON.parse(readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...read('rules.json'), foe: read('foes.json') };
 const plan = (...gs) => cleanPlan({ groups: gs }, R), T4 = [['Faceman', 3], ['Handler', 3], ['Infiltrator', 3], ['Sharpshooter', 3]].map(([sk, cl]) => ({ sk, cl }));
 test('combat factors: tougher skillsets and higher levels count for more', () => {
@@ -26,3 +26,7 @@ test('anything saved comes back safe', () => {
   const p = plan({ foes: [{ block: 'Thug', q: 99, v: ['Bulky', 'Veteran', 'Lookout', 'x'], armor: 'Riot shield' }, { block: 'Bulky Thug', v: ['Bulky'] }] }); assert.deepEqual([p.groups[0].foes[0].q, p.groups[0].foes[0].v, p.groups[0].foes[0].armor, p.groups[0].foes[1].v], [12, ['Bulky', 'Veteran'], 'Kevlar vest', []]); assert.deepEqual(cleanPlan(p, R), p);
 });
 test('a planned rogue agent arrives armed', () => { const f = readyFoe(R, plan({ foes: [{ block: 'Rogue Agent', state: { sk: 'Bruiser', spec: '', arms: ['MP5', 'nope'] } }] }).groups[0].foes[0]); assert.equal(f.state.sk, 'Bruiser'); assert.deepEqual(foeStats(R, f).w.map(w => w.name), ['MP5']); });
+test('the Danger Rating numbers match the Enemy Rubric note', async () => {
+  const { readFileSync } = await import('node:fs'), J = JSON.parse(readFileSync(new URL('../site/rules.json', import.meta.url))).cf;
+  assert.deepEqual(J.agent, CF.agent); assert.deepEqual(J.foe, CF.foe); assert.deepEqual(J.variant, CF.variant);
+});

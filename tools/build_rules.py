@@ -98,10 +98,15 @@ for f,tier in TIER.items():
         after=b[b.rfind('\n- '):].strip().split('\n\n')[1:] if '\n- ' in b else []; note=' '.join(md(x) for x in after if not x.startswith('**'))
         FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),'w':W,
             'about':intro(b) or intro(top),'gear':md(line),'traits':sec.get('Traits',[]),'acts':sec.get('Actions',[]),'reacts':sec.get('Reactions',[]),'alert':alert(b) or alert(top),**({'note':note} if note else {})}
-rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r['Changes'],'use':r['Use for']} for t in rub for r in t if 'Variant' in r}
+rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r['Changes'],'use':r['Use for']} for t in rub for r in t if 'Variant' in r and 'Changes' in r}
 I['ftier']={r['Tier']:{'breaks':r['Breaks when'],'down':r['Silent Takedown']} for t in rub for r in t if 'Breaks when' in r}
-I['cost']={r['Enemy']:int(r['Cost']) for t in rub for r in t if 'Cost' in r and 'Enemy' in r}
-bud=next(t for t in rub if 'Threat level' in t[0])[0]; I['perAgent']=[int(bud[k]) for k in ('Low','Medium','High','Extreme')]
+# Danger Rating: the combat factors, so a test can check the site's copy against the notes
+num=lambda v:float(v.replace('×',''))
+I['cf']={'agent':{k:[num(r[c]) for t in rub if t and 'CL' in t[0] and 'Bruiser' in t[0] for r in t] for k,c in (('light','Faceman, Handler, Infiltrator, Tech Operative'),('Sharpshooter','Sharpshooter'),('Bruiser','Bruiser'))},
+ 'foe':{r['Enemy']:num(r['CF']) for t in rub for r in t if 'CF' in r and 'Enemy' in r},'variant':{r['Variant']:num(r['CF multiplier']) for t in rub for r in t if 'CF multiplier' in r}}
+# Interrogation: one card for each heading
+sys.path.insert(0,__import__('os').path.dirname(__file__)); from mdblocks import sections
+I['intg']=[[h or 'Interrogation',b] for h,b in sections(rd('Rules/Interrogation.md'))]
 # Rules as written: the intro, then one card for each heading under it
 gr=rd('Rules/General Rules.md'); raw=re.search(r'(?ms)^## Rules as Written and Rulings\n(.*?)(?=^## )',gr)[1]; hd=re.split(r'(?m)^### (.+)$',raw); blk=lambda b:'<br><br>'.join(md(l[2:] if l.startswith('- ') else l) for l in b.strip().split('\n') if l)
 I['raw']={'Rules as written and rulings':blk(hd[0])}|{h:'<br><br>'.join(f"<b>{r['Rules as written']}.</b><br>A ruling could be: {r['A ruling could be'][0].lower()+r['A ruling could be'][1:]}." for r in tabs(b)[0]) if '\n| ' in b else blk(b) for h,b in zip(hd[1::2],hd[2::2])}

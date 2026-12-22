@@ -55,7 +55,7 @@ export function planning(g, m) {
 
   // ---- before the mission: every choice comes through here
   m.sceneDo = (d, v) => {
-    if (!m.scene) return false; const me = m.cur || 0, P = m.plan, change = () => { m.okay = []; m.news++; return true; }, alone = present().length < 2;
+    if (!m.scene) return false; const me = m.cur || 0, P = m.plan, change = () => { m.okay = []; m.news++; return true; }, alone = m.solo || present().length < 2;
     if (d === 'skip' && alone) { Object.assign(P, { approach: '', entry: [], task: '', exfil: '' }); m.deploy(); return true; }
     if (d === 'check' && CHECKS[v] && !m.tried.includes(v)) { const c = CHECKS[v], a = die(), mod = m.bonusOf(c.skill), total = a + mod, ok = a !== 1 && total >= c.dc; m.tried.push(v); m.hold = true; m.show({ who: 'You', label: c.skill, dice: [a], keep: a, mod, total }); m.talk = { k: v, ok, by: me, roll: `${c.skill}: ${a} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${total}` }; if (ok && v === 'hunch') m.questions++; if (ok && v === 'favor') m.conts++; m.news++; return true; }
     if (d === 'ask' && QUESTIONS[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.talk = { k: v }; m.news++; return true; }
@@ -63,7 +63,7 @@ export function planning(g, m) {
     if (d === 'entry' && ENTRY[v]) { P.entry = P.entry.includes(v) ? P.entry.filter(q => q !== v) : [...P.entry, v].slice(-2); return change(); }
     if (d === 'buy' && GEAR[v] && !(v in m.gear) && Object.keys(m.gear).length < SLOTS) { const cost = GEAR[v][0], mine = Math.min(m.points, cost), rest = cost - mine; if (rest > m.pool) return false; m.points -= mine; m.pool -= rest; m.gear = { ...m.gear, [v]: GEAR[v][1] }; m.lent += rest; m.news++; return true; }
     if (d === 'drop' && v in m.gear) { const cost = GEAR[v][0], back = Math.min(m.lent, cost); m.lent -= back; m.pool += back; m.points += cost - back; m.gear = Object.fromEntries(Object.entries(m.gear).filter(([k]) => k !== v)); if (v === 'Explosive pen' && P.task === 'blow') { let any = false; m.all(() => { any ||= v in m.gear; }); if (!any) P.task = ''; } m.news++; return true; }
-    if (d === 'ready') { m.okay = v ? [...new Set([...m.okay, me])] : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
+    if (d === 'ready') { m.okay = v ? (m.solo ? present() : [...new Set([...m.okay, me])]) : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
   };
   // Asked about the inside: the rooms are on your screen before you've walked through them.
   m.study = () => { if (m.studied || m.scene || !m.asked.includes('layout')) return; m.studied = true; g.known.forEach(k => { for (let y = 0; y < g.map.h; y++) for (let x = 0; x < g.map.w; x++) if (g.inside(x, y)) k[g.id(x, y)] = 1; }); };

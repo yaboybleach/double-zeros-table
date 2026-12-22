@@ -1,24 +1,27 @@
 // Keeping several browsers in one mission. One of them hosts. If the host goes quiet, the next player takes over from their own copy.
 import { world, perform, pack, unpack, adopt, glide, bits, unbits } from './sync.js';
 import { MAX } from './party.js';
+import { squad } from './squad.js';
 
 const EVERY = 170, BEAT = 1000, GONE = 7000, SAVE = 15000; // milliseconds between updates, heartbeats, giving up on someone, and saves
 // `net` carries messages: { send(msg), on: null, save(state), load() }. Without one, you're playing alone.
-export function session({ map, id, sheet, net, first, brief, ui, now = () => performance.now(), rand }) {
+// `team` is for one player running several agents: their sheets, the first one included.
+export function session({ map, id, sheet, team = null, net, first, brief, ui, now = () => performance.now(), rand }) {
   const s = { role: 'seek', w: null, me: 0, seats: [], run: '', ep: 0, host: null, sent: 0 }; const seen = {}; let n = 0, last = {}, lastSend = -1e9, lastHost = now(), lastHi = -1e9, lastPing = -1e9, lastSave = now(), began = now(), flush = false, ev = null, logged = 0, queue = [], hostHi = 0, asked = -1e9, wasFight = false, saved, resend = false, alone = now();
   const send = q => { if (net) { s.sent++; net.send(q); } }, say = q => JSON.parse(JSON.stringify(q)), events = () => (ev ||= { dice: [], log: [], fx: [] });
-  const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
+  const mine = q => q.id === id || q.with === id;
+  const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); if (s.squad) { s.squad.reset(); s.w.m.solo = s.w.p.squad = true; } logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
   const whole = () => ({ run: s.run, ep: s.ep, host: id, seats: s.seats, d: pack(s.w, true), log: s.w.m.log.map(l => ({ t: l.t, k: l.k, by: l.by, id: l.id })) });
   const full = () => { last = {}; const d = pack(s.w); for (const k in d) last[k] = JSON.stringify(d[k]); resend = false; lastSend = now(); if (ev) ev.log = []; logged = s.w.m.said || 0; send({ t: 'full', n, ...whole() }); };
   function host(state) { // start running the mission, fresh or from what's known of it
     s.role = 'host'; s.host = id; s.ep = (state?.ep || s.ep || 0) + 1;
     if (state) { const had = !!s.w && s.run === state.run; s.run = state.run; if (!had) { enter(state.seats); s.w.m.log.splice(0, 9, ...state.log); s.w.m.said = Math.max(0, ...state.log.map(l => l.id)); } unpack(s.w, state.d, true); adopt(s.w, state.d.h); }
-    else { s.run = Math.random().toString(36).slice(2, 8); enter([{ id, sheet }]); if (brief) s.w.m.scene = 'brief'; } logged = s.w.m.said || 0;
-    s.seats.forEach((q, i) => { s.w.p.leave(i, q.id !== id && now() - (seen[q.id] ?? -1e9) > GONE); }); if (!s.seats.some(q => q.id === id)) seat(id, sheet); s.w.p.me = s.me = s.seats.findIndex(q => q.id === id); if (s.w.p.agents[s.me]?.away) s.w.p.leave(s.me, false); s.w.p.use(s.me); full(); ui.role?.(s);
+    else { s.run = Math.random().toString(36).slice(2, 8); enter(team ? team.map((t, i) => ({ id: i ? id + '+' + i : id, with: id, sheet: t })) : [{ id, sheet }]); if (brief) s.w.m.scene = 'brief'; } logged = s.w.m.said || 0;
+    s.seats.forEach((q, i) => { s.w.p.leave(i, !mine(q) && now() - (seen[q.id] ?? -1e9) > GONE); }); if (!s.seats.some(q => q.id === id)) seat(id, sheet); s.w.p.me = s.me = s.seats.findIndex(q => q.id === id); if (s.w.p.agents[s.me]?.away) s.w.p.leave(s.me, false); s.w.p.use(s.me); full(); ui.role?.(s);
   }
   const seat = (who, sh) => { let i = s.seats.findIndex(q => q.id === who); if (i < 0) { if (s.seats.length >= MAX || !sh || s.w.m.over) return -1; i = s.w.p.add(say(sh)); if (i < 0) return -1; s.seats.push({ id: who, sheet: say(sh) }); s.w.p.run(i, () => s.w.m.say(`${sh.name} has joined the mission.`, 'good')); } s.w.p.leave(i, false); return i; };
-  s.again = () => { if (s.role !== 'host') return; const old = s.w.m, kit = new Map(s.seats.map((q, i) => [q.id, s.w.p.run(i, () => Object.keys(old.gear))])), plan = { ...old.plan, locked: false, bonus: false, why: '' }, asked = old.asked, rooms = s.w.g.known.map((a, k) => { const all = a.slice(); if (old.found.rooms) unbits(old.found.rooms[k], all); return bits(all); }), { inside } = s.w.g, W = map.w, been = s.w.g.known.some((a, k) => { const all = a.slice(); unbits(rooms[k], all); return all.some((v, i) => v && inside(i % W, Math.floor(i / W))); }), found = { ...old.found, rooms: been ? rooms : null }; const keep = s.seats.filter((q, i) => q.id === id || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); if (brief) { const { m } = s.w; m.scene = 'brief'; m.talk = { k: 'again' }; m.plan = plan; m.asked = asked; m.found = found; m.tried = [...old.tried]; m.questions = old.questions; m.conts = old.conts + (old.used?.length || 0); keep.forEach((q, i) => s.w.p.run(i, () => kit.get(q.id)?.forEach(n => m.sceneDo('buy', n)))); } logged = 0; n++; full(); };
-  s.act = o => { if (!s.w) return; if (s.role === 'host') { const r = perform(s.w, s.me, o); flush = true; s.w.p.use(s.me); return r; } send({ t: 'o', id, o }); };
+  s.again = () => { if (s.role !== 'host') return; const old = s.w.m, kit = new Map(s.seats.map((q, i) => [q.id, s.w.p.run(i, () => Object.keys(old.gear))])), plan = { ...old.plan, locked: false, bonus: false, why: '' }, asked = old.asked, rooms = s.w.g.known.map((a, k) => { const all = a.slice(); if (old.found.rooms) unbits(old.found.rooms[k], all); return bits(all); }), { inside } = s.w.g, W = map.w, been = s.w.g.known.some((a, k) => { const all = a.slice(); unbits(rooms[k], all); return all.some((v, i) => v && inside(i % W, Math.floor(i / W))); }), found = { ...old.found, rooms: been ? rooms : null }; const keep = s.seats.filter((q, i) => mine(q) || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); if (brief) { const { m } = s.w; m.scene = 'brief'; m.talk = { k: 'again' }; m.plan = plan; m.asked = asked; m.found = found; m.tried = [...old.tried]; m.questions = old.questions; m.conts = old.conts + (old.used?.length || 0); keep.forEach((q, i) => s.w.p.run(i, () => kit.get(q.id)?.forEach(n => m.sceneDo('buy', n)))); } logged = 0; n++; full(); };
+  s.act = o => { if (!s.w) return; if (s.role === 'host') { const r = perform(s.w, s.squad && s.seats[o.as] ? o.as : s.me, o); flush = true; s.w.p.use(s.me); return r; } send({ t: 'o', id, o }); };
 
   function get(q) {
     if (s.role === 'out') return;
@@ -34,6 +37,7 @@ export function session({ map, id, sheet, net, first, brief, ui, now = () => per
     if (s.role !== 'host') return; if (q.t === 'hi') { const i = seat(q.id, q.sheet); resend = true; if (i < 0) full(); } else if (q.t === 'more') resend = true;
     else if (q.t === 'o') { const i = s.seats.findIndex(x => x.id === q.id); if (i >= 0 && q.o) { perform(s.w, i, q.o); flush = true; s.w.p.use(s.me); } }
   }
+  if (team?.length > 1) s.squad = squad(s); s.pick = i => { if (!s.squad || !s.seats[i] || i === s.me) return false; perform(s.w, s.me, { k: 'hold' }); s.w.p.sync(); s.me = s.w.p.me = i; s.w.p.use(i); s.squad.wait.delete(i); s.squad.at = null; s.w.m.news++; return true; };
   const document_hidden = () => ui.hidden?.() || false; if (net) net.on = get;
 
   // ---- the host: run the rules, then send what changed
@@ -57,7 +61,7 @@ export function session({ map, id, sheet, net, first, brief, ui, now = () => per
   }
   const ranks = () => s.seats.filter(q => q.id !== s.host && (q.id === id || now() - (seen[q.id] ?? -1e9) < 5000)).findIndex(q => q.id === id);
   s.bye = () => { if (s.role === 'host') { resend = false; lastSend = -1e9; publish(); if (net?.save && !s.w.m.over) net.save(say(whole())); } send({ t: 'bye', id }); s.role = 'out'; };
-  s.present = i => { const q = s.seats[i]; return !!q && (q.id === id || !s.w.p.agents[i]?.away); };
+  s.present = i => { const q = s.seats[i]; return !!q && (mine(q) || !s.w.p.agents[i]?.away); };
   // Called every frame, and from a timer while the tab is hidden
   s.step = (dt, paused) => {
     const t = now();
@@ -66,9 +70,9 @@ export function session({ map, id, sheet, net, first, brief, ui, now = () => per
       drain(document_hidden()); if (!s.w) return; if (t - lastPing > 2000) { lastPing = t; send({ t: 'ping', id }); } if (!ui.busy?.()) glide(s.w, dt); const quiet = t - lastHost;
       if ((hostHi && t - hostHi > 1500 && quiet > 1500 && ranks() === 0) || (quiet > GONE && quiet > GONE + 1500 * Math.max(0, ranks()))) { const { m, p } = s.w; hostHi = 0; m.all(() => {}); drain(true); const d = pack(s.w, true); d.h = { ...d.h, ...(s.know ? { going: true, odd: s.know.odd, watch: d.h.watch.map((w, i) => ({ ...s.know.watch[i], fooled: w.fooled })) } : {}) }; d.h.sounds = []; host({ run: s.run, ep: s.ep, seats: s.seats, d, log: m.log }); m.say('The host dropped out, so another player’s browser has taken over.'); p.use(s.me); } if (s.role === 'watch' && hostHi && quiet < 1000) hostHi = 0; return;
     }
-    s.seats.forEach((q, i) => { if (q.id !== id && !s.w.p.agents[i].away && t - (seen[q.id] ?? -1e9) > GONE) { s.w.p.leave(i, true); s.w.p.run(i, () => s.w.m.say(`${q.sheet.name} has lost the connection. Their agent sits this out until they’re back.`, 'bad')); } });
+    s.seats.forEach((q, i) => { if (!mine(q) && !s.w.p.agents[i].away && t - (seen[q.id] ?? -1e9) > GONE) { s.w.p.leave(i, true); s.w.p.run(i, () => s.w.m.say(`${q.sheet.name} has lost the connection. Their agent sits this out until they’re back.`, 'bad')); } });
     let up = 0; s.w.m.each(() => { up++; }); if (up || s.w.m.over) alone = t; else if (t - alone > 15000) s.w.m.end('Downed', 'Nobody still connected is on their feet.'); // the rest may be offline
-    if (!paused) { if (s.w.m.paused == null) s.w.p.tick(dt); gather(); } publish(); if (net?.save && t - lastSave > SAVE && !s.w.m.over) { lastSave = t; net.save(say(whole())); }
+    if (!paused) { if (s.w.m.paused == null) { s.squad?.tick(); s.w.p.tick(dt); } gather(); } publish(); if (net?.save && t - lastSave > SAVE && !s.w.m.over) { lastSave = t; net.save(say(whole())); }
   };
   return s;
 }

@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { play } from './main.js';
 import { agentOf } from './agents.js';
+import { choose } from './squad.js';
 
 const $ = i => document.getElementById(i), db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } }), trouble = t => { $('trouble').textContent = t || ''; }, keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const broken = e => { console.error(e); $('wait').hidden = false; $('wait').textContent = 'The game didn’t load. Refresh the page to try again.'; };
@@ -15,7 +16,11 @@ async function wire(mission) {
 }
 const chosen = () => agents[+(document.querySelector('#agents input:checked')?.value || -1)] || null;
 const leave = () => { location.href = '/game/'; };
-const solo = () => { $('lobby').hidden = true; const a = chosen(); play(a ? { sheet: a.sheet, own: a, leave } : { leave }).catch(broken); };
+// Alone, you bring one to four agents and control them all
+const key = a => a.id || a.sheet.name, solo = () => {
+  if (!agents.length) { $('lobby').hidden = true; return play({ leave }).catch(broken); } const box = document.createElement('div'), main = $('lobby').querySelector('main'), last = (keep('dz-squad') || '').split('|'), had = agents.map((a, i) => i).filter(i => last.includes(key(agents[i]))).sort((x, y) => last.indexOf(key(agents[x])) - last.indexOf(key(agents[y]))), one = agents.indexOf(chosen());
+  const back = () => { box.remove(); main.hidden = false; }; main.hidden = true; $('lobby').append(box); $('lobby').scrollTop = 0; choose(box, agents, { back, note: user ? '' : 'Log in to bring agents from your sheets.', had: had.length ? had : [Math.max(0, one)], start: list => { keep('dz-squad', list.map(key).join('|')); $('lobby').hidden = true; play(list.length > 1 ? { team: list, leave } : { sheet: list[0].sheet, own: list[0], leave }).catch(broken); } });
+};
 async function enter(fn, args, first) {
   trouble(''); const a = chosen(), buttons = $('member').querySelectorAll('button'); buttons.forEach(b => { b.disabled = true; });
   try {

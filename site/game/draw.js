@@ -11,6 +11,9 @@ export const OUTFITS = [
   { n: 'Wine red blazer', coat: [122, 38, 48], coatD: [84, 26, 38], coatL: [158, 58, 64], hair: [92, 52, 30], hairL: [140, 86, 50], skin: [150, 100, 72], skinD: [112, 70, 50], tie: [24, 22, 28] },
   { n: 'White dinner jacket', coat: [222, 216, 200], coatD: [172, 164, 152], coatL: [244, 240, 228], hair: [196, 150, 72], hairL: [230, 192, 110], skin: [240, 196, 164], skinD: [204, 150, 120], tie: [24, 22, 28] },
 ];
+// A squad run by one player: each skillset has its own clothes, to match the portraits
+const LOOKS = { Infiltrator: OUTFITS[1], Faceman: OUTFITS[3], 'Tech Operative': { hair: [42, 32, 38], hairL: [74, 58, 64], skin: [185, 130, 96], skinD: [138, 90, 66], coat: [58, 84, 120], coatD: [40, 59, 87], coatL: [86, 114, 153], shirt: [217, 178, 90], tie: [217, 178, 90] },
+  Handler: { ...OUTFITS[2], hair: [107, 58, 38], hairL: [154, 90, 58], skin: [197, 138, 102], skinD: [148, 96, 70], shirt: [232, 224, 208], tie: [232, 224, 208] }, Bruiser: { coat: [76, 58, 44], coatD: [53, 40, 31], coatL: [107, 83, 62], shirt: [143, 138, 128], tie: [143, 138, 128], hair: [31, 26, 28], hairL: [55, 48, 47], skin: [138, 90, 64], skinD: [99, 61, 43] }, Sharpshooter: { coat: [74, 90, 72], coatD: [53, 66, 51], coatL: [101, 119, 95], shirt: [43, 48, 41], tie: [43, 48, 41], hair: [185, 138, 72], hairL: [220, 180, 110], skin: [216, 166, 132], skinD: [168, 120, 96] } };
 const GUARD = { coat: [104, 96, 62], coatD: [72, 66, 42], coatL: [134, 124, 84], leg: [58, 52, 38], legD: [42, 38, 28], hair: [52, 60, 44], hairL: [86, 96, 68], shirt: [150, 140, 100], tie: [28, 26, 24] };
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const px = (img, swap) => { // one copy of a sheet for each brightness step: cool in the dark, warm in the light
@@ -27,7 +30,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
   const now = map.floors.map(() => new Float32Array(W * H)), lv = (f, x, y) => now[f][Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
   const dye = o => { const swap = new Map(); for (const k in art.keys) if (o[k]) { const c = art.keys[k]; swap.set(c[0] << 16 | c[1] << 8 | c[2], o[k]); } return px(art.agent, swap); };
   const guards = dye(GUARD), turned = new Map();
-  const dyed = OUTFITS.map(dye), others = () => team.agents.map((a, i) => ({ a, i, q: a.g, px: a.g.px, py: a.g.py })).filter(o => o.i !== team.cur && o.q.f === g.f), clothes = i => dyed[(outfit + i) % dyed.length]; let outfit = 0;
+  const dyed = OUTFITS.map(dye), others = () => team.agents.map((a, i) => ({ a, i, q: a.g, px: a.g.px, py: a.g.py })).filter(o => o.i !== team.cur && o.q.f === g.f), worn = {}, clothes = i => { const c = team.squad && team.agents[i]?.sheet.cls; return LOOKS[c] ? (worn[c] ||= dye(LOOKS[c])) : dyed[(outfit + i) % dyed.length]; }; let outfit = 0;
   let agent, cam = null, hover = null, fade = 0, refuse = 0, bad = null;
   const api = { w: 0, h: 0 };
 
@@ -80,7 +83,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
     const { q, a, i } = o, sheet = clothes(i)[Math.max(3, Math.round(lv(q.f, q.x, q.y)))]; if (a.away) alpha *= 0.4; if (a.m.down) return flat(sheet, q, ox, oy, alpha); const going = q.moving || Math.hypot((a.tx ?? q.px) - q.px, (a.ty ?? q.py) - q.py) > 0.03;
     sprite(sheet, a.m.prone && !going ? 8 : q.job || q.reach > 0 ? 13 : going ? (q.sneak ? 9 + Math.floor(q.walked * 2.6) % 4 : 2 + Math.floor(q.walked * 3.4) % 6) : q.sneak ? 8 : (performance.now() + i * 900) % 3400 < 130 ? 1 : 0, facing('mate' + i, q.dx, q.dy), ...foot(q, ox, oy), alpha);
   }
-  function tag(o, ox, oy) { const { q, a } = o, [X, Y] = foot(q, ox, oy), y = Y - (a.m.down ? 12 : 37), t = a.sheet.name.replace(/^The /, '').slice(0, 16); ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; const w = Math.ceil(ctx.measureText(t).width / 2) + 3; ctx.fillStyle = 'rgba(7,10,20,.78)'; ctx.fillRect(X - w, y - 8, w * 2, 11); ctx.fillStyle = a.m.dead ? '#8b8fa0' : a.m.down ? '#ff6a5a' : a.m.ask ? '#ffc24d' : '#cfe3ff'; ctx.fillText(t, X, y); if (q.job) { ctx.fillStyle = '#14131c'; ctx.fillRect(X - 12, y - 14, 24, 4); ctx.fillStyle = '#e9c46a'; ctx.fillRect(X - 11, y - 13, Math.round(22 * q.job.t / q.job.total), 2); } }
+  function tag(o, ox, oy) { const { q, a } = o, [X, Y] = foot(q, ox, oy), y = Y - (a.m.down ? 12 : 37), t = team.squad ? String(o.i + 1) : a.sheet.name.replace(/^The /, '').slice(0, 16); ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; const w = Math.ceil(ctx.measureText(t).width / 2) + 3; ctx.fillStyle = 'rgba(7,10,20,.78)'; ctx.fillRect(X - w, y - 8, w * 2, 11); ctx.fillStyle = a.m.dead ? '#8b8fa0' : a.m.down ? '#ff6a5a' : a.m.ask ? '#ffc24d' : '#cfe3ff'; ctx.fillText(t, X, y); if (q.job) { ctx.fillStyle = '#14131c'; ctx.fillRect(X - 12, y - 14, 24, 4); ctx.fillStyle = '#e9c46a'; ctx.fillRect(X - 11, y - 13, Math.round(22 * q.job.t / q.job.total), 2); } }
   function body(ox, oy, alpha) {
     if (m.down) return flat(agent[5], g, ox, oy, alpha); const t = performance.now(), i = m.prone && !g.moving ? 8 : g.job || g.reach > 0 ? 13 : g.moving ? (g.sneak ? 9 + Math.floor(g.walked * 2.6) % 4 : 2 + Math.floor(g.walked * 3.4) % 6) : g.sneak ? 8 : t % 3400 < 130 ? 1 : 0;
     sprite(agent[Math.max(3, Math.round(lv(g.f, g.x, g.y)))], i, facing('me', g.dx, g.dy), ...foot(g, ox, oy), alpha);
@@ -157,7 +160,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
       if (w.me) { if (!g.hid) body(ox, oy, 1); } else if (w.mate) mate(w.mate, ox, oy, 1); else guard(w, ox, oy); rest = later;
     }
     rest.forEach(o => piece(o, g.f, ox, oy)); mates.forEach(o => mate(o, ox, oy, o.q.hid ? 0.4 : 0.22)); body(ox, oy, g.hid ? 0.4 : 0.22); if (g.hid) { const [X, Y] = foot(g, ox, oy); ctx.fillStyle = '#14131c'; ctx.fillRect(X - 7, Y - 42, 14, 8); ctx.fillStyle = g.hid.seen ? '#ff5a48' : '#9fe0a8'; ctx.fillRect(X - 5, Y - 39, 4, 2); ctx.fillRect(X + 1, Y - 39, 4, 2); } shown.forEach(w => (w.kind === 'camera' ? lens(w, ox, oy) : mark(w, ox, oy)));
-    mates.forEach(o => tag(o, ox, oy)); if (g.job) { const [X, Y] = foot(g, ox, oy); ctx.fillStyle = '#14131c'; ctx.fillRect(X - 12, Y - 40, 24, 5); ctx.fillStyle = '#e9c46a'; ctx.fillRect(X - 11, Y - 39, Math.round(22 * g.job.t / g.job.total), 3); }
+    mates.forEach(o => tag(o, ox, oy)); if (team.squad && !g.hid && !g.job) { const [X, Y] = foot(g, ox, oy), y = Y - (m.down ? 20 : 45); ctx.fillStyle = '#14131c'; for (let i = 0; i < 6; i++) ctx.fillRect(X - 6 + i, y + i, 13 - 2 * i, 2); ctx.fillStyle = '#ffd97a'; for (let i = 0; i < 5; i++) ctx.fillRect(X - 4 + i, y + 1 + i, 9 - 2 * i, 1); } if (g.job) { const [X, Y] = foot(g, ox, oy); ctx.fillStyle = '#14131c'; ctx.fillRect(X - 12, Y - 40, 24, 5); ctx.fillStyle = '#e9c46a'; ctx.fillRect(X - 11, Y - 39, Math.round(22 * g.job.t / g.job.total), 3); }
     if (api.show) api.all().forEach(h => arrow(h, ox, oy, h.thing ? '#e9c46a' : h.win ? '#8fd0ea' : h.door ? '#e0a06a' : '#fff2c4'));
     else if (!m.bug) { const t = m.things.find(t => t.safe); if (g.f === 1 && t.spots.some(q => g.known[1][g.id(...q)])) arrow({ thing: t }, ox, oy, '#e9c46a'); }
     if (hover && !hover.at) arrow(hover, ox, oy, '#ffffff');

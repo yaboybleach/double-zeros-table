@@ -29,6 +29,7 @@ export function session({ map, id, sheet, net, first, ui, now = () => performanc
       if (q.t === 'full') { if (!q.seats.some(x => x.id === id)) { if (s.role === 'seek' && (q.seats.length >= MAX || q.d.s.over)) { s.role = 'out'; ui.shut?.(q.d.s.over ? 'That mission is already over. Ask the host to start another.' : 'That team already has four agents.'); } if (s.role === 'seek' || s.role === 'out') { began = t; return; } } s.role = 'watch'; queue = [q]; n = q.n; if (document_hidden()) drain(true); return; }
       if (s.role !== 'watch' || !s.w && !queue.length) return; if (q.n !== n + 1 || q.run !== (queue.findLast?.(x => x.run)?.run ?? s.run)) { if (t - asked > 1000) { asked = t; send({ t: 'more', id }); } return; } n = q.n; queue.push(q); if (document_hidden()) drain(true); return;
     }
+    if (q.t === 'bye') { seen[q.id] = -1e9; if (s.role === 'watch' && q.id === s.host) lastHost = Math.min(lastHost, t - GONE - 1); return; } // they left on purpose, so don't wait for them
     if (q.t === 'hi' && s.role === 'watch' && q.id === s.host) hostHi ||= t;
     if (s.role !== 'host') return; if (q.t === 'hi') { const i = seat(q.id, q.sheet); resend = true; if (i < 0) full(); } else if (q.t === 'more') resend = true;
     else if (q.t === 'o') { const i = s.seats.findIndex(x => x.id === q.id); if (i >= 0 && q.o) { perform(s.w, i, q.o); flush = true; s.w.p.use(s.me); } }
@@ -55,6 +56,7 @@ export function session({ map, id, sheet, net, first, ui, now = () => performanc
     }
   }
   const ranks = () => s.seats.filter(q => q.id !== s.host && (q.id === id || now() - (seen[q.id] ?? -1e9) < 5000)).findIndex(q => q.id === id);
+  s.bye = () => { if (s.role === 'host') { resend = false; lastSend = -1e9; publish(); if (net?.save && !s.w.m.over) net.save(say(whole())); } send({ t: 'bye', id }); s.role = 'out'; };
   s.present = i => { const q = s.seats[i]; return !!q && (q.id === id || !s.w.p.agents[i]?.away); };
   // Called every frame, and from a timer while the tab is hidden
   s.step = (dt, paused) => {
@@ -66,7 +68,7 @@ export function session({ map, id, sheet, net, first, ui, now = () => performanc
     }
     s.seats.forEach((q, i) => { if (q.id !== id && !s.w.p.agents[i].away && t - (seen[q.id] ?? -1e9) > GONE) { s.w.p.leave(i, true); s.w.p.run(i, () => s.w.m.say(`${q.sheet.name} has lost the connection. Their agent sits this out until they’re back.`, 'bad')); } });
     let up = 0; s.w.m.each(() => { up++; }); if (up || s.w.m.over) alone = t; else if (t - alone > 15000) s.w.m.end('Downed', 'Nobody still connected is on their feet.'); // the rest may be offline
-    if (!paused) { s.w.p.tick(dt); gather(); } publish(); if (net?.save && t - lastSave > SAVE && !s.w.m.over) { lastSave = t; net.save(say(whole())); }
+    if (!paused) { if (s.w.m.paused == null) s.w.p.tick(dt); gather(); } publish(); if (net?.save && t - lastSave > SAVE && !s.w.m.over) { lastSave = t; net.save(say(whole())); }
   };
   return s;
 }

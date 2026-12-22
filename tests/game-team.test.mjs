@@ -29,3 +29,5 @@ const men2=c.p.run(0,()=>c.m.menu({thing:c.m.things[2]}));ok('menus work on the 
 // takeover
 const h=pack(q,true).h;unpack(c,JSON.parse(JSON.stringify(pack(q,true))),true);adopt(c,JSON.parse(JSON.stringify(h)));let e=null;try{for(let i=0;i<400&&!c.m.over;i++){c.p.tick(.05);if(i%20===0)for(const j of[0,1])c.p.run(j,()=>c.m.ask)&&perform(c,j,{k:'answer',v:'stealth'}),perform(c,j,{k:'button',v:'endTurn'})}}catch(x){e=x}ok('the copy can take over',!e&&(c.m.over||c.m.time<h.time),e?.stack||c.m.time);
 
+
+q=mk();perform(q,1,{k:'pause',on:true});ok('anyone can pause for the team',q.m.paused===1);ok('orders wait while paused',perform(q,0,{k:'walk',x:11,y:16})===false);{const c2=world(map,[structuredClone(A),structuredClone(B)]);unpack(c2,JSON.parse(JSON.stringify(pack(q,true))),true);ok('and it shows on other screens',c2.m.paused===1)}perform(q,0,{k:'pause',on:false});ok('anyone can carry on',q.m.paused===null);perform(q,1,{k:'pause',on:true});q.p.leave(1,true);ok('a pause ends when whoever paused leaves',q.m.paused===null);

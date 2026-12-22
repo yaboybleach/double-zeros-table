@@ -14,12 +14,13 @@ async function wire(mission) {
   await new Promise((ok, no) => { const late = setTimeout(() => no(Error('timeout')), 12000); channel.subscribe((s, e) => { net.up = s === 'SUBSCRIBED'; if (net.up) { clearTimeout(late); ok(); } else if (e) console.warn(s, e.message); }); }); return net;
 }
 const chosen = () => agents[+(new FormData($('member')).get('agent') || -1)] || null;
-const solo = () => { $('lobby').hidden = true; const a = user && chosen(); play(a ? { sheet: a.sheet, own: a } : {}).catch(broken); };
+const leave = () => { location.href = '/game/'; };
+const solo = () => { $('lobby').hidden = true; const a = user && chosen(); play(a ? { sheet: a.sheet, own: a, leave } : { leave }).catch(broken); };
 async function enter(fn, args, first) {
   trouble(''); const a = chosen(), buttons = $('member').querySelectorAll('button'); buttons.forEach(b => { b.disabled = true; });
   try {
     const { data, error } = await db.rpc(fn, args); if (error) return trouble(error.message + '.'); const [m] = data; keep('dz-mission', m.code); keep('dz-agent', a?.id || ''); let net; try { net = await wire(m); } catch (e) { console.error(e); return trouble('Couldn’t reach the other players. Check your connection and try again.'); }
-    history.replaceState(null, '', '?m=' + m.code); $('lobby').hidden = true; const { data: me } = await db.from('profiles').select('name').eq('id', user.id).single(); const started = await play({ id: user.id, net, first, code: m.code, ...(a ? { sheet: a.sheet, own: a } : { name: me?.name || 'Agent' }) }); window.addEventListener('pagehide', () => { net.up = false; }); return started;
+    history.replaceState(null, '', '?m=' + m.code); $('lobby').hidden = true; const { data: me } = await db.from('profiles').select('name').eq('id', user.id).single(); const started = await play({ id: user.id, net, first, leave, code: m.code, ...(a ? { sheet: a.sheet, own: a } : { name: me?.name || 'Agent' }) }); window.addEventListener('pagehide', () => { net.up = false; }); return started;
   } catch (e) { broken(e); } finally { buttons.forEach(b => { b.disabled = false; }); }
 }
 async function open() {

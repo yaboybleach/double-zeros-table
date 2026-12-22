@@ -26,7 +26,7 @@ export function party(g, m, sheets) {
       m: { hp: sheet.hp, wounds: [], gun: 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: false, temp: 0, dead: false, load: null }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
     if (i) run(i, () => g.look()); else { load(0); g.look(); } if (m.fight && m.fight.side === 'players') run(i, () => { m.fight.mine = { act: 1, bonus: 1, move: Math.floor(sheet.speed), steps: g.steps }; }); m.news++; return i;
   };
-  p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path.length = g.moving ? 1 : 0; g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };
+  p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; if (away && m.paused === i) m.paused = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path.length = g.moving ? 1 : 0; g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };
   g.lamps = () => agents.map((a, i) => (i === cur ? g : a.g)).filter((q, i) => q.lamp && !agents[i].away);
   m.haul = i => { const q = agents[i].g; q.x = g.x; q.y = g.y; q.f = g.f; q.px = g.px; q.py = g.py; q.path = []; q.moving = false; };
   m.med = () => AGENT.med;

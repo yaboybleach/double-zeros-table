@@ -19,6 +19,9 @@ export function find({ g, m, p }, r) {
 const BUTTONS = new Set(['swap', 'reload', 'dash', 'vanish', 'duck', 'heal', 'burst', 'endTurn']);
 export function perform(w, i, o) {
   const { g, m, p } = w, a = p.agents[i]; if (!a || a.away || m.over) return false;
+  // Anyone can pause the whole mission, and anyone can start it again
+  if (o.k === 'pause') { m.paused = o.on ? i : null; m.news++; return true; }
+  if (m.paused != null && o.k !== 'hold') return false;
   return p.run(i, () => {
     if (m.down) return false; if (o.k === 'answer') { if (m.ask && m.choices().some(q => q.k === o.v)) m.answer(o.v); return true; }
     if (o.k === 'hold') { a.hold = o.u || o.v ? [Math.sign(o.u), Math.sign(o.v)] : null; return true; } if (o.k === 'sneak') { m.setSneak(!!o.on); return true; } if (o.k === 'lamp') { g.lamp = !!o.on; g.look(); return true; } if (m.ask || p.frozen()) return false;
@@ -42,14 +45,14 @@ export function pack({ g, m, p }, full) {
     ask: m.ask ? { w: idx(m.ask.w), risk: m.ask.risk ? strip(m.ask.risk, 'undo') : null } : null, mine: q ? { ...q, steps: 0 } : null, hidden: !!m.fight?.hidden, held: m.watch.map(w => [w.held, +!!w.low]), away: !!p.agents[i].away }; });
   m.watch.forEach((w, i) => { d['w' + i] = [w.x, w.y, w.f, r2(w.px), r2(w.py), r2(w.ang), r2(w.want), w.mode, w.out || 0, +!!w.aware, +!!w.moving, r2(Math.max(0, w.trip || 0)), w.hp, w.wounds || 0, +(w.fooled > 0), +!!w.stowed, +!!w.bare]; });
   const f = m.fight; d.f = f ? { quiet: f.quiet, first: f.first, side: f.side, round: f.round, blind: f.blind, seen: f.seen, best: f.best } : null; d.t = Math.ceil(m.time);
-  d.s = { open: Object.keys(g.open).filter(k => g.open[k]), dark: [...g.dark], wedged: Object.keys(g.wedged), windows: m.windows, side: m.side, safe: m.safe, code: m.code, folder: m.folder, bug: m.bug, alarm: m.alarm, slips: m.slips, radio: !!m.radio, reveal: Math.ceil(Math.max(0, m.reveal)), traps: m.traps, off: m.off, searched: [...m.searched], ringing: m.sounds.map(q => q.n), over: m.over }; 
+  d.s = { open: Object.keys(g.open).filter(k => g.open[k]), dark: [...g.dark], wedged: Object.keys(g.wedged), windows: m.windows, side: m.side, safe: m.safe, code: m.code, folder: m.folder, bug: m.bug, alarm: m.alarm, slips: m.slips, radio: !!m.radio, paused: m.paused ?? null, reveal: Math.ceil(Math.max(0, m.reveal)), traps: m.traps, off: m.off, searched: [...m.searched], ringing: m.sounds.map(q => q.n), over: m.over }; 
   if (full) d.h = { time: m.time, going: m.going, known: g.known.map(bits), sounds: m.sounds, odd: [...m.odd].map(([k, o]) => [k, !!o.known]), watch: m.watch.map(w => ({ at: w.at, there: !!w.there, gaze: w.gaze || 0, was: w.was ?? null, dir: w.dir || 0, goal: w.goal || null, next: w.next || null, fix: w.fix || null, stay: w.stay || 0, hold: w.hold || 0, tested: !!w.tested, mute: !!w.mute, taser: w.taser ?? 0, wait: w.wait || 0, fooled: w.fooled || 0 })) };
   p.use(back); return d;
 }
 // Writing it into another copy of the world. `now` puts everyone exactly in place; otherwise they glide there.
 export function unpack(w, d, now) {
   const { g, m, p } = w, back = p.cur, was = JSON.stringify; if ('f' in d) { if (!d.f) m.fight = null; else { m.fight ||= { wait: 0.3, ons: [], mine: null, map: null, hidden: false }; Object.assign(m.fight, d.f); } }
-  if (d.s) { const s = d.s; g.open = Object.fromEntries(s.open.map(k => [k, true])); g.dark.clear(); s.dark.forEach(k => g.dark.add(k)); g.wedged = Object.fromEntries(s.wedged.map(k => [k, true])); if (was(m.windows) !== was(s.windows)) g.changed++; Object.assign(m, { windows: s.windows, side: s.side, safe: s.safe, code: s.code, folder: s.folder, bug: s.bug, alarm: s.alarm, slips: s.slips, radio: s.radio, reveal: s.reveal, traps: s.traps, off: s.off, over: s.over }); m.searched.clear(); s.searched.forEach(k => m.searched.add(k)); if (!d.h) m.sounds = s.ringing.map(n => ({ n, wait: 99, left: 0 })); }
+  if (d.s) { const s = d.s; g.open = Object.fromEntries(s.open.map(k => [k, true])); g.dark.clear(); s.dark.forEach(k => g.dark.add(k)); g.wedged = Object.fromEntries(s.wedged.map(k => [k, true])); if (was(m.windows) !== was(s.windows)) g.changed++; Object.assign(m, { windows: s.windows, side: s.side, safe: s.safe, code: s.code, folder: s.folder, bug: s.bug, alarm: s.alarm, slips: s.slips, radio: s.radio, paused: s.paused ?? null, reveal: s.reveal, traps: s.traps, off: s.off, over: s.over }); m.searched.clear(); s.searched.forEach(k => m.searched.add(k)); if (!d.h) m.sounds = s.ringing.map(n => ({ n, wait: 99, left: 0 })); }
   if ('t' in d) m.time = d.t;
   m.watch.forEach((q, i) => { const v = d['w' + i]; if (!v) return; const [x, y, f, px, py, ang, want, mode, out, aware, moving, trip, hp, wounds, fooled, stowed, bare] = v, jump = now || f !== q.f; Object.assign(q, { x, y, f, tx: px, ty: py, ta: ang, want, mode, out: out || undefined, aware: !!aware, moving: !!moving, trip, hp, wounds: wounds || (q.kind === 'camera' ? undefined : []), fooled: fooled ? 1 : 0, stowed: !!stowed, bare: !!bare }); if (jump) { q.px = px; q.py = py; q.ang = ang; } if (q.out) q.cells.clear(); });
   let looked = false;
@@ -71,6 +74,6 @@ export function adopt({ g, m, p }, h) {
 // Between updates, everyone keeps walking at a steady speed instead of hopping
 export function glide({ g, m, p }, dt) {
   p.sync(); const go = (q, tx, ty) => { const u = tx - q.px, v = ty - q.py, far = Math.hypot(u, v); if (far > 3) { q.px = tx; q.py = ty; } else if (far > 0.004) { const k = Math.min(1, dt / 0.12); q.px += u * k; q.py += v * k; q.walked += far * k; } return far; };
-  p.agents.forEach((a, i) => { if (a.tx === undefined) return; const q = i === p.cur ? g : a.g; go(q, a.tx, a.ty); if (q.job) q.job.t = Math.min(q.job.total, q.job.t + dt); });
+  p.agents.forEach((a, i) => { if (a.tx === undefined) return; const q = i === p.cur ? g : a.g; go(q, a.tx, a.ty); if (q.job && m.paused == null) q.job.t = Math.min(q.job.total, q.job.t + dt); });
   for (const w of m.watch) { if (w.tx !== undefined) { go(w, w.tx, w.ty); w.ang = m.wrap(w.ang + m.wrap(w.ta - w.ang) * Math.min(1, dt / 0.12)); } if (!w.out && (Number.isNaN(w.drawn) || Math.abs(m.wrap(w.ang - w.drawn)) > 0.1 || w.stamp !== g.changed + ':' + w.x + ',' + w.y + ',' + w.f)) m.aim(w); }
 }

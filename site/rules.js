@@ -230,23 +230,35 @@ export function foeStats(R, f) {
 
 /* Planned encounters */
 export const ARRIVE = { start: 'At the start', round: 'At round', alarm: 'When the alarm reaches', call: 'When I say so' };
-// What one enemy costs, from the Enemy Rubric. A Bulky Thug is already a variant.
-export function costOf(R, block, v = []) {
-  const B = R.foe[block], odd = v.length > 0 || block === 'Bulky Thug'; if (!B) return 0; if (B.tier === 'Elite' || B.tier === 'Named') return R.cost[B.tier];
-  return B.tier === 'Mook' ? R.cost[odd ? 'Mook with a variant' : 'Mook'] : odd || B.w.some(w => /machine gun|launcher/.test(R.weapon[w[3]?.k]?.Class)) ? R.cost[Object.keys(R.cost).find(k => /^Professional with a variant/.test(k))] : R.cost.Professional;
-}
 // Accepts anything that was ever saved and returns a complete, safe plan.
 export function cleanPlan(x, R) {
   const o = v => (v && typeof v === 'object' ? v : {}), list = v => (Array.isArray(v) ? v : []); x = o(x);
   const groups = list(x.groups).slice(0, 12).map((g, i) => { g = o(g); const k = g.when in ARRIVE ? g.when : i ? 'call' : 'start'; return { id: str(g.id, 12) || 'g' + i, name: str(g.name, 60), when: k, n: k === 'alarm' ? num(g.n, 1, 3, 2) : num(g.n, 1, 99, 3),
     foes: list(g.foes).filter(f => R.foe[f?.block]).slice(0, 20).map((f, j) => ({ id: str(f.id, 12) || `f${i}-${j}`, block: f.block, name: str(f.name, 50), q: num(f.q, 1, 12, 1), v: arr(f.v).filter(v => VARIANTS.includes(v) && !(v === 'Bulky' && f.block === 'Bulky Thug')).slice(0, 2), armor: R.armor[f.armor] && f.armor !== 'Riot shield' ? f.armor : 'Kevlar vest', hidden: !!f.hidden, ...(f.block === 'Rogue Agent' ? { state: { sk: R.cls[f.state?.sk] ? f.state.sk : '', spec: str(f.state?.spec, 60), arms: [0, 1, 2].map(i => (R.weapon[f.state?.arms?.[i]] ? f.state.arms[i] : '')) } } : {}) })) }; });
-  return { groups: groups.length ? groups : [{ id: 'g0', name: '', when: 'start', n: 1, foes: [] }], notes: Object.fromEntries(['setup', 'tactics', 'ends', 'loot'].map(k => [k, str(o(x.notes)[k], 2000)])) };
+  const team = list(x.team).slice(0, 12).map(o).filter(a => a.sk === 'Sharpshooter' || a.sk === 'Bruiser' || CF.light.includes(a.sk)).map(a => ({ sk: a.sk, cl: num(a.cl, 1, 10, 1), name: str(a.name, 40) }));
+  return { team, groups: groups.length ? groups : [{ id: 'g0', name: '', when: 'start', n: 1, foes: [] }], notes: Object.fromEntries(['setup', 'tactics', 'ends', 'loot'].map(k => [k, str(o(x.notes)[k], 2000)])) };
 }
-export const groupCost = (R, g) => g.foes.reduce((a, f) => a + f.q * costOf(R, f.block, f.v), 0), heads = g => g.foes.reduce((a, f) => a + f.q, 0);
-// The budget for this team, what's spent, and which threat level the whole thing really plays like.
-export function weigh(R, plan, threat, agents) {
-  const start = plan.groups.filter(g => g.when === 'start').reduce((a, g) => a + groupCost(R, g), 0), all = plan.groups.reduce((a, g) => a + groupCost(R, g), 0), i = R.perAgent.findIndex(p => all <= p * agents);
-  return { start, later: all - start, all, budget: R.perAgent[threat] * agents, like: all ? (i < 0 ? 4 : i) : -1 };
+export const heads = g => g.foes.reduce((a, f) => a + f.q, 0);
+/* Danger Rating. Every agent and enemy has a combat factor (CF), measured in simulated firefights with a Security Guard as 1.
+   DR = the enemies' CF ÷ the team's average CF. Read it against the number of agents: a DR equal to the headcount is a Hard fight. */
+export const CF = {
+  light: ['Faceman', 'Handler', 'Infiltrator', 'Tech Operative'],
+  agent: { light: [1.6, 1.6, 1.7, 1.9, 2.2, 2.2, 2.3, 2.6, 2.8, 3.0], Sharpshooter: [2.3, 2.3, 2.3, 2.5, 2.7, 2.9, 3.0, 3.2, 3.4, 3.7], Bruiser: [2.5, 2.7, 3.0, 3.3, 3.6, 3.9, 4.2, 4.4, 4.5, 4.7] },
+  foe: { Thug: 0.5, 'Bulky Thug': 0.75, 'Security Guard': 1, 'Counter-spy': 1.3, Grenadier: 1.5, Bodyguard: 2.3, Assaulter: 2.6, Sniper: 2.6, Breacher: 3, 'Machine Gunner': 3, 'Rocket Gunner': 3, 'Rogue Agent': 3.5, 'Special Operator': 3.9 },
+  variant: { Bulky: 1.35, Veteran: 1.1, Lookout: 0.95, Armored: 1.2 },
+  outnumbered: 1.3, // when there are more than twice as many enemies as agents
+  bands: [[0.5, 'Easy', 'Agents rarely go down.'], [0.75, 'Medium', 'An agent may go down.'], [1.25, 'Hard', 'Expect about one agent in four to go down.'], [1.75, 'Deadly', 'Expect half the team to go down. The team can lose a straight fight.'], [Infinity, 'Suicidal', 'The team will most likely lose a straight fight.']],
+};
+export const agentCF = (sk, cl) => (CF.agent[CF.light.includes(sk) ? 'light' : sk] || CF.agent.light)[Math.min(10, Math.max(1, Math.round(cl) || 1)) - 1];
+export const foeCF = (block, v = []) => v.reduce((a, x) => a * (CF.variant[x] || 1), CF.foe[block] ?? 1);
+// How hard the encounter is for this team, at the start and once every group has arrived.
+export function rate(plan, team) {
+  const n = team.length || 1, avg = team.length ? team.reduce((a, t) => a + agentCF(t.sk, t.cl), 0) / n : agentCF('Faceman', 1);
+  const at = gs => {
+    const fs = gs.flatMap(g => g.foes), h = fs.reduce((a, f) => a + f.q, 0), many = h > 2 * n, cf = fs.reduce((a, f) => a + f.q * foeCF(f.block, f.v), 0) * (many ? CF.outnumbered : 1), per = cf / avg / n;
+    return { heads: h, many, cf: Math.round(cf * 10) / 10, dr: Math.round(cf / avg * 10) / 10, per, band: h ? CF.bands.findIndex(b => per <= b[0]) : -1 };
+  };
+  return { n, avg: Math.round(avg * 100) / 100, start: at(plan.groups.filter(g => g.when === 'start')), all: at(plan.groups) };
 }
 // What the enemy needs to go into a fight or onto a map.
 export const readyFoe = (R, f) => { const q = buildFoe(R, f.block, { v: f.v, armor: f.armor }); if (f.state) Object.assign(q.state, f.state); return q; };

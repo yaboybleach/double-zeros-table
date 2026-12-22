@@ -1,17 +1,25 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { cleanPlan, costOf, weigh, readyFoe, due, foeStats } from '../site/rules.js';
+import { cleanPlan, rate, agentCF, foeCF, readyFoe, due, foeStats } from '../site/rules.js';
 const read = f => JSON.parse(readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...read('rules.json'), foe: read('foes.json') };
-const plan = (...gs) => cleanPlan({ groups: gs }, R);
-test('costs follow the rubric', () => {
-  const c = (n, v) => costOf(R, n, v); assert.deepEqual(['Thug', 'Bulky Thug', 'Security Guard', 'Bodyguard', 'Counter-spy', 'Assaulter', 'Breacher', 'Sniper', 'Machine Gunner', 'Grenadier', 'Rocket Gunner', 'Special Operator', 'Rogue Agent'].map(n => c(n)), [1, 2, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 8]);
-  assert.equal(c('Thug', ['Veteran']), 2); assert.equal(c('Bodyguard', ['Armored']), 3); assert.equal(c('Grenadier', ['Veteran']), 3);
+const plan = (...gs) => cleanPlan({ groups: gs }, R), T4 = [['Faceman', 3], ['Handler', 3], ['Infiltrator', 3], ['Sharpshooter', 3]].map(([sk, cl]) => ({ sk, cl }));
+test('combat factors: tougher skillsets and higher levels count for more', () => {
+  assert.deepEqual([agentCF('Tech Operative', 1), agentCF('Sharpshooter', 3), agentCF('Bruiser', 10), agentCF('Nobody', 0)], [1.6, 2.3, 4.7, 1.6]);
+  for (const k of ['Faceman', 'Sharpshooter', 'Bruiser']) for (let c = 2; c <= 10; c++) assert.ok(agentCF(k, c) >= agentCF(k, c - 1));
+  assert.equal(foeCF('Security Guard'), 1); assert.ok(Math.abs(foeCF('Bodyguard', ['Armored', 'Veteran']) - 2.3 * 1.2 * 1.1) < 1e-9);
+  for (const k of Object.keys(R.foe)) assert.ok(foeCF(k) > 0, k);
 });
-test('the rubric example: 6 guards, a bulky thug and a bodyguard fit a 12 point budget', () => {
-  const p = plan({ when: 'start', foes: [{ block: 'Security Guard', q: 6 }, { block: 'Bulky Thug' }, { block: 'Bodyguard' }] }), w = weigh(R, p, 1, 4); assert.deepEqual([w.all, w.budget, w.like], [10, 12, 1]);
+test('the DR example: 6 guards and a bodyguard are Hard for four CL3 agents', () => {
+  const w = rate(plan({ when: 'start', foes: [{ block: 'Security Guard', q: 6 }, { block: 'Bodyguard' }] }), T4); assert.deepEqual([w.avg, w.all.cf, w.all.dr, w.all.band, w.all.many], [1.85, 8.3, 4.5, 2, false]);
+  const e = rate(plan({ when: 'start', foes: [{ block: 'Security Guard', q: 2 }] }), T4).all, m = rate(plan({ when: 'start', foes: [{ block: 'Security Guard', q: 4 }] }), T4).all; assert.deepEqual([e.band, m.band], [0, 1]);
+  const many = rate(plan({ when: 'start', foes: [{ block: 'Thug', q: 9 }] }), T4).all; assert.deepEqual([many.many, many.cf], [true, 5.9]);
+  assert.equal(rate(plan({ foes: [] }), T4).all.band, -1); assert.equal(rate(plan({ when: 'start', foes: [{ block: 'Assaulter' }] }), []).n, 1);
+});
+test('a team set by hand is kept, and anything odd in it is dropped', () => {
+  const p = cleanPlan({ team: [{ sk: 'Bruiser', cl: 99, name: 'Ox' }, { sk: 'Wizard', cl: 3 }, 5, { sk: 'Handler' }] }, R); assert.deepEqual(p.team, [{ sk: 'Bruiser', cl: 10, name: 'Ox' }, { sk: 'Handler', cl: 1, name: '' }]);
 });
 test('reinforcements count, and arrive on time', () => {
-  const p = plan({ when: 'start', foes: [{ block: 'Thug', q: 2 }] }, { when: 'round', n: 4, foes: [{ block: 'Assaulter', q: 3 }] }, { when: 'alarm', n: 2, foes: [{ block: 'Special Operator', q: 4 }] }), w = weigh(R, p, 1, 4); assert.deepEqual([w.start, w.later, w.all, w.like], [2, 22, 24, 3]);
-  const [s, r, a] = p.groups; assert.ok(due(s, 0, 0)); assert.deepEqual([due(r, 3, 3), due(r, 4, 0), due(a, 9, 1), due(a, 0, 2)], [false, true, false, true]); assert.equal(due({ when: 'call' }, 99, 3), false); assert.equal(weigh(R, plan({ foes: [{ block: 'Rogue Agent', q: 4 }] }), 3, 4).like, 4);
+  const p = plan({ when: 'start', foes: [{ block: 'Thug', q: 2 }] }, { when: 'round', n: 4, foes: [{ block: 'Assaulter', q: 3 }] }, { when: 'alarm', n: 2, foes: [{ block: 'Special Operator', q: 4 }] }), w = rate(p, T4); assert.deepEqual([w.start.cf, w.all.cf, w.start.band, w.all.band], [1, 31.7, 0, 4]);
+  const [s, r, a] = p.groups; assert.ok(due(s, 0, 0)); assert.deepEqual([due(r, 3, 3), due(r, 4, 0), due(a, 9, 1), due(a, 0, 2)], [false, true, false, true]); assert.equal(due({ when: 'call' }, 99, 3), false); assert.equal(rate(plan({ foes: [{ block: 'Rogue Agent', q: 4 }] }), T4).all.band, 4);
 });
 test('anything saved comes back safe', () => {
   for (const x of [null, 3, [], {}, { groups: 'x', notes: 7 }, { groups: [null, 4, { foes: [null, { block: 'Nobody' }] }] }]) { const p = cleanPlan(x, R); assert.ok(p.groups.length && p.groups.every(g => Array.isArray(g.foes) && !g.foes.length)); assert.equal(p.notes.setup, ''); }

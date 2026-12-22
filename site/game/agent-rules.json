@@ -1,0 +1,51 @@
+{
+ "about": "The team's ghost. The Infiltrator leads on Ghost missions: in through the vents, past the guards and into the back rooms without anyone knowing.",
+ "features": [
+  [
+   1,
+   "Ghost Entry",
+   "Advantage on Stealth checks. A failed lockpick leaves no trace unless you roll a natural 1."
+  ],
+  [
+   2,
+   "Cunning Action",
+   "As a bonus action, Dash, Disengage or Hide."
+  ],
+  [
+   3,
+   "Silent Takedown",
+   "Against an unaware enemy you're hidden from, roll your Stealth against their Perception. If you win, they're neutralized silently: a chokehold, a suppressed shot, a broken neck. If you lose, make a normal attack. The target becomes aware but can't call out until its next turn. Named NPCs can't be taken down this way."
+  ]
+ ],
+ "pistol": {
+  "Weapon": "Suppressed pistol",
+  "Class": "Small firearm (pistol)",
+  "Stat": "DEX",
+  "Damage": "1d6",
+  "Modes": "Bolt",
+  "Range": "40/80",
+  "Mag": "8",
+  "Properties": "Concealable, Suppressed (5 yd)",
+  "Cost": "2"
+ },
+ "glock": {
+  "Weapon": "Glock 17",
+  "Class": "Small firearm (pistol)",
+  "Stat": "DEX",
+  "Damage": "1d6",
+  "Modes": "Semi",
+  "Range": "45/90",
+  "Mag": "17",
+  "Properties": "Concealable. Standard issue",
+  "Cost": "0"
+ },
+ "knife": {
+  "Weapon": "Printed knife",
+  "Class": "Knife",
+  "Stat": "STR or DEX",
+  "Damage": "1d6",
+  "Range": "—",
+  "Properties": "Concealable, Undetectable. Can't be thrown",
+  "Cost": "2"
+ }
+}

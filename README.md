@@ -33,6 +33,18 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
   - Pictures sit in a private storage bucket called `maps`.
 - The key in `site/config.js` is Supabase's publishable key, which is meant to be public. Never commit a secret key or the database password.
 
+## The browser game
+
+`site/game/` is a co-op mission for one to four players, at `/game`. The table's own pages don't use it or link to it.
+
+- `sim.js` moves people, `mission.js` runs the guards and the job, `fight.js` the rounds, `things.js` and `improvise.js` what you can do with objects. `party.js` puts several agents in one house. None of them touch the page, so tests can run them.
+- `vision.js`, `alarm.js` and `rules.js` are the table's own files, shared.
+- One player's browser (the host) runs the mission. `sync.js` packs up what changed and `net.js` sends it about six times a second over a private Realtime channel. If the host disappears, the next player's browser takes over.
+- Because a player's browser is the referee, a player could cheat with developer tools. That's a choice: it's for friends.
+- `agents.js` turns a saved sheet into game numbers. A teammate's browser gets those numbers (abilities, skills, HP, AC), but not the rest of the sheet. The game never writes to a sheet.
+- `game_missions` and `game_players` hold the codes, who joined and the last save. Missions untouched for 7 days are deleted when anyone starts a new one.
+- For the Discord login to come straight back to the game, `https://<site>/game/` has to be in Supabase's list of redirect URLs.
+
 ## After changing the rules in Obsidian
 
     python3 tools/build_rules.py "<vault>/Double Zeros/Gameplay" site/rules.json
@@ -41,7 +53,7 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 
     node --test tests/*.mjs
 
-`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database each for `live.sql`, `maps.sql`, `stat_blocks.sql` and `setups.sql`.
+`supabase/tests/` checks the security rules on a plain Postgres: load `local_auth_stub.sql`, then the migrations in order, then `security.sql`. Do the same on another fresh database each for `live.sql`, `maps.sql`, `stat_blocks.sql` and `setups.sql`. For `game.sql`, load its Realtime stub before the migrations: `psql -v stub=1 -f game.sql`. The migrations need that stub for the other files too.
 
 ## Not covered yet
 

@@ -2,6 +2,7 @@
 // The numbers come from the mission's threat level, in the table's own alarm.js.
 import { BUDGET, breaks } from '../alarm.js';
 import { sees } from '../vision.js';
+import { SAFES, CODES } from './night.js';
 import { AGENT } from './mission.js';
 
 const THREAT = 1; // Medium
@@ -21,8 +22,13 @@ export const QUESTIONS = {
   key: ['Is there a spare key?', 'For the side door. The gardener buries it under the west hedge.'],
 };
 // What Harker says: her words, her face, and the tab of the folder it adds to. `no` is for a failed check.
+// Extra questions for a house that changes every night, and for getting someone back out of it.
+const SAFE_Q = ['Where does he keep the safe?', 'He has it moved. She knows where it is tonight.'], WHERE_Q = ['Where are they holding them?', 'Which part of the cellar to look in.'];
+const LASTS = ['layout', 'camera', 'window', 'staff', 'coal', 'key']; // answers that are still true next time
+export const RESCUE = { cellar: ['Straight down to the cellar', ''], carry: ['Break them out, whatever it takes', 'Athletics and Breaching'] };
 export const LINES = {
   hello: { f: 'flat', t: '“The owner’s at the opera until half past ten. There’s a red folder in the safe in his study. Take it, leave our bug where it was, and be back on the street in ten minutes.”' },
+  back: { f: 'shut', t: '“Same house, same folder. That’s all that’s the same. New guards, new rounds, and he’s had the safe moved again. Ask me something useful.”' },
   again: { f: 'shut', t: '“Same house, same folder. I’ve told them you’re a different team. Try to look it.”', tab: 'The plan' },
   routes: { f: 'flat', t: '“They keep to rounds, but in no fixed order. It’s all in your folder. You’ll know where each of them is for your first 30 seconds.”', tab: 'Targets' },
   layout: { f: 'brow', t: '“Kitchen and sitting room on the left, study upstairs on the right. The architect still sends him Christmas cards. We borrowed the drawings.”', tab: 'Map' },
@@ -42,6 +48,7 @@ export const CHECKS = { hunch: { t: 'What aren’t you saying?', skill: 'Insight
 export const GEAR = {
   'Lockpick set': [1, 1, 'One more spare pick'], 'Decoy speaker': [1, 3, 'Throw it. Guards who hear it go and look'], 'Glass cutter': [1, 0, 'Opens a latched window in silence, slowly'], 'Snake camera': [1, 0, 'Look under a door and see who’s near'],
   'Grappling hook watch': [2, 0, 'Up a wall or to the window above, no roll'], 'Tranquilizer syringe': [2, 1, 'Drops a guard you can touch, if he fails his save'], 'Flashbang pack': [2, 3, 'Throw it. Guards nearby lose their turn. Loud'], 'Breaching charge': [2, 2, 'Opens any door. Straight to Lockdown'], 'EMP lighter': [3, 1, 'Lights and cameras within 10 yards, off for a minute'], 'Explosive pen': [3, 1, 'Opens the safe. Straight to Lockdown'],
+  'Suppressed pistol': [2, 0, 'Heard within 5 yards, not the whole house'], 'Kevlar vest': [3, 0, 'AC 12 + DEX. Torso shots don’t bleed'],
 };
 export const SLOTS = 3;
 const FLASHBACKS = {
@@ -58,16 +65,27 @@ export function planning(g, m) {
   Object.assign(m, { scene: null, plan: { approach: '', entry: [], task: '', exfil: '', locked: false, bonus: false, why: '' }, asked: [], questions, pool, conts, okay: [], talk: { k: 'hello' }, tried: [], jam: 0, emp: null, found: { guards: {}, rooms: null, cam: false, code: false } });
   const present = () => { const l = []; m.all(i => { if (!m.agents?.[i ?? 0]?.away) l.push(i ?? 0); }); return l; }, full = () => m.plan.approach && m.plan.entry.length && m.plan.task && m.plan.exfil;
   m.planned = full;
+  // What can be asked tonight, and what she says. The answers follow the night, so they're always true.
+  const N = m.night, rescue = m.goal === 'rescue'; m.tasks = rescue ? RESCUE : TASK;
+  m.offers = () => Object.fromEntries(Object.entries(GEAR).filter(([k]) => (AGENT.owned ? AGENT.owned.includes(k) : !['Suppressed pistol', 'Kevlar vest'].includes(k)) && !(rescue && k === 'Explosive pen')));
+  m.qs = !N ? QUESTIONS : rescue ? { where: WHERE_Q, ...Object.fromEntries(['routes', 'layout', 'coal', 'staff', 'window', 'camera', 'key'].map(k => [k, QUESTIONS[k]])) } : { safe: SAFE_Q, routes: QUESTIONS.routes, code: ['Where’s the safe’s code?', 'He writes it down. You have advantage on searching for it.'], layout: QUESTIONS.layout, safekey: ['Who has a key to the safe?', 'The owner, and one of the guards.'], ...Object.fromEntries(['camera', 'window', 'staff', 'coal', 'key'].map(k => [k, QUESTIONS[k]])) };
+  m.harker = k => { const L = LINES[k]; if (!N) return L; const w = m.watch.find(q => q.key), who = m.prisoner ? m.prisoner() : 'them';
+    return { hello: { f: 'flat', t: rescue ? `“They’ve got ${who} in the cellar of that house, and they think we don’t know. More guards than usual. Go in, cut the ropes, and bring everybody home. Ten minutes.”` : '“The owner’s at the opera until half past ten. There’s a red folder in his safe. Take it, leave our bug where it was, and be back on the street in ten minutes. He’s nervous lately. New guards, new rounds, and he keeps moving the safe.”' },
+      safe: { f: 'brow', t: `“Tonight? ${SAFES[N.safe][0][0].toUpperCase() + SAFES[N.safe][0].slice(1)}. He pays the locksmith by the visit. The locksmith sends his regards.”`, tab: 'Map' }, code: { f: 'brow', t: `“He changes it, and then he can’t remember it. So he writes it down. Look ${CODES[N.code]}.”`, tab: 'Map' }, safekey: { f: 'flat', t: `“He has one, at the opera, in his waistcoat. There’s a spare. Tonight ${w?.n || 'one of the guards'} is wearing it on his belt.”`, tab: 'Targets' },
+      routes: { f: 'flat', t: '“New rota, printed this morning. It’s in your folder. It won’t be true tomorrow. You’ll know where each of them is for your first 30 seconds.”', tab: 'Targets' }, where: { f: 'flat', t: `“${N.cell[0][0].toUpperCase() + N.cell[0].slice(1)}. Our man heard them carry the chair down.”`, tab: 'Map' } }[k] || L; };
+  // What the station remembers from earlier attempts: the building, not the guards.
+  m.recall = q => { m.asked = LASTS.filter(k => (q.asked || []).includes(k) && m.qs[k]); if (q.rooms) m.found = { ...m.found, rooms: q.rooms, cellar: !!q.cellar, cam: !!q.cam }; if (q.tries) m.talk = { k: rescue ? 'hello' : 'back' }; };
+  m.remember = () => ({ asked: m.asked.filter(k => LASTS.includes(k)), cam: !!m.found.cam });
 
   // ---- before the mission: every choice comes through here
   m.sceneDo = (d, v) => {
     if (!m.scene) return false; const me = m.cur || 0, P = m.plan, change = () => { m.okay = []; m.news++; return true; }, alone = m.solo || present().length < 2;
     if (d === 'skip' && alone) { Object.assign(P, { approach: '', entry: [], task: '', exfil: '' }); m.deploy(); return true; }
     if (d === 'check' && CHECKS[v] && !m.tried.includes(v)) { const c = CHECKS[v], a = die(), mod = m.bonusOf(c.skill), total = a + mod, ok = a !== 1 && total >= c.dc; m.tried.push(v); m.hold = true; m.show({ who: 'You', label: c.skill, dice: [a], keep: a, mod, total }); m.talk = { k: v, ok, by: me, roll: `${c.skill}: ${a} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${total}` }; if (ok && v === 'hunch') m.questions++; if (ok && v === 'favor') m.conts++; m.news++; return true; }
-    if (d === 'ask' && QUESTIONS[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.talk = { k: v }; m.news++; return true; }
-    if (d === 'approach' && APPROACH[v]) { P.approach = v; return change(); } if (d === 'task' && TASK[v]) { P.task = v; return change(); } if (d === 'exfil' && EXFIL[v]) { P.exfil = v; return change(); }
+    if (d === 'ask' && m.qs[v] && !m.asked.includes(v) && m.questions > 0) { m.questions--; m.asked.push(v); m.talk = { k: v }; m.news++; return true; }
+    if (d === 'approach' && APPROACH[v]) { P.approach = v; return change(); } if (d === 'task' && m.tasks[v]) { P.task = v; return change(); } if (d === 'exfil' && EXFIL[v]) { P.exfil = v; return change(); }
     if (d === 'entry' && ENTRY[v]) { P.entry = P.entry.includes(v) ? P.entry.filter(q => q !== v) : [...P.entry, v].slice(-2); return change(); }
-    if (d === 'buy' && GEAR[v] && !(v in m.gear) && Object.keys(m.gear).length < SLOTS) { const cost = GEAR[v][0], mine = Math.min(m.points, cost), rest = cost - mine; if (rest > m.pool) return false; m.points -= mine; m.pool -= rest; m.gear = { ...m.gear, [v]: GEAR[v][1] }; m.lent += rest; m.news++; return true; }
+    if (d === 'buy' && m.offers()[v] && !(v in m.gear) && Object.keys(m.gear).length < SLOTS) { const cost = GEAR[v][0], mine = Math.min(m.points, cost), rest = cost - mine; if (rest > m.pool) return false; m.points -= mine; m.pool -= rest; m.gear = { ...m.gear, [v]: GEAR[v][1] }; m.lent += rest; m.news++; return true; }
     if (d === 'drop' && v in m.gear) { const cost = GEAR[v][0], back = Math.min(m.lent, cost); m.lent -= back; m.pool += back; m.points += cost - back; m.gear = Object.fromEntries(Object.entries(m.gear).filter(([k]) => k !== v)); if (v === 'Explosive pen' && P.task === 'blow') { let any = false; m.all(() => { any ||= v in m.gear; }); if (!any) P.task = ''; } m.news++; return true; }
     if (d === 'ready') { m.okay = v ? (m.solo ? present() : [...new Set([...m.okay, me])]) : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
   };
@@ -77,7 +95,7 @@ export function planning(g, m) {
   m.knows = k => m.asked.includes({ guards: 'routes', cam: 'camera' }[k] || k) || (k !== 'guards' && !!m.found[k]);
   m.sceneCheck = () => { if (m.scene && m.okay.length) { const l = present(); if (l.length && l.every(i => m.okay.includes(i))) m.deploy(); } };
   m.deploy = () => {
-    m.scene = null; m.okay = []; const P = m.plan; P.locked = P.bonus = !!full(); P.why = ''; m.all(() => { if ('Lockpick set' in m.gear) m.picks++; });
+    m.scene = null; m.okay = []; const P = m.plan; P.locked = P.bonus = !!full(); P.why = ''; m.all(() => { if ('Lockpick set' in m.gear) m.picks++; if (AGENT.owned) m.gun = 'Suppressed pistol' in m.gear ? 'quiet' : 'glock'; });
     m.study(); if (m.asked.includes('routes')) m.reveal = 30; if (m.asked.includes('window')) { const w = face[1].walls.find(q => q.t === 'window' && q.p[0] < 15 && q.p[1] === 8 && face[0].walls.some(r => r.t === 'window' && r.p.join() === q.p.join())); if (w) { m.setWindow(w, 1, 'open'); m.odd.delete('window ' + w.id); } }
     say(P.bonus ? 'The plan is locked: +2 on every check that follows it.' : 'No plan, so no Plan bonus. Good luck.'); m.news++;
   };
@@ -85,9 +103,9 @@ export function planning(g, m) {
   // ---- the plan, once you're in
   m.follows = label => {
     const P = m.plan; if (!P.bonus) return false; const outside = !g.inside(g.x, g.y), by = a => P.approach === a;
-    if (/^(Stealth|Silent Takedown)/.test(label)) return by('Ghost'); if (/^(Deception|Persuasion|Intimidation|Seduction|Performance)$/.test(label)) return by('Cover'); if (label === 'Breaching') return by('Breach') || P.entry.includes('side');
-    if (label === 'Lockpicks') return g.f === 1 ? P.task === 'crack' : P.entry.includes('side'); if (label === 'Investigation') return g.f === 1 && P.task === 'code'; if (label === 'Sleight of Hand') return P.task === 'key' && !m.story.key && !outside ? true : outside ? P.entry.includes(g.f ? 'up' : 'low') : g.f === 1 && m.folder;
-    if (label.startsWith('Athletics')) return by('Breach') || (outside && (P.entry.includes('up') || (P.exfil === 'wall' && (m.bug || !P.entry.length)))); return false;
+    if (/^(Stealth|Silent Takedown)/.test(label)) return by('Ghost'); if (/^(Deception|Persuasion|Intimidation|Seduction|Performance)$/.test(label)) return by('Cover'); if (label === 'Breaching') return by('Breach') || P.task === 'carry' || P.entry.includes('side');
+    if (label === 'Lockpicks') return !outside && m.nearSafe() ? P.task === 'crack' : P.entry.includes('side'); if (label === 'Investigation') return P.task === 'code' && g.f === (m.codeThing ? m.codeThing.f : 1); if (label === 'Sleight of Hand') return P.task === 'key' && !m.story.key && !outside ? true : outside ? P.entry.includes(g.f ? 'up' : 'low') : m.nearSafe() && m.folder;
+    if (label.startsWith('Athletics')) return by('Breach') || P.task === 'carry' || (outside && (P.entry.includes('up') || (P.exfil === 'wall' && (m.bug || !P.entry.length)))); return false;
   };
   m.breakPlan = why => { const P = m.plan; if (!P.bonus) return; P.bonus = false; P.why = why; say(`The plan is broken: ${why}. The +2 is gone.`, 'bad'); };
   m.watchPlan = () => { // called for each agent after they move

@@ -10,6 +10,7 @@ const DRIVE = 75, EVERY = 120, SOCIAL = ['Deception', 'Persuasion', 'Intimidatio
 export function household(g, m) {
   const { say, cap, map } = { ...m, map: g.map }, spotsOf = id => m.things.find(t => t.id === id).spots, phone = spotsOf('g-consoleV')[1] || spotsOf('g-consoleV')[0];
   const maid = m.watch.find(w => w.who === 'maid'), owner = m.watch.find(w => w.who === 'owner'), civs = [maid, owner]; civs.forEach(w => { m.arm(w); w.hp = 4; w.ac = 10; });
+  if (m.night && m.goal === 'folder') { const [x, y] = m.safeThing.spots[0]; owner.beat = [{ ...owner.beat[0], x, y, f: m.safeThing.f }, ...owner.beat.slice(1)]; }
   const change = o => { m.story = { ...m.story, ...o }; m.news++; }; m.storySet = change;
   // His key opens the safe. When he leaves the opera is different every time.
   m.radioIn = EVERY; m.leaves = 8 * 60 - DRIVE + m.rand() * 60; m.clock = 0; // he's never home before 8 minutes on the clock, or after 9 unless a fight holds things up
@@ -63,8 +64,8 @@ export function household(g, m) {
     if (!m.story.power && (m.sent -= dt) <= 0) { m.sent = 15; if (!m.watch.some(w => w.fix === 'fuses' && w.mode === 'check')) { const [x, y] = m.odd.get('fuses').at[0], w = m.watch.filter(q => q.kind === 'guard' && !q.out && q.mode === 'post' && !q.grip).sort((a, b) => far(a) - far(b))[0]; if (w) { m.check(w, x, y, 2); w.fix = 'fuses'; say(`${cap(w)} sets off for the fuse box.`, 'bad'); } } }
     const o = m.story.owner; if (o === 'opera' && m.clock > m.leaves) { m.comes = DRIVE; change({ owner: 'coming' }); say('Harker, in your ear: “He’s left the opera early. You have a minute, maybe a little more. Finish it, or get out. Your call.”', 'bad'); }
     if (o === 'coming' && (m.comes -= dt) <= 0) { change({ owner: 'home' }); Object.assign(owner, { away: false, x: 43, y: 29, px: 43, py: 29, f: 0, mode: 'post', at: 0, there: false, path: [], drawn: NaN }); say('A car door. The owner is home.', 'bad'); }
-    if (o === 'home' && !owner.out && !owner.checked && owner.there && owner.at === 0 && owner.mode === 'post') { owner.checked = true; if (m.safe === 'open' && !(m.folder && m.bug)) { owner.saw = { x: 36, y: 10, f: 1 }; say('The owner is staring at his safe.', 'bad'); owner.mode = 'flee'; owner.hold = 1.5; owner.stay = 0; owner.goal = { x: 36, y: 16, f: 1 }; } }
+    if (o === 'home' && !owner.out && !owner.checked && owner.there && owner.at === 0 && owner.mode === 'post') { owner.checked = true; if (m.safe === 'open' && !(m.folder && m.bug)) { owner.saw = { x: owner.beat[0].x, y: owner.beat[0].y, f: owner.beat[0].f }; say('The owner is staring at his safe.', 'bad'); owner.mode = 'flee'; owner.hold = 1.5; owner.stay = 0; owner.goal = { x: 36, y: 16, f: 1 }; } }
   };
   const far = w => Math.hypot(w.x - 18, w.y - 10) + g.deep(w.f, 2) * 15, lost = w => { m.slip(); const q = m.watch.filter(q => q.kind === 'guard' && !q.out && q.mode === 'post').sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0]; if (q) m.check(q, w.x, w.y, w.f, 2); };
-  const todo = m.todo; m.todo = () => { const t = todo(), o = m.story.owner; return !t || o === 'opera' ? t : o === 'coming' && !m.bug ? `He’s on his way home. ${t}, or leave` : o === 'home' ? `He’s home. ${t}` : t; };
+  const todo = m.todo; m.todo = () => { const t = todo(), o = m.story.owner; return !t || o === 'opera' ? t : o === 'coming' && !m.bug && m.goal !== 'rescue' ? `He’s on his way home. ${t}, or leave` : o === 'home' ? `He’s home. ${t}` : t; };
 }

@@ -5,7 +5,7 @@ import { AGENT } from './mission.js';
 import { ready } from './abilities.js';
 
 const G = ['x', 'y', 'f', 'px', 'py', 'dx', 'dy', 'path', 'then', 'next', 'moving', 'part', 'sneak', 'lamp', 'wait', 'reach', 'hid', 'pace', 'job', 'load', 'steps', 'walked', 'see', 'lit', 'flipped', 'refused'];
-const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel', 'gear', 'points', 'lent', 'was', 'sooty', 'been', 'dressed'];
+const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel', 'gear', 'points', 'lent', 'was', 'sooty', 'been', 'dressed', 'tied', 'fatal'];
 const F = ['mine', 'map', 'before', 'hidden'], W = ['held', 'low', 'lost'];
 export const MAX = 4;
 
@@ -21,10 +21,10 @@ export function party(g, m, sheets) {
   m.each = f => { const was = cur; for (let i = 0; i < agents.length; i++) if (!agents[i].away && !down(i)) { use(i); f(i); } use(was); };
   m.all = f => { const was = cur; for (let i = 0; i < agents.length; i++) { use(i); f(i); } use(was); };
   p.add = sheet => {
-    const i = agents.length; if (i >= MAX) return -1; if (i) { save(); m.recruit(); agents.forEach(a => { while (a.w.length < m.watch.length) a.w.push({ held: null, low: false, lost: 0 }); }); }
-    const [x, y] = g.map.start[i]; agents.push({ sheet, away: false, hold: null, g: { x, y, f: 0, px: x, py: y, dx: 0, dy: -1, path: [], then: null, next: null, moving: false, part: 0, sneak: false, lamp: false, wait: 0, reach: 0, hid: null, pace: 0, job: null, load: false, steps: 0, walked: 0, see: floors.map(() => new Uint8Array(n)), lit: 0, flipped: 0, refused: false },
-      m: { hp: sheet.hp, wounds: [], gun: 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: false, temp: 0, dead: false, load: null, sooty: false, been: false, dressed: false, ...ready(sheet) }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
-    if (i) run(i, () => g.look()); else { load(0); g.look(); } if (m.fight && m.fight.side === 'players') run(i, () => { m.fight.mine = { act: 1, bonus: 1, move: Math.floor(sheet.speed), steps: g.steps }; }); m.news++; return i;
+    const i = agents.length; if (i >= MAX) return -1; const held = !!sheet.captive && m.night; if (i) { save(); if (!held) m.recruit(); agents.forEach(a => { while (a.w.length < m.watch.length) a.w.push({ held: null, low: false, lost: 0 }); }); }
+    const [x, y] = held ? m.night.cell.slice(1) : g.map.start[i]; agents.push({ sheet, away: false, hold: null, g: { x, y, f: held ? 2 : 0, px: x, py: y, dx: 0, dy: -1, path: [], then: null, next: null, moving: false, part: 0, sneak: false, lamp: false, wait: 0, reach: 0, hid: null, pace: 0, job: null, load: false, steps: 0, walked: 0, see: floors.map(() => new Uint8Array(n)), lit: 0, flipped: 0, refused: false },
+      m: { hp: sheet.hp, wounds: [], gun: sheet.owned ? 'glock' : 'quiet', rounds: held ? { quiet: 0, glock: 0 } : { quiet: 8, glock: 17 }, spare: held ? 0 : 2, fatal: false, tied: !!held, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: !!held, temp: 0, dead: false, load: null, sooty: false, been: false, dressed: false, ...ready(sheet) }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
+    if (i) run(i, () => m.tied || g.look()); else { load(0); g.look(); } if (m.fight && m.fight.side === 'players') run(i, () => { m.fight.mine = { act: 1, bonus: 1, move: Math.floor(sheet.speed), steps: g.steps }; }); m.news++; return i;
   };
   p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; if (away && m.paused === i) m.paused = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path = g.path.slice(0, +g.moving); g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };
   g.lamps = () => agents.map((a, i) => (i === cur ? g : a.g)).filter((q, i) => q.lamp && !agents[i].away);
@@ -41,8 +41,8 @@ export function party(g, m, sheets) {
   // Everyone sees what anyone sees. Radios are part of the kit.
   let key = '', drawn = -1; g.team = floors.map(() => new Uint8Array(n));
   p.sight = force => {
-    save(); const now = JSON.stringify([Object.keys(g.open), [...g.dark], agents.map(a => (a.g.lamp && !a.away ? [a.g.x, a.g.y, a.g.f] : 0))]); if (now !== key || force) { key = now; m.all(() => g.look()); }
-    if (drawn === g.changed && !force) return; drawn = g.changed; save(); g.team.forEach((t, k) => { t.fill(0); for (const a of agents) { if (a.away) continue; const s = a.g.see[k]; for (let i = 0; i < n; i++) if (s[i] > t[i]) t[i] = s[i]; } });
+    save(); const now = JSON.stringify([Object.keys(g.open), [...g.dark], agents.map(a => (a.g.lamp && !a.away ? [a.g.x, a.g.y, a.g.f] : 0))]); if (now !== key || force) { key = now; m.all(() => m.tied || g.look()); }
+    if (drawn === g.changed && !force) return; drawn = g.changed; save(); g.team.forEach((t, k) => { t.fill(0); for (const a of agents) { if (a.away || a.m.tied) continue; const s = a.g.see[k]; for (let i = 0; i < n; i++) if (s[i] > t[i]) t[i] = s[i]; } });
   };
   const nudge = a => { const [u, v] = a.hold; if (!g.moving && (!m.fight || (m.myTurn() && m.fight.mine.move > 0))) g.nudge(u, v); };
   p.frozen = () => !!m.scene || !m.fight && m.asking();

@@ -11,7 +11,7 @@ const GUNS = {
 };
 export function fighting(g, m) {
   const { map } = g, { say, die, cap } = m, d6 = () => 1 + Math.floor(m.rand() * 6), HIT = () => AGENT.mods[1] + AGENT.pb;
-  Object.assign(m, { hp: AGENT.hp, wounds: [], gun: 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: 3, spy: 3, prone: false, fx: [], fight: null, calm: 0, drip: 0 });
+  Object.assign(m, { hp: AGENT.hp, wounds: [], gun: AGENT.owned ? 'glock' : 'quiet', rounds: { quiet: 8, glock: 17 }, spare: 2, aid: 3, spy: 3, prone: false, fx: [], fight: null, calm: 0, drip: 0 });
   const guards = () => m.watch.filter(w => w.kind === 'guard'), up = () => guards().filter(w => !w.out); m.arm = w => Object.assign(w, { hp: 8, ac: 12, wounds: [], taser: 1, trip: 0 }); guards().forEach(m.arm); Object.assign(m, ready(AGENT));
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), eyes = w => w.f === g.f && !w.grip && !g.hid && sees(g.eye(), w, g.x, g.y, g.f) && (light(g.eye(), g.x, g.y, g.f) > 1 || far(w, g) <= 14);
   const mineSee = w => w.f === g.f && sees(g.eye(), g, w.x, w.y, w.f);
@@ -35,9 +35,10 @@ export function fighting(g, m) {
     w.hp -= r.dmg; if (r.bleed) w.wounds.push(r.bleed); const dead = r.kill || w.hp <= 0; pop(w, r.kill ? 'Down!' : `-${r.dmg}`, '#ffd9a0');
     say(`${verb}${r.crit ? ', a critical hit' : ''}: ${r.name}, ${r.dmg} damage.${dead ? ` ${cap(w)} is down.` : r.bleed ? ' He’s bleeding.' : ''}`, 'good'); if (dead) drop(w, 'dead');
   }
+  m.armor = () => ('Kevlar vest' in m.gear ? Math.max(AGENT.ac, 12 + AGENT.mods[1]) : AGENT.ac);
   function hurt(n, why) { if (m.tech?.by === (m.cur || 0) && n > 0) m.techEnd(); m.hp = Math.max(0, m.hp - n); m.news++; if (m.hp > 0) return;
     if (!m.down) { say(`${why} You’re down.`, 'bad'); m.down = true; m.temp = AGENT.downMax ?? AGENT.ac; g.path = g.path.slice(0, +g.moving); g.job = null; g.then = null; g.hid = null; m.ask = null; m.stalk = null; if (m.load) { m.load = null; g.load = false; } if (F()) F().mine = null; }
-    let standing = 0; m.each(() => { if (!m.down) standing++; }); if (standing) return; const alone = !m.agents || m.agents.length < 2; m.fight = null; m.end('Downed', alone ? 'You’re bleeding out with no teammate to reach you. In co-op, this is where someone comes to drag you out.' : 'The whole team is down.'); }
+    let standing = 0; m.each(() => { if (!m.down) standing++; }); if (standing) return; const alone = !m.agents || m.agents.length < 2; m.fight = null; m.end('Downed', m.night ? (alone ? (m.fatal ? 'A shot to the head. The last thing you hear is Harker, swearing in three languages.' : 'You wake up in handcuffs.') : 'The whole team is down.') : alone ? 'You’re bleeding out with no teammate to reach you. In co-op, this is where someone comes to drag you out.' : 'The whole team is down.'); }
 
   // Someone who's down has temporary HP equal to their AC, and dies when it runs out.
   const fade = () => { if (!m.down || m.dead || !m.wounds.length) return; m.temp -= m.wounds.reduce((a, b) => a + b, 0); m.news++; if (m.temp <= 0) { m.temp = 0; m.dead = true; say('You’re gone. There’s nothing anyone can do.', 'bad'); } };
@@ -106,9 +107,9 @@ export function fighting(g, m) {
     if (o.step === 2 && o.t > 0.25) {
       o.step = 3; o.t = 0; if (o.acted) return; if (!see) { if (w.x === w.goal.x && w.y === w.goal.y && w.f === w.goal.f) { if (w.next?.length) w.goal = w.next.shift(); say(`${cap(w)} is searching for you.`); } return; } facing(); if (m.cover(w)) { o.over = true; return; } w.gun = 0.5;
       const cover = half(w, g) ? 2 : 0, away = far(w, g), edge = m.prone && away > 2 ? -1 : 0; tracer(w, g, false); const shot = m.fx.at(-1);
-      if (w.taser && away <= 5) { w.taser = 0; const r = attack({ foe: w, label: 'taser', hit: 1, ac: AGENT.ac + cover, edge, mod: 0 }); if (!r.ok) return say(`${cap(w)} fires his taser and misses.`); const s = m.roll('DEX save', 5); if (s.total >= 13 && s.d !== 1) return say(`The taser hits. ${s.text}. You shake it off.`, 'good'); m.stun = true; pop(g, 'Stunned', '#ffe27a'); return say(`The taser hits. ${s.text}. You’re stunned.`, 'bad'); }
-      m.noise(w.x, w.y, w.f, 60); const r = attack({ foe: w, label: 'Glock 17', hit: 2, ac: AGENT.ac + cover, edge, mod: 2, gun: true }); if (!r.ok) return say(`${cap(w)} shoots and misses${cover ? '. Your cover helps' : ''}.`);
-      if (r.bleed) m.wounds.push(r.bleed); shot.hit = true; r.dmg = m.soften(r, r.where); pop(g, `-${r.dmg}`, '#ff6a5a'); say(`${cap(w)} shoots you: ${r.name}, ${r.dmg} damage.${r.bleed ? ' You’re bleeding.' : ''}`, 'bad'); hurt(r.dmg, ''); return;
+      if (w.taser && away <= 5) { w.taser = 0; const r = attack({ foe: w, label: 'taser', hit: 1, ac: m.armor() + cover, edge, mod: 0 }); if (!r.ok) return say(`${cap(w)} fires his taser and misses.`); const s = m.roll('DEX save', 5); if (s.total >= 13 && s.d !== 1) return say(`The taser hits. ${s.text}. You shake it off.`, 'good'); m.stun = true; pop(g, 'Stunned', '#ffe27a'); return say(`The taser hits. ${s.text}. You’re stunned.`, 'bad'); }
+      m.noise(w.x, w.y, w.f, 60); const r = attack({ foe: w, label: 'Glock 17', hit: 2, ac: m.armor() + cover, edge, mod: 2, gun: true }); if (!r.ok) return say(`${cap(w)} shoots and misses${cover ? '. Your cover helps' : ''}.`);
+      if ('Kevlar vest' in m.gear && (r.where === 4 || r.where === 5)) r.bleed = 0; if (r.bleed) m.wounds.push(r.bleed); shot.hit = true; r.dmg = m.soften(r, r.where); if (r.where === 6 && r.dmg >= m.hp && !m.down) m.fatal = true; pop(g, `-${r.dmg}`, '#ff6a5a'); say(`${cap(w)} shoots you: ${r.name}, ${r.dmg} damage.${r.bleed ? ' You’re bleeding.' : ''}`, 'bad'); hurt(r.dmg, ''); return;
     }
     if (o.step === 3 && o.t > 0.55) o.over = true;
   }
@@ -176,7 +177,7 @@ export function fighting(g, m) {
   }
 
   // ---- buttons
-  m.swap = () => { if (F() && !bonus()) return; m.gun = m.gun === 'quiet' ? 'glock' : 'quiet'; m.news++; };
+  m.armed = k => k !== 'quiet' || !AGENT.owned || 'Suppressed pistol' in m.gear; m.swap = () => { if (!m.armed(m.gun === 'quiet' ? 'glock' : 'quiet')) return say('That’s the only gun you have.'); if (F() && !bonus()) return; m.gun = m.gun === 'quiet' ? 'glock' : 'quiet'; m.news++; };
   m.reload = () => { if (m.rounds[m.gun] === GUNS[m.gun].mag) return say('It’s already full.'); if (!m.spare) return say('No spare magazines left.', 'bad'); if (F() && !bonus()) return; const go = () => { m.spare--; m.rounds[m.gun] = GUNS[m.gun].mag; say(`${GUNS[m.gun].n} reloaded.`); }; if (F()) go(); else m.work('Reloading', 1.5, go); };
   m.heal = () => { if (!m.wounds.length) return say('You’re not bleeding.'); if (!m.aid) return say('The first aid kit is empty.', 'bad'); if (F()) { if (!m.spend(0)) return; m.patch = (m.patch || 0) + 1; if (m.patch < 2) return say('You start on the bandage. One more turn of work.'); m.patch = 0; m.aid--; m.wounds = []; return say('The bleeding stops.', 'good'); } m.work('Bandaging', 4, () => { m.aid--; m.wounds = []; say('The bleeding stops.', 'good'); }); };
   m.burst = () => { if (m.spy < 1 || m.hp >= AGENT.hp) return say(m.spy ? 'You’re not hurt.' : 'No Spycraft Points left.'); if (F() && !m.spend(0)) return; m.spy--; const n = 2 + Math.floor(m.rand() * 8); m.hp = Math.min(AGENT.hp, m.hp + n); pop(g, `+${n}`, '#9fe0a8'); say(`Adrenaline Burst: you get ${n} HP back.`, 'good'); };
@@ -193,6 +194,7 @@ export function fighting(g, m) {
     const a = m.agents[i], q = a.g, near = []; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if ((u || v) && g.isFree(q.f, q.x + u, q.y + v)) near.push([q.x + u, q.y + v]); if (g.f !== q.f) near.length = 0; if (q.x === g.x && q.y === g.y) near.push([q.x, q.y]);
     const go = (label, t, f) => () => g.goDo(near, () => m.work(label, t, () => f())) || say('You can’t get to them from here.'), list = [], held = m.load?.mate === i;
     if (held) list.push({ n: 'Put them down', how: '', go: () => { m.load = null; g.load = false; m.news++; } });
+    if (a.m.tied) return { n: `${a.sheet.name}, tied up`, list: [{ n: 'Cut them loose', how: '3 seconds', go: go('Cutting the ropes', 3, () => { const t = m.agents[i]; if (!t.m.tied) return; Object.assign(t.m, { tied: false, down: false, hp: Math.ceil(t.sheet.hp / 2), temp: 0 }); m.newPhase(); m.news++; say(`${t.sheet.name} is free, with ${t.m.hp} HP and no gun. “Took you long enough.”`, 'good'); }) }] };
     if (a.m.down && !a.m.dead) { // the handbook: a MedKit stabilizes a downed agent, who is back at 1 HP
       if (m.aid) list.push({ n: 'Stabilize them', how: `${AGENT.medic ? 'Field Medic, no roll' : `Medicine ${m.med() < 0 ? '−' : '+'}${Math.abs(m.med())}`}, takes your whole turn, ${m.aid} uses left`, go: go('Stabilizing', 3, () => { const t = m.agents[i]; if (!t.m.down || t.m.dead) return; const r = AGENT.medic ? null : m.roll('Medicine', m.med()); m.aid--; if (r && r.total < (F() && !F().quiet ? 15 : 10)) return say(`${r.text}. ${t.sheet.name} is still bleeding out. Try again.`, 'bad'); Object.assign(t.m, { down: false, hp: 1, wounds: [], temp: 0, prone: false }); if (m.load?.mate === i) { m.load = null; g.load = false; } say(`${r ? `${r.text}. ` : ''}${t.sheet.name} is back up, with 1 HP.`, 'good'); }) }); }
     else if (!a.m.down && a.m.wounds.length && m.aid) list.push({ n: 'Bandage them', how: `${m.aid} uses left`, go: go('Bandaging', 3, () => { m.aid--; m.agents[i].m.wounds = []; say(`${a.sheet.name} stops bleeding.`, 'good'); }) });

@@ -14,6 +14,7 @@ export const CAST = [
     stop(17, 14, 0, 'cooking', WW, 9), stop(11, 10, 0, 'cooking', N, 10), at(16, 11, 0, N), at(31, 26, 0, E, N), at(22, 26, 0, N), stop(24, 11, 1, 'sewing', WW, 12), at(14, 25, 1, N, WW), at(16, 24, 0, N)] },
   { kind: 'civ', who: 'owner', n: 'the owner', away: true, x: 43, y: 29, f: 0, ang: N, reach: 9, half: 0.8, home: inHouse, beat: [stop(36, 10, 1, 'safe', N, 6), stop(36, 16, 1, 'desk', N, 20), at(15, 23, 1, WW), stop(33, 21, 0, 'supper', E, 10)] },
 ];
+export const CELLAR = { n: 'the cellar guard', x: 24, y: 23, f: 2, ang: WW, home: (x, y, f) => f === 2, beat: [at(24, 23, 2, WW, N), at(18, 14, 2, E, S), at(26, 13, 2, E, WW), at(34, 21, 2, S, WW), at(20, 24, 2, N, E)] };
 // Two guards for each agent. These six come on shift as the team grows.
 export const SHIFT = [
   { n: 'the garden guard', x: 25, y: 7, f: 0, ang: S, lap: true, dir: -1, home: garden, beat: from(0) },

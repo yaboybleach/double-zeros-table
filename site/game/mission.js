@@ -3,6 +3,7 @@
 import { sees, light } from '../vision.js';
 import { furnish } from './things.js';
 import { CAST, SHIFT } from './cast.js';
+import { SAFES } from './night.js';
 import { household } from './household.js';
 import { fighting } from './fight.js';
 import { skilled } from './abilities.js';
@@ -17,15 +18,16 @@ const QUIET = new Set(['Getting out of sight', 'Talking']); // these don't draw 
 const E = 0, S = Math.PI / 2, WW = Math.PI, N = -Math.PI / 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function brief(g, rand = Math.random) {
+export function brief(g, rand = Math.random, night = null) { // night: see night.js. Without one, it's the house as first drawn
   const { map } = g, W = map.w, die = () => 1 + Math.floor(rand() * 20);
   const m = { story: { clues: [], owner: 'opera', key: false, phone: true, power: true }, log: [], dice: [], alarm: { alarm: 0, slips: 0 }, time: LIMIT, going: false, slips: 0, picks: AGENT.spares, folder: false, bug: false, safe: 'locked', side: 'locked', code: false, over: null, news: 0, each: f => f(), all: f => f(), focus: () => {}, coins: AGENT.coins, odd: new Map(), sounds: [], things: [] };
   const say = (t, k = '') => { m.log.push({ t, k, by: m.cur || 0, id: m.said = (m.said || 0) + 1, at: performance.now() }); if (m.log.length > 5) m.log.shift(); m.news++; };
   const guard = o => ({ kind: 'guard', half: 0.8, reach: 9, mode: 'post', px: o.x, py: o.y, path: [], moving: false, wait: 0, walked: 0, ang: S, want: S, at: 0, cells: new Set(), seenFor: 0, held: null, drawn: NaN, ...o });
   // Who's in the house tonight, and where they walk, is in cast.js.
-  m.watch = CAST.map(q => (q.kind === 'camera' ? { px: q.x, py: q.y, half: 0.3, reach: 11, ang: q.look[0][0], want: q.look[0][0], at: 0, wait: 3, cells: new Set(), seenFor: 0, held: null, drawn: NaN, mode: 'post', ...q } : guard({ ...q })));
-  const [front, house] = m.watch, cam = m.watch.find(w => w.kind === 'camera');
-  m.recruit = () => { for (let i = 0; i < 2; i++) { const q = SHIFT[m.watch.length - CAST.length]; if (!q) return; const post = q.beat.find(b => !g.team?.[b.f][g.id(b.x, b.y)]) || q.beat[0], w = guard({ ...q, x: post.x, y: post.y, f: post.f, at: q.beat.indexOf(post) }); m.arm(w); m.watch.push(w); } m.news++; };
+  m.night = night; m.goal = night?.goal || 'folder'; const crew = night ? [...night.guards.slice(0, night.start), ...night.others.map(q => ({ ...q }))] : CAST;
+  m.watch = crew.map(q => (q.kind === 'camera' ? { px: q.x, py: q.y, half: 0.3, reach: 11, ang: q.look[0][0], want: q.look[0][0], at: 0, wait: 3, cells: new Set(), seenFor: 0, held: null, drawn: NaN, mode: 'post', ...q } : guard({ ...q })));
+  const [, house] = m.watch, cam = m.watch.find(w => w.kind === 'camera');
+  m.recruit = () => { for (let i = 0; i < 2; i++) { const q = night ? night.guards[m.watch.length - night.others.length] : SHIFT[m.watch.length - CAST.length]; if (!q) return; const post = q.beat.find(b => !g.team?.[b.f][g.id(b.x, b.y)]) || q.beat[0], w = guard({ ...q, x: post.x, y: post.y, f: post.f, at: q.beat.indexOf(post) }); m.arm(w); m.watch.push(w); } m.news++; };
 
   // ---- dice. You see your own roll, never what you had to beat.
   const roll = (label, mod, edge = 0) => { const q = m.tweak?.(label.split(',')[0]) || {}; edge = Math.sign(edge + (q.edge || 0)); mod += q.plus || 0; const a = die(), b = edge ? die() : a, d = edge > 0 ? Math.max(a, b) : Math.min(a, b); m.show({ who: 'You', label, dice: edge ? [a, b] : [a], keep: d, mod, total: d + mod }); return { d, total: d + mod, text: `${label}${q.why ? ` (${q.why})` : ''}: ${edge ? `${a} and ${b}, keep ${d},` : d} ${mod < 0 ? '−' : '+'} ${Math.abs(mod)} = ${d + mod}` }; }; // edge: 1 is advantage, -1 disadvantage
@@ -55,7 +57,7 @@ export function brief(g, rand = Math.random) {
     if (w.kind !== 'camera') { const a = die(), b = w.home(g.x, g.y, g.f) && !(w.there && w.beat[w.at].do) && !(w.charm && w.charm.by !== (m.cur || 0)) ? a : die(); theirs = Math.min(a, b) + bonus; } // paid by the hour: he's worse at noticing things off his post, or in the middle of a hand of cards
     if (mine.total >= theirs) { w.held = 'passed'; w.low = g.sneak; if (g.job) (g.job.ok ||= new Set()).add(w); say(`${mine.text}. ${w.kind === 'camera' ? 'The camera misses you' : `${cap(w)} doesn’t notice you`}. That stands until you’re out of sight.`, 'good'); return; }
     w.held = 'failed'; g.job = null; if (w.kind === 'civ') { say(mine.text + '.', 'bad'); slip(); return m.over ? undefined : m.scare(w); } say(`${mine.text}. ${w.kind === 'camera' ? 'The camera caught something.' : w.mode === 'post' && m.alarm.alarm < 2 ? '“Who’s there?” Get out of his sight!' : 'He sees you.'}`, 'bad'); slip(); if (m.over) return;
-    if (w.kind === 'camera') { if (house.mode !== 'hunt') check(house, g.x, g.y, g.f); } else if (w.mode === 'post' && m.alarm.alarm < 2) check(w, g.x, g.y, g.f); else spotted(w);
+    if (w.kind === 'camera') { const far = o => Math.hypot(o.x - g.x, o.y - g.y) + 20 * g.deep(o.f, g.f), q = night ? m.watch.filter(o => o.kind === 'guard' && !o.out && !o.grip).sort((a, b) => far(a) - far(b))[0] : house; if (q && q.mode !== 'hunt') check(q, g.x, g.y, g.f); } else if (w.mode === 'post' && m.alarm.alarm < 2) check(w, g.x, g.y, g.f); else spotted(w);
   }
   // The moment you step into a guard's view the game goes into rounds, and you choose first. After a failed roll you have the rest of your turn to break his line of sight.
   function notice(w, dt) {
@@ -127,22 +129,30 @@ export function brief(g, rand = Math.random) {
   m.unlock = () => { m.side = 'open'; g.open[side.id] = true; g.onDoor?.(side, true); g.reach = 0.26; g.look(); };
   m.pickSide = () => { g.face(-1, 0); if (m.picks < 0) say('Your last pick is broken. Try a window, or the front door.', 'bad'); else pick(15, 'Picking the lock', m.unlock); };
   g.lock[side.id] = () => { if (m.side !== 'locked' || g.x < side.a) return false; m.pickSide(); return true; };
+  const faceAt = t => { const u = t.cx - 0.5 - g.x, v = t.cy - 0.5 - g.y; Math.abs(u) > Math.abs(v) ? g.face(Math.sign(u), 0) : g.face(0, Math.sign(v)); };
   const safe = () => {
-    g.face(0, -1);
-    if (m.safe === 'locked') { if (m.story.key) return work('Turning the key', 1.5, () => { m.safe = 'open'; say('The key turns. The safe swings open.', 'good'); }); if (m.code) return work('Dialing the code', 2, () => { m.safe = 'open'; say('The code works. The safe swings open.', 'good'); }); return m.picks < 0 ? say('No picks left. The code must be written down somewhere, maybe in the desk.', 'bad') : pick(20, 'Working the safe', () => { m.safe = 'open'; }); }
+    night ? faceAt(m.safeThing) : g.face(0, -1);
+    if (m.safe === 'locked') { if (m.story.key) return work('Turning the key', 1.5, () => { m.safe = 'open'; say('The key turns. The safe swings open.', 'good'); }); if (m.code) return work('Dialing the code', 2, () => { m.safe = 'open'; say('The code works. The safe swings open.', 'good'); }); return m.picks < 0 ? say(`No picks left. ${night ? 'He must have written the code down somewhere.' : 'The code must be written down somewhere, maybe in the desk.'}`, 'bad') : pick(20, 'Working the safe', () => { m.safe = 'open'; }); }
     if (!m.folder) return work('Taking the folder', 1.5, () => { m.folder = true; say('You have the red folder: a hotel bill and a bank slip. Now leave the bug in its place.', 'good'); m.clue('bill'); m.clue('slip'); });
     if (!m.bug) return work('Planting the bug', 3, () => { const r = roll('Sleight of Hand', AGENT.hands); if (r.total >= 15) { m.bug = true; m.newPhase(); say(`${r.text}. The bug is in. Get back to the street.`, 'good'); } else say(`${r.text}. It’s showing. Try again.`, 'bad'); });
     say('Nothing left to do here. Get back to the street.');
   };
-  const desk = () => { g.face(0, 1); if (m.code || m.safe !== 'locked') return say('Nothing else of use in the desk.'); work('Searching the desk', 5, () => { const r = roll('Investigation', AGENT.search); if (r.total >= 15) { m.code = true; say(`${r.text}. Four numbers on the back of a receipt: the safe code.`, 'good'); } else say(`${r.text}. Only bills. You could look again.`); }); };
+  m.faceAt = faceAt; const desk = () => { g.face(0, 1); if (m.code || m.safe !== 'locked') return say('Nothing else of use in the desk.'); work('Searching the desk', 5, () => { const r = roll('Investigation', AGENT.search); if (r.total >= 15) { m.code = true; say(`${r.text}. Four numbers on the back of a receipt: the safe code.`, 'good'); } else say(`${r.text}. Only bills. You could look again.`); }); };
   Object.assign(m, { die, cam, check, cap, toward, patrol, aim, near, post, test, wrap, end: (r, w) => end(r, w), say, roll, slip, work, safeJob: safe, deskJob: desk, rand, inView });
-  m.todo = () => (m.over ? '' : !m.folder ? (m.safe === 'open' ? 'Take the folder from the safe' : m.story.key ? 'Use the key on the safe, in the study upstairs' : 'Find the safe upstairs, in the study') : !m.bug ? 'Leave the bug in the safe' : 'Get back out to the street');
+  m.todo = () => (m.over ? '' : m.goal === 'rescue' ? (m.freed() ? 'Get everyone back out to the street' : m.asked.includes('where') ? `Get to ${m.prisoner()}, held ${night.cell[0]}` : `Find ${m.prisoner()}, somewhere in the cellar`) : night && !m.folder && m.safe !== 'open' ? (m.safeSeen() ? `${m.story.key ? 'Use the key on' : m.code ? 'Dial the code on' : 'Open'} the safe ${SAFES[night.safe][0]}` : 'Find the safe') : !m.folder ? (m.safe === 'open' ? 'Take the folder from the safe' : m.story.key ? 'Use the key on the safe, in the study upstairs' : 'Find the safe upstairs, in the study') : !m.bug ? 'Leave the bug in the safe' : 'Get back out to the street');
 
-  function end(result, why) { m.over = { result, why, clues: m.clueList(), extra: result === 'Clean' || result === 'Dirty' ? `Optional, everyone left on their feet: ${m.watch.some(w => w.out) ? 'missed' : 'done'}.` : '', time: LIMIT - m.time, slips: m.slips, plan: m.plan.locked ? (m.plan.bonus ? 'The plan held.' : `The plan broke: ${m.plan.why}.`) : '', alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
+  // What the station needs to know: who came back, and what they managed.
+  const beyond = () => { const [ax, ay, bx, by] = map.grounds; return g.f === 0 && (g.y >= by || g.y < ay || g.x < ax || g.x >= bx); };
+  m.captive = () => (m.agents || []).findIndex(a => a.sheet.captive); m.freed = () => { const i = m.captive(); return i < 0 || !(i === m.cur ? m.tied : m.agents[i].m.tied); }; m.prisoner = () => m.agents[m.captive()]?.sheet.name.replace(/^The /, 'the ') || 'them';
+  m.report = result => { const out = result === 'Clean' || result === 'Dirty', fates = []; let been = false; m.all(() => { been ||= !!m.been; fates.push({ id: AGENT.id ?? null, name: AGENT.name, fate: m.tied ? 'held' : m.dead || (m.fatal && m.down) ? 'dead' : !m.going || beyond() || ((out || result === 'Called off') && !m.down) ? 'home' : 'captured' }); }); return { goal: m.goal, result, went: !!m.going, been, safe: m.safe === 'open', freed: m.goal === 'rescue' && m.freed(), out, clues: [...m.story.clues], fates }; };
+  m.giveUp = () => (m.going ? end('Failed', 'You gave up with the job half done.') : end('Called off', 'Nobody set foot on the grass. Harker pretends she didn’t notice.'));
+  function end(result, why) { m.over = { result, why, report: m.report(result), clues: m.clueList(), extra: m.goal !== 'rescue' && (result === 'Clean' || result === 'Dirty') ? `Optional, everyone left on their feet: ${m.watch.some(w => w.out) ? 'missed' : 'done'}.` : '', time: LIMIT - m.time, slips: m.slips, plan: m.plan.locked ? (m.plan.bonus ? 'The plan held.' : `The plan broke: ${m.plan.why}.`) : '', alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
   // Off the grounds with the job done. You can slip away from quiet rounds, but not from a fight.
   function leave() {
-    const [ax, ay, bx, by] = map.grounds, off = () => g.f === 0 && ((m.car && !g.inside(g.x, g.y)) || g.y >= by || g.y < ay || g.x < ax || g.x >= bx); if (!m.bug && m.story.owner === 'opera') return; let all = true, left = 0; m.each(() => { if (!off() || g.moving) all = false; }); if (!all) return; m.all(() => { if (m.down && !off()) left++; });
-    const loud = m.alarm.alarm >= 2, gone = m.watch.some(w => w.out); if (!m.folder) { let been = false; m.all(() => { been ||= m.been; }); return been ? end('Called off', 'He was on his way home, and you walked away with nothing. Harker says there’ll be another night.') : undefined; } if (!m.bug) return end('Dirty', 'You got the folder, but there’s no bug in its place. He’ll know the moment he opens the safe.'); end(loud || gone || left ? 'Dirty' : 'Clean', left ? 'You got the folder, but you left someone behind.' : loud ? 'You got the folder, but they know someone was here.' : gone ? 'You got the folder, but somebody missing won’t stay a secret.' : 'Nobody will know until the bug starts talking.');
+    const [ax, ay, bx, by] = map.grounds, off = () => g.f === 0 && ((m.car && !g.inside(g.x, g.y)) || g.y >= by || g.y < ay || g.x < ax || g.x >= bx); const done = m.goal === 'rescue' ? m.freed() : m.bug; if (!done && m.story.owner === 'opera') return; let all = true, left = 0; m.each(() => { if (!off() || g.moving) all = false; }); if (!all) return; m.all(() => { if (m.down && !off()) left++; });
+    if (m.goal === 'rescue' && m.freed()) { const loud = m.alarm.alarm >= 2, gone = m.watch.some(w => w.out), who = cap({ n: m.prisoner() }); return end(loud || gone || left ? 'Dirty' : 'Clean', left ? 'You got one of ours back, and left someone else behind.' : loud || gone ? `${who} is out, and half of Berlin knows it.` : 'By the time they check the cellar, you’ll be finishing breakfast.'); }
+   
+    const loud = m.alarm.alarm >= 2, gone = m.watch.some(w => w.out); if (!m.folder || m.goal === 'rescue') { let been = false; m.all(() => { been ||= m.been; }); return been ? end('Called off', 'He was on his way home, and you walked away with nothing. Harker says there’ll be another night.') : undefined; } if (!m.bug) return end('Dirty', 'You got the folder, but there’s no bug in its place. He’ll know the moment he opens the safe.'); end(loud || gone || left ? 'Dirty' : 'Clean', left ? 'You got the folder, but you left someone behind.' : loud ? 'You got the folder, but they know someone was here.' : gone ? 'You got the folder, but somebody missing won’t stay a secret.' : 'Nobody will know until the bug starts talking.');
   }
   // One watcher going about his business for dt seconds: walking, turning, and looking for you
   function mind(w, dt) {
@@ -165,5 +175,5 @@ export function brief(g, rand = Math.random) {
     for (const w of m.watch) { mind(w, dt); if (m.over || m.fight || m.asking()) return; }
     leave();
   };
-  say('Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); skilled(g, m); planning(g, m); household(g, m); return m;
+  say(m.goal === 'rescue' ? 'One of ours is in that cellar. Bring them home.' : 'Take the red folder from the safe and leave the bug in its place.'); furnish(g, m); fighting(g, m); improvising(g, m); skilled(g, m); planning(g, m); household(g, m); return m;
 }

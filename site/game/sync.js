@@ -4,7 +4,7 @@ import { newGame } from './sim.js';
 import { brief } from './mission.js';
 import { party } from './party.js';
 
-export const world = (map, sheets, rand) => { const g = newGame(map), m = brief(g, rand), p = party(g, m, sheets); return { g, m, p }; };
+export const world = (map, sheets, rand, night) => { const g = newGame(map), m = brief(g, rand, night), p = party(g, m, sheets); return { g, m, p }; };
 const r2 = n => Math.round(n * 100) / 100;
 
 // ---- naming things so another browser can find them
@@ -23,6 +23,7 @@ export function perform(w, i, o) {
   // Anyone can pause the whole mission, and anyone can start it again
   if (o.k === 'ping') { const t = performance.now(), n = a.sheet.name; if (t - (a.pinged ?? -1e9) < 700) return true; a.pinged = t; return p.run(i, () => { const h = find(w, o.h); if (!h) return false; const s = spot(w, h); if (!s) return false; m.fx.push({ k: 'ping', ...s, t: 5, s: n, by: i }); m.say(`${n} marks ${h.at ? `a spot ${['on the ground floor', 'upstairs', 'in the cellar'][g.f]}` : (h.guard ? h.guard.n : `the ${m.menu(h)?.n.toLowerCase()}`)}.`); return true; }); }
   if (o.k === 'pause') { m.paused = o.on ? i : null; m.news++; return true; }
+  if (o.k === 'giveup') { m.paused = null; m.scene = null; m.giveUp(); return true; }
   if (o.k === 'scene') return m.scene ? p.run(i, () => m.sceneDo(o.d, o.v)) : false; if (m.scene && o.k !== 'hold') return false;
   if (m.paused != null && o.k !== 'hold') return false;
   return p.run(i, () => {
@@ -45,7 +46,7 @@ const strip = (o, ...no) => Object.fromEntries(Object.entries(o).filter(([k]) =>
 export function pack({ g, m, p }, full) {
   const d = {}, back = p.cur, idx = w => m.watch.indexOf(w);
   m.all(i => { const q = m.fight?.mine; d['a' + i] = { g: [g.x, g.y, g.f, r2(g.px), r2(g.py), g.dx, g.dy, +g.moving, +g.sneak, +g.lamp, +(g.reach > 0), +g.load], goal: g.path.length ? g.path.at(-1) : null, job: g.job ? [g.job.label, r2(g.job.t), g.job.total] : null, hid: hidOut(g.hid),
-    m: { hp: m.hp, wounds: m.wounds, gun: m.gun, rounds: m.rounds, spare: m.spare, aid: m.aid, spy: m.spy, prone: m.prone, stun: m.stun, patch: m.patch || 0, coins: m.coins, picks: m.picks, down: m.down, temp: m.temp, dead: m.dead, uses: m.uses, thp: m.thp, surge: m.surge, watching: m.watching, aimed: m.aimed, nest: m.nest, boost: m.boost, intel: m.intel, sooty: m.sooty, dressed: m.dressed, been: m.been, gear: m.gear, points: m.points, lent: m.lent }, load: m.load ? (m.load.mate !== undefined ? { mate: m.load.mate } : { w: idx(m.load) }) : null,
+    m: { hp: m.hp, wounds: m.wounds, gun: m.gun, rounds: m.rounds, spare: m.spare, aid: m.aid, spy: m.spy, prone: m.prone, stun: m.stun, patch: m.patch || 0, coins: m.coins, picks: m.picks, down: m.down, temp: m.temp, dead: m.dead, uses: m.uses, thp: m.thp, surge: m.surge, watching: m.watching, aimed: m.aimed, nest: m.nest, boost: m.boost, intel: m.intel, sooty: m.sooty, dressed: m.dressed, been: m.been, tied: !!m.tied, fatal: !!m.fatal, gear: m.gear, points: m.points, lent: m.lent }, load: m.load ? (m.load.mate !== undefined ? { mate: m.load.mate } : { w: idx(m.load) }) : null,
     ask: m.ask ? { w: idx(m.ask.w), risk: m.ask.risk ? strip(m.ask.risk, 'undo') : null } : null, mine: q ? { ...q, steps: 0 } : null, hidden: !!m.fight?.hidden, held: m.watch.map(w => [w.held, +!!w.low]), away: !!p.agents[i].away }; });
   m.watch.forEach((w, i) => { d['w' + i] = [w.x, w.y, w.f, r2(w.px), r2(w.py), r2(w.ang), r2(w.want), w.mode, w.out || 0, +!!w.aware, +!!w.moving, r2(Math.max(0, w.trip || 0)), w.hp, w.wounds || 0, +(w.fooled > 0), +!!w.stowed, +!!w.bare, +!!w.away, w.grip ? w.grip.by : -1, w.charm ? w.charm.by : -1]; });
   const f = m.fight; d.f = f ? { quiet: f.quiet, first: f.first, side: f.side, round: f.round, blind: f.blind, seen: f.seen, best: f.best } : null; d.t = Math.ceil(m.time);

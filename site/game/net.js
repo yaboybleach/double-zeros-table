@@ -2,15 +2,17 @@
 import { world, perform, pack, unpack, adopt, glide, bits, unbits } from './sync.js';
 import { MAX } from './party.js';
 import { squad } from './squad.js';
+import { tonight } from './night.js';
 
 const EVERY = 170, BEAT = 1000, GONE = 7000, SAVE = 15000; // milliseconds between updates, heartbeats, giving up on someone, and saves
 // `net` carries messages: { send(msg), on: null, save(state), load() }. Without one, you're playing alone.
+// `nightly` shuffles the house: { goal, heat }. `intel` is what the station already knows about it.
 // `team` is for one player running several agents: their sheets, the first one included.
-export function session({ map, id, sheet, team = null, net, first, brief, ui, now = () => performance.now(), rand }) {
+export function session({ map, id, sheet, team = null, net, first, brief, ui, now = () => performance.now(), rand, nightly = null, intel = null }) {
   const s = { role: 'seek', w: null, me: 0, seats: [], run: '', ep: 0, host: null, sent: 0 }; const seen = {}; let n = 0, last = {}, lastSend = -1e9, lastHost = now(), lastHi = -1e9, lastPing = -1e9, lastSave = now(), began = now(), flush = false, ev = null, logged = 0, queue = [], hostHi = 0, asked = -1e9, wasFight = false, saved, resend = false, alone = now();
   const send = q => { if (net) { s.sent++; net.send(q); } }, say = q => JSON.parse(JSON.stringify(q)), events = () => (ev ||= { dice: [], log: [], fx: [] });
   const mine = q => q.id === id || q.with === id;
-  const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); if (s.squad) { s.squad.reset(); s.w.m.solo = s.w.p.squad = true; } logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
+  const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand, nightly ? tonight(s.run, nightly) : null); if (nightly && intel) s.w.m.recall(intel); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); if (s.squad) { s.squad.reset(); s.w.m.solo = s.w.p.squad = true; } logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
   const whole = () => ({ run: s.run, ep: s.ep, host: id, seats: s.seats, d: pack(s.w, true), log: s.w.m.log.map(l => ({ t: l.t, k: l.k, by: l.by, id: l.id })) });
   const full = () => { last = {}; const d = pack(s.w); for (const k in d) last[k] = JSON.stringify(d[k]); resend = false; lastSend = now(); if (ev) ev.log = []; logged = s.w.m.said || 0; send({ t: 'full', n, ...whole() }); };
   function host(state) { // start running the mission, fresh or from what's known of it
@@ -20,7 +22,9 @@ export function session({ map, id, sheet, team = null, net, first, brief, ui, no
     s.seats.forEach((q, i) => { s.w.p.leave(i, !mine(q) && now() - (seen[q.id] ?? -1e9) > GONE); }); if (!s.seats.some(q => q.id === id)) seat(id, sheet); s.w.p.me = s.me = s.seats.findIndex(q => q.id === id); if (s.w.p.agents[s.me]?.away) s.w.p.leave(s.me, false); s.w.p.use(s.me); full(); ui.role?.(s);
   }
   const seat = (who, sh) => { let i = s.seats.findIndex(q => q.id === who); if (i < 0) { if (s.seats.length >= MAX || !sh || s.w.m.over) return -1; i = s.w.p.add(say(sh)); if (i < 0) return -1; s.seats.push({ id: who, sheet: say(sh) }); s.w.p.run(i, () => s.w.m.say(`${sh.name} has joined the mission.`, 'good')); } s.w.p.leave(i, false); return i; };
-  s.again = () => { if (s.role !== 'host') return; const old = s.w.m, kit = new Map(s.seats.map((q, i) => [q.id, s.w.p.run(i, () => Object.keys(old.gear))])), plan = { ...old.plan, locked: false, bonus: false, why: '' }, asked = old.asked, rooms = s.w.g.known.map((a, k) => { const all = a.slice(); if (old.found.rooms) unbits(old.found.rooms[k], all); return bits(all); }), { inside } = s.w.g, W = map.w, been = s.w.g.known.some((a, k) => { const all = a.slice(); unbits(rooms[k], all); return all.some((v, i) => v && inside(i % W, Math.floor(i / W))); }), found = { ...old.found, rooms: been ? rooms : null, cellar: s.w.g.known[2].some((v, i) => v && s.w.g.roomAt(2, i % W, Math.floor(i / W))) }; const keep = s.seats.filter((q, i) => mine(q) || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); if (brief) { const { m } = s.w; m.scene = 'brief'; m.talk = { k: 'again' }; m.plan = plan; m.asked = asked; m.found = found; m.tried = [...old.tried]; m.questions = old.questions; m.conts = old.conts + (old.used?.length || 0); keep.forEach((q, i) => s.w.p.run(i, () => kit.get(q.id)?.forEach(n => m.sceneDo('buy', n)))); } logged = 0; n++; full(); };
+  // What the team has seen of the building so far, this time and before
+  s.learned = () => { const { g, m } = s.w, W = map.w, rooms = g.known.map((a, k) => { const all = a.slice(); if (m.found.rooms) unbits(m.found.rooms[k], all); return bits(all); }), seen = g.known.map((a, k) => { const all = a.slice(); unbits(rooms[k], all); return all; }); return { rooms: seen.some(a => a.some((v, i) => v && g.inside(i % W, Math.floor(i / W)))) ? rooms : null, cellar: seen[2].some((v, i) => v && g.roomAt(2, i % W, Math.floor(i / W))) }; };
+  s.again = () => { if (s.role !== 'host') return; const old = s.w.m, kit = new Map(s.seats.map((q, i) => [q.id, s.w.p.run(i, () => Object.keys(old.gear))])), plan = { ...old.plan, locked: false, bonus: false, why: '' }, asked = old.asked, { rooms, cellar } = s.learned(), found = { ...old.found, rooms, cellar }; const keep = s.seats.filter((q, i) => mine(q) || !s.w.p.agents[i].away); s.run = Math.random().toString(36).slice(2, 8); enter(keep); if (brief) { const { m } = s.w; m.scene = 'brief'; m.talk = { k: 'again' }; m.plan = plan; m.asked = asked; m.found = found; m.tried = [...old.tried]; m.questions = old.questions; m.conts = old.conts + (old.used?.length || 0); keep.forEach((q, i) => s.w.p.run(i, () => kit.get(q.id)?.forEach(n => m.sceneDo('buy', n)))); } logged = 0; n++; full(); };
   s.act = o => { if (!s.w) return; if (s.role === 'host') { const r = perform(s.w, s.squad && s.seats[o.as] ? o.as : s.me, o); flush = true; s.w.p.use(s.me); return r; } send({ t: 'o', id, o }); };
 
   function get(q) {
@@ -37,7 +41,7 @@ export function session({ map, id, sheet, team = null, net, first, brief, ui, no
     if (s.role !== 'host') return; if (q.t === 'hi') { const i = seat(q.id, q.sheet); resend = true; if (i < 0) full(); } else if (q.t === 'more') resend = true;
     else if (q.t === 'o') { const i = s.seats.findIndex(x => x.id === q.id); if (i >= 0 && q.o) { perform(s.w, i, q.o); flush = true; s.w.p.use(s.me); } }
   }
-  if (team?.length > 1) s.squad = squad(s); s.pick = i => { if (!s.squad || !s.seats[i] || i === s.me) return false; perform(s.w, s.me, { k: 'hold' }); s.w.p.sync(); s.me = s.w.p.me = i; s.w.p.use(i); s.squad.wait.delete(i); s.squad.at = null; s.w.m.news++; return true; };
+  if (team?.length > 1) s.squad = squad(s); s.pick = i => { if (!s.squad || !s.seats[i] || i === s.me || s.w.m.agents[i]?.m.tied) return false; perform(s.w, s.me, { k: 'hold' }); s.w.p.sync(); s.me = s.w.p.me = i; s.w.p.use(i); s.squad.wait.delete(i); s.squad.at = null; s.w.m.news++; return true; };
   const document_hidden = () => ui.hidden?.() || false; if (net) net.on = get;
 
   // ---- the host: run the rules, then send what changed
@@ -60,7 +64,7 @@ export function session({ map, id, sheet, team = null, net, first, brief, ui, no
     }
   }
   const ranks = () => s.seats.filter(q => q.id !== s.host && (q.id === id || now() - (seen[q.id] ?? -1e9) < 5000)).findIndex(q => q.id === id);
-  s.bye = () => { if (s.role === 'host') { resend = false; lastSend = -1e9; publish(); if (net?.save && !s.w.m.over) net.save(say(whole())); } send({ t: 'bye', id }); s.role = 'out'; };
+  s.bye = () => { if (s.role === 'host') { resend = false; lastSend = -1e9; publish(); if (net?.save && (nightly || !s.w.m.over)) net.save(s.w.m.over ? { ep: s.ep, done: true } : say(whole())); } send({ t: 'bye', id }); s.role = 'out'; };
   s.present = i => { const q = s.seats[i]; return !!q && (mine(q) || !s.w.p.agents[i]?.away); };
   // Called every frame, and from a timer while the tab is hidden
   s.step = (dt, paused) => {

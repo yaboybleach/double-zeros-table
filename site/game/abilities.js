@@ -21,7 +21,7 @@ export function skilled(g, m) {
     if (label === 'Deception' && is('Faceman')) { edge = 1; why.push('Cover Identity'); }
     if (m.intel && (label === 'Investigation' || label === 'Perception')) { m.intel = false; edge = 1; why.push('Tactical Intel'); }
     if (SOCIAL.has(label) && m.agents) { const me = m.cur; let from = -1; m.each(i => { if (i !== me && from < 0 && left('tongue') && far(g, m.agents[me].g) <= REACH) { from = i; spend('tongue'); } }); if (from >= 0) { plus += d(4); why.push('Silver Tongue'); } }
-    if (m.asked?.includes('camera') && label === 'Hacking') { edge = 1; why.push('good intel'); } if (m.asked?.includes('code') && label === 'Investigation' && g.f === 1) { edge = 1; why.push('good intel'); } if (m.follows?.(label)) { plus += 2; why.push('the plan'); }
+    if (m.asked?.includes('camera') && label === 'Hacking') { edge = 1; why.push('good intel'); } if (m.asked?.includes('code') && label === 'Investigation' && g.f === 1) { edge = 1; why.push('good intel'); } if (label === 'Breaching' && m.story.crowbar) { plus += 3; why.push('crowbar'); } if (m.follows?.(label)) { plus += 2; why.push('the plan'); }
     if (m.boost) { m.boost = false; plus += d(4); why.push('Command Presence'); } return { edge, plus, why: why.join(', ') };
   };
   m.soften = (r, where) => { // what armor of the soul takes off a hit

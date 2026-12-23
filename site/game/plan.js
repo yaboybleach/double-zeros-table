@@ -6,8 +6,8 @@ import { AGENT } from './mission.js';
 
 const THREAT = 1; // Medium
 export const APPROACH = { Ghost: ['Ghost', 'No one ever sees you. +2 to Stealth'], Cover: ['Cover', 'Seen, but not recognized. +2 to talking'], Breach: ['Breach', 'Fast and loud, so an Alert won’t break the plan. +2 to Breaching and Athletics'] };
-export const ENTRY = { front: ['Front door', 'Two double doors, straight into the hall'], side: ['Side door', 'Locked. Leads to a side corridor'], low: ['Ground floor window', 'Latched from inside'], up: ['Upstairs window', 'A climb, then the ledge'] };
-export const TASK = { code: ['Find the safe’s code', 'Investigation'], crack: ['Crack the safe', 'Lockpicks'], blow: ['Blow it open', 'needs an explosive pen'] };
+export const ENTRY = { front: ['Front door', 'Two double doors, straight into the hall'], kitchen: ['Kitchen door', 'Unlocked. Somebody is usually cooking'], garden: ['Garden door', 'Through the conservatory. It’s all glass'], side: ['Side door', 'Locked. Leads to a side corridor'], coal: ['Coal hatch', 'Down into the cellar. You’ll be filthy'], low: ['Ground floor window', 'Latched from inside'], up: ['Upstairs window', 'A climb, then the ledge'] };
+export const TASK = { code: ['Find the safe’s code', 'Investigation'], crack: ['Crack the safe', 'Lockpicks'], key: ['Steal the safe key', 'Sleight of Hand'], blow: ['Blow it open', 'needs an explosive pen'] };
 export const EXFIL = { gate: ['Out through the front gate', ''], wall: ['Over the garden wall', 'Athletics'] };
 export const QUESTIONS = {
   routes: ['Who’s guarding it?', 'They keep to rounds, but in no fixed order. You’ll know where each of them is for your first 30 seconds.'],
@@ -15,6 +15,9 @@ export const QUESTIONS = {
   code: ['Where’s the safe’s code?', 'On paper, in the study desk. He can’t remember it either. You have advantage on searching for it.'],
   camera: ['Any cameras inside?', 'One, and nobody watches it. The cable runs along the corridor wall, by the camera. You have advantage on hacking it.'],
   window: ['Is any window left open?', 'The bathroom, upstairs. He smokes in there and thinks nobody knows.'],
+  staff: ['Is anyone else at home?', 'The housekeeper. She isn’t armed, but she’ll run for the telephone in the hall.'],
+  safekey: ['Who has a key to the safe?', 'The owner, and one spare. The house guard wears it on his belt.'],
+  coal: ['What’s under the house?', 'A cellar, with a coal hatch in the garden and the fuse box for every light in the house.'],
   key: ['Is there a spare key?', 'For the side door. The gardener buries it under the west hedge.'],
 };
 // What Harker says: her words, her face, and the tab of the folder it adds to. `no` is for a failed check.
@@ -26,6 +29,9 @@ export const LINES = {
   code: { f: 'brow', t: '“On paper, in the study desk. He can’t remember it either. Three thousand marks for a safe, and he keeps the number next to the paperclips.”', tab: 'Map' },
   camera: { f: 'flat', t: '“One, in the corridor behind the side door. Nobody watches it. The cable runs along the wall, right beside it. Anyone who can strip a wire can make it lie.”', tab: 'Map' },
   window: { f: 'brow', t: '“The bathroom, upstairs. He smokes in there and thinks nobody knows.”', tab: 'Map' },
+  staff: { f: 'brow', t: '“A housekeeper. She isn’t paid enough to be brave, but there’s a telephone in the hall, and she knows where it is. Be polite. Or cut the cord.”', tab: 'Targets' },
+  safekey: { f: 'flat', t: '“He does, at the opera, in his waistcoat. There’s a spare. The house guard wears it on his belt, and he likes to play cards.”', tab: 'Targets' },
+  coal: { f: 'flat', t: '“A cellar. Coal goes in through a hatch in the garden, by the corner of the house. So could you. The fuse box is down there too, if you’d like the lights to go out.”', tab: 'Map' },
   key: { f: 'flat', t: '“For the side door. The gardener buries it under the west hedge. Bring a clean pair of gloves.”', tab: 'Map' },
   hunch: { f: 'shut', t: '“That I asked for more time, and didn’t get it. You noticed. That’s a start. Ask me one more thing than you’re allowed.”', no: '“Nothing you’ll need to know in there. Next.”' },
   favor: { f: 'brow', t: '“You’re not the first to ask. You’re the first to ask nicely. Fine. One more, and I never heard about it.”', no: '“Two. The last team got two, and most of them came back.”', tab: 'The plan' },
@@ -66,13 +72,13 @@ export function planning(g, m) {
     if (d === 'ready') { m.okay = v ? (m.solo ? present() : [...new Set([...m.okay, me])]) : m.okay.filter(i => i !== me); m.news++; m.sceneCheck(); return true; } return false;
   };
   // Asked about the inside: the rooms are on your screen before you've walked through them.
-  m.study = () => { if (m.studied || m.scene || !m.asked.includes('layout')) return; m.studied = true; g.known.forEach(k => { for (let y = 0; y < g.map.h; y++) for (let x = 0; x < g.map.w; x++) if (g.inside(x, y)) k[g.id(x, y)] = 1; }); };
+  m.study = () => { if (!m.studiedCellar && !m.scene && m.asked.includes('coal')) { m.studiedCellar = true; for (let i = 0; i < g.known[2].length; i++) if (g.roomAt(2, i % g.map.w, Math.floor(i / g.map.w))) g.known[2][i] = 1; } if (m.studied || m.scene || !m.asked.includes('layout')) return; m.studied = true; g.known.forEach((k, f) => { if (f < 2) for (let y = 0; y < g.map.h; y++) for (let x = 0; x < g.map.w; x++) if (g.inside(x, y)) k[g.id(x, y)] = 1; }); };
   // What the team knows: what Harker told them, and what they've seen for themselves in there.
   m.knows = k => m.asked.includes({ guards: 'routes', cam: 'camera' }[k] || k) || (k !== 'guards' && !!m.found[k]);
   m.sceneCheck = () => { if (m.scene && m.okay.length) { const l = present(); if (l.length && l.every(i => m.okay.includes(i))) m.deploy(); } };
   m.deploy = () => {
     m.scene = null; m.okay = []; const P = m.plan; P.locked = P.bonus = !!full(); P.why = ''; m.all(() => { if ('Lockpick set' in m.gear) m.picks++; });
-    m.study(); if (m.asked.includes('routes')) m.reveal = 30; if (m.asked.includes('window')) { const w = face[1].walls.find(q => q.t === 'window' && q.p[0] < 13 && face[0].walls.some(r => r.t === 'window' && r.p.join() === q.p.join())); if (w) { m.setWindow(w, 1, 'open'); m.odd.delete('window ' + w.id); } }
+    m.study(); if (m.asked.includes('routes')) m.reveal = 30; if (m.asked.includes('window')) { const w = face[1].walls.find(q => q.t === 'window' && q.p[0] < 15 && q.p[1] === 8 && face[0].walls.some(r => r.t === 'window' && r.p.join() === q.p.join())); if (w) { m.setWindow(w, 1, 'open'); m.odd.delete('window ' + w.id); } }
     say(P.bonus ? 'The plan is locked: +2 on every check that follows it.' : 'No plan, so no Plan bonus. Good luck.'); m.news++;
   };
 
@@ -80,20 +86,21 @@ export function planning(g, m) {
   m.follows = label => {
     const P = m.plan; if (!P.bonus) return false; const outside = !g.inside(g.x, g.y), by = a => P.approach === a;
     if (/^(Stealth|Silent Takedown)/.test(label)) return by('Ghost'); if (/^(Deception|Persuasion|Intimidation|Seduction|Performance)$/.test(label)) return by('Cover'); if (label === 'Breaching') return by('Breach') || P.entry.includes('side');
-    if (label === 'Lockpicks') return g.f ? P.task === 'crack' : P.entry.includes('side'); if (label === 'Investigation') return g.f === 1 && P.task === 'code'; if (label === 'Sleight of Hand') return outside ? P.entry.includes(g.f ? 'up' : 'low') : g.f === 1 && m.folder;
+    if (label === 'Lockpicks') return g.f === 1 ? P.task === 'crack' : P.entry.includes('side'); if (label === 'Investigation') return g.f === 1 && P.task === 'code'; if (label === 'Sleight of Hand') return P.task === 'key' && !m.story.key && !outside ? true : outside ? P.entry.includes(g.f ? 'up' : 'low') : g.f === 1 && m.folder;
     if (label.startsWith('Athletics')) return by('Breach') || (outside && (P.entry.includes('up') || (P.exfil === 'wall' && (m.bug || !P.entry.length)))); return false;
   };
   m.breakPlan = why => { const P = m.plan; if (!P.bonus) return; P.bonus = false; P.why = why; say(`The plan is broken: ${why}. The +2 is gone.`, 'bad'); };
   m.watchPlan = () => { // called for each agent after they move
     const was = m.was, here = [g.x, g.y, g.f]; if (was && was[0] === g.x && was[1] === g.y && was[2] === g.f) return; m.was = here; if (!was || !m.plan.bonus || was[2] !== g.f || g.inside(was[0], was[1]) || !g.inside(g.x, g.y)) return;
-    const d = g.doorAt(g.f, was[0], was[1], g.x, g.y), way = g.f ? 'up' : d ? (d === m.sideDoor ? 'side' : 'front') : 'low'; if (!m.plan.entry.includes(way)) m.breakPlan('someone went in another way');
+    const d = g.doorAt(g.f, was[0], was[1], g.x, g.y), way = g.f ? 'up' : d ? d.id : 'low'; m.enter(way);
   };
+  m.enter = way => { if (m.plan.bonus && !m.plan.entry.includes(way)) m.breakPlan('someone went in another way'); };
   m.checkPlan = () => { const P = m.plan; if (!P.bonus) return; if (breaks(P.approach, m.alarm.alarm)) return m.breakPlan('the alarm is at Alert'); if (P.task === 'crack' && m.safe === 'locked') { let any = false; m.all(() => { any ||= m.picks >= 0; }); if (!any) m.breakPlan('the last lockpick is gone'); } };
 
   // ---- contingencies: something the team already did
   m.flashbacks = () => Object.entries(FLASHBACKS).filter(([k]) => !m.used?.includes(k) && !(k === 'door' && m.side !== 'locked') && !(k === 'camera' && (m.off.camera || !m.knows('cam')))).map(([k, [n, skill, dc, bad]]) => ({ n: `“${n}”`, how: `${skill} ${m.bonusOf(skill) < 0 ? '−' : '+'}${Math.abs(m.bonusOf(skill))}`, go: m.conts < 1 ? null : () => {
     m.conts--; m.used = [...(m.used || []), k]; const r = m.roll(skill + ', looking back', m.bonusOf(skill)); if (r.total < dc) { say(`${r.text}. ${bad}`, 'bad'); if (k === 'door' || k === 'radio' || k === 'camera') m.slip(); return; }
-    if (k === 'door') m.unlock(); if (k === 'radio') m.jam = 1; if (k === 'camera') { m.off.camera = true; m.watch.find(w => w.kind === 'camera').cells.clear(); } if (k === 'kit') m.aid += 2; if (k === 'car') { m.noise(16, 21, 0, 40); }
+    if (k === 'door') m.unlock(); if (k === 'radio') m.jam = 1; if (k === 'camera') { m.off.camera = true; m.watch.find(w => w.kind === 'camera').cells.clear(); } if (k === 'kit') m.aid += 2; if (k === 'car') { m.noise(25, 34, 0, 60); }
     say(`${r.text}. ${{ door: 'The side door swings open. He even oiled it.', radio: 'Their radios are dead. The next call for help goes nowhere.', camera: 'The camera sees yesterday.', kit: 'It’s right where you left it, and it’s yours: 2 more first aid uses.', car: 'Bang! Every guard who hears it goes to look at the gate.' }[k]}`, 'good');
   } }));
 
@@ -108,8 +115,8 @@ export function planning(g, m) {
     if (h.win && has('Grappling hook watch') && q.list.some(o => o.n === 'Climb to the window above')) add('Wire up to the window above', 'no roll', 1.5, 'Going up', () => { g.f = 1; g.flipped = 1; g.look(); say('Up you go. You’re on the ledge.', 'good'); });
     if (h.wall && has('Grappling hook watch')) q.list.push({ n: 'Wire over the wall', how: 'no roll', go: () => { const { near: [a], far: b } = h.wall; if (!g.goDo([a, b], () => { const to = g.x === a[0] && g.y === a[1] ? b : a; if (g.isFree(0, ...to)) m.work('Going over', 1.5, () => { g.path = [to]; }); })) say('You can’t get to that from here.'); } });
     if (h.door && !g.open[h.door.id]) { if (has('Snake camera')) add('Snake camera', 'who’s near?', 2, 'Looking under the door', () => { m.reveal = Math.max(m.reveal, 8); say('You can see who’s about for the next few seconds.', 'good'); }); if (has('Breaching charge')) add('Breaching charge', `${left('Breaching charge')}, straight to Lockdown`, 2, 'Setting the charge', () => { use('Breaching charge'); if (h.door === m.sideDoor && m.side === 'locked') m.unlock(); else { g.open[h.door.id] = true; g.onDoor(h.door, true); g.look(); } boom(60, 'The door leaves its frame.'); }); }
-    if (h.thing?.safe && m.safe === 'locked' && has('Explosive pen')) q.list.push({ n: 'Explosive pen', how: 'opens it, straight to Lockdown', go: () => { if (!g.goDo([[21, 11], [22, 11]], () => m.work('Setting the pen', 2, () => { use('Explosive pen'); m.safe = 'open'; boom(60, 'The safe door sags open.'); }))) say('You can’t get to that from here.'); } });
-    if (h.thing?.id === 'w00n47' && m.asked.includes('key') && m.side === 'locked') add('Dig for the key', 'the gardener’s spare', 3, 'Digging', () => { m.side = 'open'; say('A muddy key. The side door is yours.', 'good'); }); return q;
+    if (h.thing?.safe && m.safe === 'locked' && has('Explosive pen')) q.list.push({ n: 'Explosive pen', how: 'opens it, straight to Lockdown', go: () => { if (!g.goDo(m.safeSpots, () => m.work('Setting the pen', 2, () => { use('Explosive pen'); m.safe = 'open'; boom(60, 'The safe door sags open.'); }))) say('You can’t get to that from here.'); } });
+    if (h.thing?.kind === 'hedgeV4' && m.asked.includes('key') && m.side === 'locked') add('Dig for the key', 'the gardener’s spare', 3, 'Digging', () => { m.side = 'open'; say('A muddy key. The side door is yours.', 'good'); }); return q;
   };
   const list = m.abilities; m.abilities = () => { const l = list(); for (const n of ['Decoy speaker', 'Flashbang pack']) if (n in m.gear) l.push({ n, how: `${left(n)}. ${GEAR[n][2]}`, aim: true, go: has(n) ? () => {} : null });
     if ('EMP lighter' in m.gear) l.push({ n: 'EMP lighter', how: `${left('EMP lighter')}. ${GEAR['EMP lighter'][2]}`, go: has('EMP lighter') ? () => { if (m.fight && !m.spend(0)) return; use('EMP lighter'); const keys = face[g.f].lights.map((q, i) => [q, i]).filter(([q, i]) => Math.hypot(q.x - g.x, q.y - g.y) <= 10 && !g.dark.has(g.f + ':' + i)).map(([, i]) => g.f + ':' + i); keys.forEach(k => g.dark.add(k)); m.emp = { t: 60, keys }; const c = m.watch.find(w => w.kind === 'camera'); if (far(c, g) <= 10) c.fooled = 60; g.look(); say('Click. Everything electric goes quiet.', 'good'); } : null });
@@ -120,6 +127,6 @@ export function planning(g, m) {
     let hit = 0; for (const w of guards()) if (!w.grip && far(w, at) <= 10 && sees(g.eye(), { ...at, nv: true }, w.x, w.y, w.f) && die() + 2 < 13) { w.trip = 4; hit++; } m.noise(x, y, g.f, 25); say(hit ? `Flash! ${hit === 1 ? 'One guard is' : `${hit} guards are`} blinded.` : 'Flash! They looked away in time.', hit ? 'good' : 'bad');
   };
   const spot = w => (g.team || g.see)[w.f][g.id(Math.floor(w.x), Math.floor(w.y))] > 0;
-  m.planTick = dt => { for (const w of m.watch) if (w.kind === 'camera') { if (!m.found.cam && spot(w)) m.found = { ...m.found, cam: true }; } else if (!m.found.guards[w.n] && (w.aware || w.out || spot(w))) m.found = { ...m.found, guards: { ...m.found.guards, [w.n]: g.inside(w.x, w.y) ? (w.f ? 'upstairs' : 'on the ground floor') : 'outside' } }; if (m.code && !m.found.code) m.found = { ...m.found, code: true };
+  m.planTick = dt => { for (const w of m.watch) if (w.kind === 'camera') { if (!m.found.cam && spot(w)) m.found = { ...m.found, cam: true }; } else if (w.kind === 'civ') { if (w.who === 'maid' && !m.found.staff && spot(w)) m.found = { ...m.found, staff: true }; } else if (!m.found.guards[w.n] && (w.aware || w.out || spot(w))) m.found = { ...m.found, guards: { ...m.found.guards, [w.n]: g.inside(w.x, w.y) ? ['on the ground floor', 'upstairs', 'in the cellar'][w.f] : 'outside' } }; if (m.code && !m.found.code) m.found = { ...m.found, code: true };
     if (m.emp && (m.emp.t -= dt) <= 0) { m.emp.keys.forEach(k => g.dark.delete(k)); m.emp = null; g.look(); say('The lights come back.'); } };
 }

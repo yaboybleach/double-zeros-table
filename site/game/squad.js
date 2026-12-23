@@ -18,7 +18,7 @@ export function squad(s) {
       if (g.job || g.then || g.next || g.wait > 0) return; if (g.sneak !== lead.sneak) m.setSneak(lead.sneak);
       if (g.path.length) { if (g.path.some(([x, y]) => danger(g.f, x, y))) { g.path = g.path.slice(0, +g.moving); q.why[i] = 'Holding back'; } return; } if (g.moving) return;
       let way; if (g.f === lead.f) { way = g.path2(g.f, g.x, g.y, lead.x, lead.y); if (way && way.length <= 2) { q.why[i] = ''; return; } }
-      else for (const id of g.stairs) { const t = g.path2(g.f, g.x, g.y, id % W, Math.floor(id / W)); if (t && (!way || t.length < way.length)) way = t; }
+      else for (const id of g.stairs) { const link = g.linkAt(g.f, id % W, Math.floor(id / W)); if (Math.sign(g.map.level[link[0]] - g.map.level[g.f]) !== Math.sign(g.map.level[lead.f] - g.map.level[g.f])) continue; const t = g.path2(g.f, g.x, g.y, id % W, Math.floor(id / W)); if (t && (!way || t.length < way.length)) way = t; }
       if (!way) { q.why[i] = 'Can’t follow'; return; }
       let [x, y] = [g.x, g.y]; for (const [u, v] of way) { const d = g.doorAt(g.f, x, y, u, v); if (d && !q.doors.has(d.id)) { q.why[i] = 'Can’t follow'; return; } x = u; y = v; }
       if (g.f === lead.f) { way.pop(); while (way.length && ends.some(([o, u, v, f]) => o !== a && f === g.f && u === way.at(-1)[0] && v === way.at(-1)[1])) way.pop(); } if (!way.length) { q.why[i] = ''; return; }
@@ -34,7 +34,7 @@ const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag)
 export function cards(box, s, pick) {
   let shown = '', at = -1e9; const list = el('div', { className: 'mates' }), modes = el('div', { className: 'modes' }), mode = (t, k, v) => { const b = el('button', { type: 'button' }, t, k && el('kbd', {}, k)); b.onclick = () => { s.squad.split = v; s.squad.wait.clear(); shown = ''; b.blur(); }; return b; }, both = [mode('Together', '', false), mode('Split up', 'G', true)]; modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'How the squad moves'); modes.append(...both); box.replaceChildren(modes, list);
   const state = i => {
-    const { g, m, p } = s.w, a = m.agents[i], on = i === s.me, q = s.squad, f = m.fight, where = () => p.run(i, () => (g.f && g.inside(g.x, g.y) ? 'Upstairs, ' : '') + g.room()); const n = on ? m : a.m, b = on ? g : a.g;
+    const { g, m, p } = s.w, a = m.agents[i], on = i === s.me, q = s.squad, f = m.fight, where = () => p.run(i, () => (g.f && g.inside(g.x, g.y) ? g.map.floors[g.f].name + ', ' : '') + g.room()); const n = on ? m : a.m, b = on ? g : a.g;
     if (n.dead) return 'Dead'; if (n.down) return `Down, ${n.temp} left`; if (n.ask) return 'About to be seen';
     if (f) { const mine = on ? f.mine : a.fight === f ? a.f.mine : null; return mine ? (on ? `${mine.move} yards, ${mine.act ? '1 action' : 'no action'}` : 'Ready') : f.side === 'players' ? 'Done' : where(); }
     if (b.job) return b.job.label; if (b.hid) return 'Hidden'; if (q.split) return where(); return on ? 'Leading' : q.wait.has(i) ? 'Waiting here' : q.why[i] || 'Following';

@@ -1,13 +1,8 @@
 // Reads a typed idea without any AI: word lists for what you want and how you'd do it, checked against what the object is made of.
 // The same sentence on the same object always reads the same way, and nothing leaves the browser.
+import { KINDS } from './objects.js';
 export const OBJECTS = { // is: what it's like. has: the parts you can name.
-  w00n42: { is: ['electric', 'metal', 'water', 'burns', 'noisy'], has: 'kettle toaster sink tap hob stove cooker gas knife spoon fork pan pot plate towel' },
-  w00n43: { is: ['heavy', 'hollow', 'slick'], has: 'jar bottle flour oil shelf tin sack' }, w00n44: { is: ['soft', 'cloth', 'burns', 'heavy'], has: 'cushion spring blanket stuffing' },
-  w00n45: { is: ['fragile', 'heavy', 'noisy', 'metal'], has: 'plate cup glass china drawer silver spoon' }, w00n46: { is: ['fragile', 'slick', 'noisy'], has: 'bottle jar tin oil flour shelf' },
-  w00n47: { is: ['hollow', 'plant', 'burns'], has: 'branch leaf leaves twig' }, w00n48: { is: ['hollow', 'plant', 'burns'], has: 'branch leaf leaves twig' },
-  w01n29: { is: ['paper', 'burns', 'heavy'], has: 'book page shelf safe dial' }, w01n30: { is: ['water', 'metal', 'slick', 'noisy', 'hollow'], has: 'tap plug soap towel chain shampoo' },
-  w01n31: { is: ['soft', 'cloth', 'burns'], has: 'sheet pillow blanket mattress quilt' }, w01n32: { is: ['soft', 'cloth', 'burns'], has: 'sheet pillow blanket mattress quilt drawer' },
-  w01n33: { is: ['electric', 'paper', 'burns', 'noisy'], has: 'phone telephone pen drawer paper letter cord clock' },
+  ...Object.fromEntries(Object.entries(KINDS).map(([k, q]) => [k, { is: q.is, has: q.has }])),
   window: { is: ['fragile', 'noisy'], has: 'glass pane latch curtain frame' }, door: { is: ['heavy', 'metal'], has: 'handle hinge lock key bolt keyhole' }, camera: { is: ['electric', 'fragile'], has: 'cable wire lens plug' },
   lamp: { is: ['electric', 'fragile'], has: 'bulb switch cord wire shade' }, wall: { is: ['heavy'], has: 'brick ivy stone' }, floor: { is: [], has: 'rug carpet board floorboard mud puddle' }, guard: { is: [], has: 'radio belt torch keys' },
 };
@@ -40,7 +35,7 @@ const WANTS = [ // plain statements of what you're after count for more than how
   ['open', 'off (?:its|the) hinges|lift it out|get inside|break in|open\\w*|unlock\\w*|get (?:in|it open|through)|let\\w* me in'], ['break', 'unscrew\\w*|unplug\\w*|smash\\w*|break\\w*|destroy\\w*|disabl\\w*|wreck\\w*'],
   ['learn', 'find out|figure out|learn\\w*|work out where|where (?:the|he|they|is|are)|how many|count\\w*'], ['bluff', 'talk\\w*|bluff\\w*|fool\\w*|trick him|let me (?:go|pass|by)|believ\\w*'],
 ].map(([g, w]) => [g, new RegExp(`\\b(?:${w})\\b`, 'g')]);
-const kind = h => (h.guard ? 'guard' : h.at ? 'floor' : h.thing ? h.thing.id : h.win ? 'window' : h.door ? 'door' : h.camera ? 'camera' : h.wall ? 'wall' : 'lamp');
+const kind = h => (h.guard ? 'guard' : h.at ? 'floor' : h.thing ? h.thing.kind : h.win ? 'window' : h.door ? 'door' : h.camera ? 'camera' : h.wall ? 'wall' : 'lamp');
 const hits = (re, t) => (t.match(re) || []).length;
 
 // goals: what can be done here. skillsOf: every skill's name. bonus: your bonus with one.

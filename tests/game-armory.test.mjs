@@ -51,3 +51,7 @@ test('four valuables a night, in places you can reach, and they come out in your
   const w = put([]), [id, n] = Object.entries(w.m.night.loot)[0], t = w.m.things.find(q => q.id === id); w.g.f = t.f; [w.g.x, w.g.y] = t.spots[0]; w.m.menu({ thing: t }).list.find(o => o.n === 'Look for valuables').go(); if (!w.g.job) w.g.tick(0.05); const { done } = w.g.job; w.g.job = null; done(); assert.deepEqual(w.m.pocket, [n]); assert.ok(!w.m.menu({ thing: t }).list.some(o => o.n === 'Look for valuables')); w.m.been = true; w.m.end('Failed', ''); assert.deepEqual(w.m.over.report.fates[0].loot, [[n, LOOT[n][0]]]);
 });
 test('kit survives the trip to another browser', () => { const items = ['MP5', 'Suppressed pistol', 'Throwing knives', 'Kevlar vest', 'Taser'], a = put(items), b = put(items); a.m.knives = 1; a.m.rounds.MP5 = 12; a.m.pocket = ['Pearl necklace']; a.m.smoke = [{ x: 25, y: 21, f: 0, t: 4 }]; unpack(b, pack(a, true), true); assert.deepEqual([b.m.knives, b.m.rounds.MP5, b.m.pocket, b.m.smoke.length], [1, 12, ['Pearl necklace'], 1]); assert.ok(perform); });
+test('semi-auto pistols and SMGs roll 2d4, a single round rolls 1d6, and guards’ Glocks hit like yours', () => {
+  for (const [n, q] of Object.entries(ITEMS)) if (q.mag && ['Pistol', 'SMG'].includes(q.c)) { assert.deepEqual(q.dice, n === 'Suppressed pistol' ? [1, 6] : [2, 4], n); assert.equal(q.r[0][1], q.dice.join('d'), n); }
+  assert.match(readFileSync(new URL('../site/game/fight.js', import.meta.url), 'utf8'), /foe: w, label: 'Glock 17'[^}]*dice: GUNS\['Glock 17'\]\.dice/);
+});

@@ -3,16 +3,17 @@
 import { sees } from '../vision.js';
 import { AGENT } from './mission.js';
 import { ready } from './abilities.js';
+import { loaded } from './fight.js';
 
 const G = ['x', 'y', 'f', 'px', 'py', 'dx', 'dy', 'path', 'then', 'next', 'moving', 'part', 'sneak', 'lamp', 'wait', 'reach', 'hid', 'pace', 'job', 'load', 'steps', 'walked', 'see', 'lit', 'flipped', 'refused'];
-const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel', 'gear', 'points', 'lent', 'was', 'sooty', 'been', 'dressed', 'tied', 'fatal'];
+const M = ['hp', 'wounds', 'gun', 'rounds', 'spare', 'aid', 'spy', 'prone', 'stun', 'patch', 'drip', 'stalk', 'ask', 'coins', 'picks', 'down', 'temp', 'dead', 'load', 'uses', 'thp', 'surge', 'watching', 'aimed', 'nest', 'still', 'boost', 'intel', 'gear', 'points', 'lent', 'was', 'sooty', 'been', 'dressed', 'tied', 'fatal', 'knives', 'pocket'];
 const F = ['mine', 'map', 'before', 'hidden'], W = ['held', 'low', 'lost'];
 export const MAX = 4;
 
 export function party(g, m, sheets) {
   const agents = [], n = g.map.w * g.map.h, floors = g.map.floors; let cur = 0; m.cur = 0; m.agents = agents;
   const save = () => { const a = agents[cur]; for (const k of G) a.g[k] = g[k]; for (const k of M) a.m[k] = m[k]; a.fight = m.fight; if (m.fight) for (const k of F) a.f[k] = m.fight[k]; m.watch.forEach((w, i) => { for (const k of W) a.w[i][k] = w[k]; }); };
-  const load = i => { const a = agents[i]; cur = m.cur = i; for (const k of G) g[k] = a.g[k]; for (const k of M) m[k] = a.m[k]; if (m.fight) { const same = a.fight === m.fight; for (const k of F) m.fight[k] = same ? a.f[k] : k === 'hidden' ? false : null; } m.watch.forEach((w, j) => { for (const k of W) w[k] = a.w[j][k]; }); for (const k in AGENT) delete AGENT[k]; Object.assign(AGENT, a.sheet); };
+  const load = i => { const a = agents[i]; cur = m.cur = i; for (const k of G) g[k] = a.g[k]; for (const k of M) m[k] = a.m[k]; if (m.fight) { const same = a.fight === m.fight; for (const k of F) m.fight[k] = same ? a.f[k] : k === 'hidden' ? false : null; } m.watch.forEach((w, j) => { for (const k of W) w[k] = a.w[j][k]; }); for (const k in AGENT) delete AGENT[k]; Object.assign(AGENT, a.sheet); g.nv = 'Night-vision goggles' in (m.gear || {}); };
   const use = i => { if (i === cur) return; save(); load(i); };
   const run = (i, f) => { const was = cur; use(i); try { return f(); } finally { use(was); } };
   const p = { agents, use, run, sync: save, me: 0, get cur() { return cur; } };
@@ -23,7 +24,7 @@ export function party(g, m, sheets) {
   p.add = sheet => {
     const i = agents.length; if (i >= MAX) return -1; const held = !!sheet.captive && m.night; if (i) { save(); if (!held) m.recruit(); agents.forEach(a => { while (a.w.length < m.watch.length) a.w.push({ held: null, low: false, lost: 0 }); }); }
     const [x, y] = held ? m.night.cell.slice(1) : g.map.start[i]; agents.push({ sheet, away: false, hold: null, g: { x, y, f: held ? 2 : 0, px: x, py: y, dx: 0, dy: -1, path: [], then: null, next: null, moving: false, part: 0, sneak: false, lamp: false, wait: 0, reach: 0, hid: null, pace: 0, job: null, load: false, steps: 0, walked: 0, see: floors.map(() => new Uint8Array(n)), lit: 0, flipped: 0, refused: false },
-      m: { hp: sheet.hp, wounds: [], gun: sheet.owned ? 'glock' : 'quiet', rounds: held ? { quiet: 0, glock: 0 } : { quiet: 8, glock: 17 }, spare: held ? 0 : 2, fatal: false, tied: !!held, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: !!held, temp: 0, dead: false, load: null, sooty: false, been: false, dressed: false, ...ready(sheet) }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
+      m: { hp: sheet.hp, wounds: [], ...loaded(sheet, held), pocket: [], spare: held ? 0 : 2, fatal: false, tied: !!held, aid: sheet.medkit ? 5 : 3, spy: sheet.sp, prone: false, stun: false, patch: 0, drip: 0, stalk: null, ask: null, coins: sheet.coins, picks: sheet.spares, down: !!held, temp: 0, dead: false, load: null, sooty: false, been: false, dressed: false, ...ready(sheet) }, f: { mine: null, map: null, before: null, hidden: false }, fight: null, w: m.watch.map(() => ({ held: null, low: false, lost: 0 })) });
     if (i) run(i, () => m.tied || g.look()); else { load(0); g.look(); } if (m.fight && m.fight.side === 'players') run(i, () => { m.fight.mine = { act: 1, bonus: 1, move: Math.floor(sheet.speed), steps: g.steps }; }); m.news++; return i;
   };
   p.leave = (i, away) => { const a = agents[i]; if (!a || a.away === away) return; a.away = away; a.hold = null; if (away && m.paused === i) m.paused = null; run(i, () => { if (away) { m.ask = null; m.stalk = null; g.path = g.path.slice(0, +g.moving); g.job = null; if (m.load) { m.load = null; g.load = false; } if (m.fight) m.fight.mine = null; } }); m.news++; };

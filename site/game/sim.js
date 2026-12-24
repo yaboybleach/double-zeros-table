@@ -31,8 +31,8 @@ export function newGame(map) {
 
   let eye, eyeKey = '';
   g.look = () => { // the light is only worked out again when something about it has changed
-    const me = { x: g.x, y: g.y, f: g.f }, held = g.lamps ? g.lamps() : g.lamp ? [me] : [], key = JSON.stringify([Object.keys(g.open), g.dark ? [...g.dark] : 0, held.map(t => [t.x, t.y, t.f])]); if (key !== eyeKey) { eyeKey = key; eye = prep({ ...map, doors: g.open, floors: g.dark ? map.floors.map((f, k) => ({ ...f, lights: f.lights.filter((_, i) => !g.dark.has(k + ':' + i)) })) : map.floors }, held.map(t => ({ x: t.x, y: t.y, f: t.f, lit: true, light: 4 }))); }
-    map.floors.forEach((_, k) => { if ((level[k] < 0) !== (level[g.f] < 0)) return g.see[k].fill(0); const v = view(eye, me, k); for (let i = 0; i < n; i++) { g.see[k][i] = v[i] ? Math.max(1, light(eye, i % W, Math.floor(i / W), k)) : 0; if (v[i]) g.known[k][i] = 1; } });
+    const me = { x: g.x, y: g.y, f: g.f, nv: !!g.nv }, held = g.lamps ? g.lamps() : g.lamp ? [me] : [], key = JSON.stringify([Object.keys(g.open), g.dark ? [...g.dark] : 0, held.map(t => [t.x, t.y, t.f])]); if (key !== eyeKey) { eyeKey = key; eye = prep({ ...map, doors: g.open, floors: g.dark ? map.floors.map((f, k) => ({ ...f, lights: f.lights.filter((_, i) => !g.dark.has(k + ':' + i)) })) : map.floors }, held.map(t => ({ x: t.x, y: t.y, f: t.f, lit: true, light: 4 }))); }
+    map.floors.forEach((_, k) => { if ((level[k] < 0) !== (level[g.f] < 0)) return g.see[k].fill(0); const v = view(eye, me, k); for (let i = 0; i < n; i++) { g.see[k][i] = v[i] ? Math.max(g.nv ? 2 : 1, light(eye, i % W, Math.floor(i / W), k)) : 0; if (v[i]) g.known[k][i] = 1; } });
     g.lit = light(eye, g.x, g.y, g.f); g.changed++;
   };
   g.roomAt = (f, x, y) => rooms[f][id(x, y)] || '';

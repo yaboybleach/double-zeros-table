@@ -1,4 +1,6 @@
 // The dice, the turn tracker and the character sheet. They show what happened; the rules live elsewhere.
+import { GUNS, kitOf } from './fight.js';
+import { ITEMS } from './kit.js';
 import { AB, SKILL } from '../rules.js';
 import { SKILLS, bonusOf } from './improvise.js';
 import { AGENT } from './mission.js';
@@ -47,8 +49,10 @@ export function sheet(m, R, face) {
   const top = rows(['HP', `${m.hp} of ${S.hp}`], ['Armor Class', m.armor()], ['Speed', `${S.speed} yards`], ['Initiative', sign(S.mods[1])], ['Spycraft Points', `${m.spy} of ${S.sp}`], ['Proficiency', sign(S.pb)]); top.className = 'top';
   const skills = el('ul', 'skills'); SKILLS.forEach(s => { const li = el('li', S.skills.includes(s) ? 'prof' : ''); li.append(el('span', '', s), el('small', '', AB[SKILL[s]]), el('b', '', sign(bonusOf(s)))); skills.append(li); });
   const now = [m.stun && 'Stunned', m.prone && 'Prone', m.wounds.length && `Bleeding, ${m.wounds.reduce((a, b) => a + b, 0)} a round`, m.fight?.hidden && 'Hidden'].filter(Boolean), guns = el('ul', 'gear');
-  for (const [k, r, n] of [['quiet', R.pistol], ['glock', R.glock], [null, R.knife]]) { const li = el('li'), w = k && m.guns[k]; li.append(el('b', '', r.Weapon + (k && m.gun === k ? ', in hand' : '')), el('span', '', `${sign(S.mods[1] + S.pb)} to hit, ${r.Damage}+${S.mods[1]}${w ? `, ${r.Range} yards, ${m.rounds[k]} of ${w.mag} rounds` : ''}. ${r.Properties}.`)); guns.append(li); }
+  const kit = kitOf(S), arm = (n, q, more, quiet) => { const li = el('li'), k = q.stat === 'STR' ? S.mods[0] : q.stat === 'DEX' ? S.mods[1] : Math.max(S.mods[0], S.mods[1]); li.append(el('b', '', n + (m.gun === n ? ', in hand' : '')), el('span', '', `${sign(k + S.pb)} to hit, ${q.dice.join('d')}${k ? sign(k) : ''}${more}. ${quiet}.`)); guns.append(li); };
+  for (const n of kit.guns) arm(n, GUNS[n], `, ${GUNS[n].near} yards, ${m.rounds[n]} of ${GUNS[n].mag} rounds`, GUNS[n].quiet ? 'Quiet' : 'Loud'); const b = m.blade(); arm(b.n, b, m.knives ? `, ${m.knives} to throw` : '', 'Silent');
+  if (S.kit) for (const n of [kit.armor, kit.shield ? 'Riot shield' : '', ...Object.keys(kit.gear)].filter(Boolean)) { const li = el('li'); li.append(el('b', '', n), el('span', '', ITEMS[n].d)); guns.append(li); }
   const feats = el('ul', 'gear'); for (const [l, n, d] of R.features) { const li = el('li'); li.append(el('b', '', n), el('span', '', d)); feats.append(li); } for (const [n, d] of [['Perfect Shot', '2 Spycraft Points. Automatic hit. Used from the menu when you click a guard in a fight.'], ['Adrenaline Burst', '1 Spycraft Point. Heal 1d8 + 1.']]) { const li = el('li'); li.append(el('b', '', n), el('span', '', d)); feats.append(li); }
-  const carry = rows(['Lockpicks', Math.max(0, m.picks + 1)], ['Spare magazines', m.spare], ['First aid uses', m.aid], ['Things to throw', m.coins], ['The red folder', m.folder ? 'Yes' : 'Not yet'], ['The bug', m.bug ? 'Planted' : 'In your pocket'], ['Guard’s radio', m.radio ? 'Yes' : 'No']);
-  const left = el('div'), right = el('div'); left.append(part('Skills', skills), part('Carrying', carry)); right.append(part('Weapons', guns), part('Features', feats)); const cols = el('div', 'cols'); cols.append(left, right); box.replaceChildren(head, stats, top, el('p', 'conds', now.length ? `Conditions: ${now.join('. ')}.` : 'No conditions.'), cols);
+  const carry = rows(['Lockpicks', Math.max(0, m.picks + 1)], ['Spare magazines', m.spare], ['First aid uses', m.aid], ['Things to throw', m.coins], ...(m.pocket?.length ? [['Pocketed', m.pocket.join(', ')]] : []), ['The red folder', m.folder ? 'Yes' : 'Not yet'], ['The bug', m.bug ? 'Planted' : 'In your pocket'], ['Guard’s radio', m.radio ? 'Yes' : 'No']);
+  const left = el('div'), right = el('div'); left.append(part('Skills', skills), part('Carrying', carry)); right.append(part(S.kit ? 'Kit' : 'Weapons', guns), part('Features', feats)); const cols = el('div', 'cols'); cols.append(left, right); box.replaceChildren(head, stats, top, el('p', 'conds', now.length ? `Conditions: ${now.join('. ')}.` : 'No conditions.'), cols);
 }

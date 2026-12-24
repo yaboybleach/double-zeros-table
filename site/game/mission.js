@@ -1,5 +1,6 @@
 // The mission: guards, the camera, Stealth rolls, the alarm and the job itself. No drawing in here.
 // Being seen: the game stops when you enter a watcher's view. You roll Stealth once or attack, and the roll stands until his line of sight breaks.
+import { LOOT } from './kit.js';
 import { sees, light } from '../vision.js';
 import { furnish } from './things.js';
 import { CAST, SHIFT } from './cast.js';
@@ -39,8 +40,12 @@ export function brief(g, rand = Math.random, night = null) { // night: see night
   // ---- what each watcher can see
   const aim = w => {
     w.cells = new Set(); w.drawn = w.ang; w.stamp = g.changed + ':' + w.x + ',' + w.y + ',' + w.f; const r = w.reach, e = { x: w.x, y: w.y, f: w.f }, cx = w.x, cy = w.y;
-    for (let y = Math.max(0, cy - r); y <= Math.min(map.h - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) { const u = x - cx, v = y - cy, q = Math.hypot(u, v); if ((w.kind === 'camera' && q < 1) || q > r + 0.3 || (q > 0 && q > 1.5 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half) || (q <= 1.5 && q > 0 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half + (w.kind === 'camera' ? 0 : 0.5))) continue; if (q > 6 && w.kind !== 'camera' && light(g.eye(), x, y, w.f) < 2) continue; if (sees(g.eye(), e, x, y, w.f)) w.cells.add(y * W + x); }
+    for (let y = Math.max(0, cy - r); y <= Math.min(map.h - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++) { const u = x - cx, v = y - cy, q = Math.hypot(u, v); if ((w.kind === 'camera' && q < 1) || q > r + 0.3 || (q > 0 && q > 1.5 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half) || (q <= 1.5 && q > 0 && Math.abs(wrap(Math.atan2(v, u) - w.ang)) > w.half + (w.kind === 'camera' ? 0 : 0.5))) continue; if (q > 6 && w.kind !== 'camera' && light(g.eye(), x, y, w.f) < 2) continue; if (sees(g.eye(), e, x, y, w.f) && !(m.smoke.length && m.smoky(w.x, w.y, x, y, w.f))) w.cells.add(y * W + x); }
   };
+  // Smoke: nobody sees into, out of or through a cloud. It thins out after three rounds.
+  m.smoke = []; m.sensors = []; m.flown = []; m.hush = 0;
+  m.smoky = (ax, ay, bx, by, f) => m.smoke.some(s => { if (s.f !== f) return false; const u = bx - ax, v = by - ay, t = Math.max(0, Math.min(1, ((s.x - ax) * u + (s.y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(ax + u * t - s.x, ay + v * t - s.y) <= 3; });
+  m.wane = dt => { if (m.smoke.length) { const n = m.smoke.length; m.smoke.forEach(s => { s.t -= dt; }); m.smoke = m.smoke.filter(s => s.t > 0); if (m.smoke.length < n) { g.changed++; if (!m.smoke.length) say('The smoke clears.'); } } if (m.hush > 0 && (m.hush -= dt) <= 0) { m.hush = 0; say('The jammer’s battery gives out. Their radios are back.'); } for (const w of m.watch) if (w.deaf > 0) w.deaf -= dt; };
   const inView = w => !w.away && w.f === g.f && !w.grip && !(g.hid && !g.hid.seen) && !m.off?.[w.kind] && !w.out && !(w.fooled > 0) && w.cells.has(g.y * W + g.x);
   const post = (w, go) => { w.mode = go; w.path = w.path.slice(0, +w.moving); w.wait = 0; };
   // Where a guard looks once he's suspicious: the spot itself, then good hiding places close by.
@@ -48,10 +53,10 @@ export function brief(g, rand = Math.random, night = null) { // night: see night
   const check = (w, x, y, f, n = 1) => { if (w.out || w.away) return; w.goal = { x, y, f }; w.next = nooks(x, y, f, n); post(w, 'check'); w.stay = 0; w.hold = 0.9; };
   const cap = w => w.n[0].toUpperCase() + w.n.slice(1);
   // A noise brings every guard who can hear it, unless he's already after you. Floors muffle it.
-  m.noise = (x, y, f, r, why) => { let any = false; for (const w of m.watch) { if (w.kind !== 'guard' || w.out || w.mode === 'hunt' || Math.hypot(w.px - x, w.py - y) + g.deep(w.f, f) * 7 > r) continue; any = true; check(w, x, y, f); } if (any && why) say(why, 'bad'); return any; };
+  m.noise = (x, y, f, r, why) => { let any = false; for (const w of m.watch) { if (w.kind !== 'guard' || w.out || w.deaf > 0 || w.mode === 'hunt' || Math.hypot(w.px - x, w.py - y) + g.deep(w.f, f) * 7 > r) continue; any = true; check(w, x, y, f); } if (any && why) say(why, 'bad'); return any; };
   const spotted = w => { if (w.mode === 'hunt') return; post(w, 'hunt'); w.next = nooks(g.x, g.y, g.f, 3); w.goal = { x: g.x, y: g.y, f: g.f }; w.stay = 0; m.start(w, `You’re spotted by ${w.n}!`); };
   // One roll against each watcher, kept for as long as he has a clear line to you. The light doesn't matter here, only walls.
-  const line = w => !w.away && w.f === g.f && !w.grip && !g.hid && !!sees(g.eye(), { x: w.x, y: w.y, f: w.f, nv: true }, g.x, g.y, g.f);
+  const line = w => !w.away && w.f === g.f && !w.grip && !g.hid && !m.smoky(w.x, w.y, g.x, g.y, g.f) && !!sees(g.eye(), { x: w.x, y: w.y, f: w.f, nv: true }, g.x, g.y, g.f);
   function test(w) {
     const mine = roll('Stealth', AGENT.stealth, m.stealthEdge()), bonus = UP[m.alarm.alarm]; let theirs = 15 + bonus; w.seenFor = 0;
     if (w.kind !== 'camera') { const a = die(), b = w.home(g.x, g.y, g.f) && !(w.there && w.beat[w.at].do) && !(w.charm && w.charm.by !== (m.cur || 0)) ? a : die(); theirs = Math.min(a, b) + bonus; } // paid by the hour: he's worse at noticing things off his post, or in the middle of a hand of cards
@@ -144,7 +149,7 @@ export function brief(g, rand = Math.random, night = null) { // night: see night
   // What the station needs to know: who came back, and what they managed.
   const beyond = () => { const [ax, ay, bx, by] = map.grounds; return g.f === 0 && (g.y >= by || g.y < ay || g.x < ax || g.x >= bx); };
   m.captive = () => (m.agents || []).findIndex(a => a.sheet.captive); m.freed = () => { const i = m.captive(); return i < 0 || !(i === m.cur ? m.tied : m.agents[i].m.tied); }; m.prisoner = () => m.agents[m.captive()]?.sheet.name.replace(/^The /, 'the ') || 'them';
-  m.report = result => { const out = result === 'Clean' || result === 'Dirty', fates = []; let been = false; m.all(() => { been ||= !!m.been; fates.push({ id: AGENT.id ?? null, name: AGENT.name, fate: m.tied ? 'held' : m.dead || (m.fatal && m.down) ? 'dead' : !m.going || beyond() || ((out || result === 'Called off') && !m.down) ? 'home' : 'captured' }); }); return { goal: m.goal, result, went: !!m.going, been, safe: m.safe === 'open', freed: m.goal === 'rescue' && m.freed(), out, clues: [...m.story.clues], fates }; };
+  m.report = result => { const out = result === 'Clean' || result === 'Dirty', fates = []; let been = false; m.all(() => { been ||= !!m.been; fates.push({ id: AGENT.id ?? null, name: AGENT.name, loot: (m.pocket || []).map(n => [n, LOOT[n][0]]), fate: m.tied ? 'held' : m.dead || (m.fatal && m.down) ? 'dead' : !m.going || beyond() || ((out || result === 'Called off') && !m.down) ? 'home' : 'captured' }); }); return { goal: m.goal, result, went: !!m.going, been, safe: m.safe === 'open', freed: m.goal === 'rescue' && m.freed(), out, clues: [...m.story.clues], fates }; };
   m.giveUp = () => (m.going ? end('Failed', 'You gave up with the job half done.') : end('Called off', 'Nobody set foot on the grass. Harker pretends she didn’t notice.'));
   function end(result, why) { m.over = { result, why, report: m.report(result), clues: m.clueList(), extra: m.goal !== 'rescue' && (result === 'Clean' || result === 'Dirty') ? `Optional, everyone left on their feet: ${m.watch.some(w => w.out) ? 'missed' : 'done'}.` : '', time: LIMIT - m.time, slips: m.slips, plan: m.plan.locked ? (m.plan.bonus ? 'The plan held.' : `The plan broke: ${m.plan.why}.`) : '', alarm: ALARMS[m.alarm.alarm] }; g.next = null; g.path = g.path.slice(0, +g.moving); g.then = null; g.job = null; m.news++; }
   // Off the grounds with the job done. You can slip away from quiet rounds, but not from a fight.
@@ -168,7 +173,7 @@ export function brief(g, rand = Math.random, night = null) { // night: see night
   m.sound = dt => { for (const q of m.sounds) { q.wait -= dt; if (q.wait > 0) continue; if (!q.on) { q.on = true; say(q.start); } q.beat = (q.beat || 0) - dt; q.left -= dt; if (q.beat <= 0 && q.left > 0) { q.beat = 3; m.noise(q.x, q.y, q.f, q.r); } } m.sounds = m.sounds.filter(q => q.left > 0); };
   m.tick = dt => { // the whole world, in real time or in rounds
     if (m.over || (!m.fight && m.asking())) return; // someone has a choice to make
-    if (!m.fight) m.sound(dt); m.each(() => { if (g.steps || g.job) m.going = true; }); if (m.going && !m.fight) m.time -= dt; if (m.time <= 0) { m.time = 0; return end('Failed', 'The ten minutes are up.'); }
+    if (!m.fight) m.sound(dt); m.each(() => { if (g.steps || g.job) m.going = true; }); if (!m.fight) m.wane(dt); if (m.going && !m.fight) m.time -= dt; if (m.time <= 0) { m.time = 0; return end('Failed', 'The ten minutes are up.'); }
     m.each(() => { if (m.over || m.ask || !g.job) return; if (g.job.t > 0 && g.hid) g.hid = null; if (g.moving || g.path.length) { g.job = null; return; } g.job.t += dt; if (g.job.t >= g.job.total) { const { done } = g.job; g.job = null; done?.(); } });
     if (m.over) return; m.homeTick(dt); if (m.over) return; if (m.fight) { m.fightTick(dt); if (m.fight?.quiet && !m.over && !m.asking()) leave(); return; }
     m.each(() => { if (!m.over && !m.fight) m.between(dt); }); m.seep(dt); m.all(() => { if (!m.down || m.dead || m.over || m.fight) return; m.drip += dt; if (m.drip >= 6) { m.drip = 0; m.fade(); } }); if (m.over || m.fight) return;

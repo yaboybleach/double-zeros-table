@@ -3,7 +3,9 @@
 import { AGENT } from './mission.js';
 import { KINDS } from './objects.js';
 import { SAFES, CODES } from './night.js';
+import { LOOT } from './kit.js';
 
+const HOSTS = new Set(Object.values(LOOT).flatMap(q => q[1]));
 export function furnish(g, m) {
   const { map } = g, floors = map.floors, by = (k, id) => floors[k].walls.find(w => w.id === id);
   const lines = floors.map(f => f.walls.filter(w => ['wall', 'window', 'door'].includes(w.t)).map(w => w.p)), side = (a, b, c, d, x, y) => (c - a) * (y - b) - (d - b) * (x - a);
@@ -68,6 +70,9 @@ export function furnish(g, m) {
     }
   }
 
+  // Small things worth money. Some nights a drawer has them, some nights it doesn't. Whatever is in your pocket is lost if you're caught.
+  if (N) for (const t of m.things) if (HOSTS.has(t.id)) { const does = t.does; t.does = q => { const l = does(q).filter(Boolean); if (!searched.has(t.id + 'loot')) l.push(opt('Look for valuables', '4 seconds, and Brandt pays cash', t.spots, () => work('Looking for valuables', 4, () => { searched.add(t.id + 'loot'); const n = N.loot[t.id]; if (!n) return say('Nothing worth pocketing.'); m.pocket = [...m.pocket, n]; say(`${n}. Into your pocket: worth $${LOOT[n][0]}, if you get out with it.`, 'good'); }))); return l; }; }
+
   // ---- windows, on both floors
   m.windows = {}; const twin = w => floors[1].walls.find(q => q.t === 'window' && q.p.join() === w.p.join());
   const shut = (w, f) => (m.windows[w.id] || 'shut') === 'shut';
@@ -93,7 +98,7 @@ export function furnish(g, m) {
   g.wedged = {};
   function doorMenu(d) {
     const cells = []; for (let i = 0; i < (d.flat ? d.c - d.a : d.d - d.b); i++) cells.push(...(d.flat ? [[d.a + i, d.b - 1], [d.a + i, d.b]] : [[d.a - 1, d.b + i], [d.a, d.b + i]])); const locked = d === m.sideDoor && m.side === 'locked' && g.x >= d.a, list = [], outer = cells.filter(q => q[0] >= d.a);
-    if (locked) { list.push(opt('Pick the lock', `Lockpicks +${AGENT.picks}, quiet`, outer, m.pickSide)); list.push(opt('Force it', `Breaching +${AGENT.force}, costs a slip`, outer, () => work('Putting a shoulder to it', 1, () => { const r = roll('Breaching', AGENT.force); slip(); m.noise(g.x, g.y, 0, 12); if (r.total >= 15) { say(`${r.text}. The lock tears out of the frame.`, 'good'); m.unlock(); } else say(`${r.text}. It holds, and it was loud.`, 'bad'); }))); }
+    if (locked) { list.push(opt('Pick the lock', `Lockpicks +${AGENT.picks}, quiet`, outer, m.pickSide)); list.push(opt('Force it', `Breaching +${AGENT.force}, costs a slip`, outer, () => work('Putting a shoulder to it', 1, () => { const r = roll('Breaching', AGENT.force); slip(); m.noise(g.x, g.y, 0, 'Door ram' in m.gear ? 25 : 12); if (r.total >= 15) { say(`${r.text}. The lock tears out of the frame.`, 'good'); m.unlock(); } else say(`${r.text}. It holds, and it was loud.`, 'bad'); }))); }
     if (locked && AGENT.cls === 'Bruiser' && m.uses.stunt > 0) list.push(opt('Feat of Strength', 'tear it off, no roll, but loud', outer, () => work('Tearing it off', 1, () => { m.uses.stunt--; say('The door comes away in your hands.', 'good'); m.unlock(); m.noise(g.x, g.y, 0, 12, 'Someone heard that.'); })));
     if (!locked) list.push({ n: g.open[d.id] ? 'Close it' : 'Open it', how: '', go: () => g.useDoor(d) || say('You can’t get to that from here.') });
     if (!g.open[d.id]) { list.push(opt('Listen', 'is anyone on the other side?', locked ? outer : cells, () => work('Listening', 1.5, () => { const near = m.watch.filter(w => w.kind === 'guard' && w.f === d.f && Math.hypot(w.px - g.x, w.py - g.y) < 9); say(near.length ? `Footsteps, ${near.some(w => Math.hypot(w.px - g.x, w.py - g.y) < 4.5) ? 'very close' : 'some way off'}.` : 'Nothing but the rain.', near.length ? 'bad' : 'good'); })));

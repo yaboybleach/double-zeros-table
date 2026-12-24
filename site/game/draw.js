@@ -14,6 +14,7 @@ const LOOKS = { Recruit: { coat: [106, 111, 120], coatD: [75, 80, 88], coatL: [1
   Handler: { ...OUTFITS[2], hair: [107, 58, 38], hairL: [154, 90, 58], skin: [197, 138, 102], skinD: [148, 96, 70], shirt: [232, 224, 208], tie: [232, 224, 208] }, Bruiser: { coat: [76, 58, 44], coatD: [53, 40, 31], coatL: [107, 83, 62], shirt: [143, 138, 128], tie: [143, 138, 128], hair: [31, 26, 28], hairL: [55, 48, 47], skin: [138, 90, 64], skinD: [99, 61, 43] }, Sharpshooter: { coat: [74, 90, 72], coatD: [53, 66, 51], coatL: [101, 119, 95], shirt: [43, 48, 41], tie: [43, 48, 41], hair: [185, 138, 72], hairL: [220, 180, 110], skin: [216, 166, 132], skinD: [168, 120, 96] } };
 const GUARD = { coat: [104, 96, 62], coatD: [72, 66, 42], coatL: [134, 124, 84], leg: [58, 52, 38], legD: [42, 38, 28], hair: [52, 60, 44], hairL: [86, 96, 68], shirt: [150, 140, 100], tie: [28, 26, 24] };
 const OWNER = { coat: [34, 34, 42], coatD: [22, 22, 30], coatL: [54, 54, 66], leg: [30, 30, 38], legD: [20, 20, 28], hair: [176, 176, 180], hairL: [214, 214, 216], shirt: [240, 238, 230], tie: [122, 34, 44] };
+const WEARS = { recruit: 'Recruit', standin: 'Recruit', bruiser: 'Bruiser', tech: 'Tech Operative', handler: 'Handler', sharpshooter: 'Sharpshooter', faceman: 'Faceman' };
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const px = (img, swap) => { // one copy of a sheet for each brightness step: cool in the dark, warm in the light
   const base = cv(img.width, img.height), b = base.getContext('2d', { willReadFrequently: true }); b.drawImage(img, 0, 0); const src = b.getImageData(0, 0, img.width, img.height), s = src.data;
@@ -30,7 +31,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
   const now = map.floors.map(() => new Float32Array(W * H)), lv = (f, x, y) => now[f][Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
   const dye = o => { const swap = new Map(); for (const k in art.keys) if (o[k]) { const c = art.keys[k]; swap.set(c[0] << 16 | c[1] << 8 | c[2], o[k]); } return px(art.agent, swap); };
   const guards = dye(GUARD), owner = dye(OWNER), maid = px(art.maid), folk = w => (w.kind !== 'civ' ? guards : w.who === 'maid' ? maid : owner), turned = new Map();
-  const dyed = OUTFITS.map(dye), others = () => team.agents.map((a, i) => ({ a, i, q: a.g, px: a.g.px, py: a.g.py })).filter(o => o.i !== team.cur && o.q.f === g.f && !(o.a.m.tied && !(g.team || g.see)[g.f][g.id(o.q.x, o.q.y)])), worn = {}, clothes = i => { const c = (team.squad || team.agents[i]?.sheet.owned) && team.agents[i]?.sheet.cls; return LOOKS[c] ? (worn[c] ||= dye(LOOKS[c])) : dyed[(outfit + i) % dyed.length]; }; let outfit = 0;
+  const dyed = OUTFITS.map(dye), others = () => team.agents.map((a, i) => ({ a, i, q: a.g, px: a.g.px, py: a.g.py })).filter(o => o.i !== team.cur && o.q.f === g.f && !(o.a.m.tied && !(g.team || g.see)[g.f][g.id(o.q.x, o.q.y)])), worn = {}, clothes = i => { const q = team.agents[i]?.sheet, c = q?.kit ? WEARS[q.face] || q.cls : team.squad && q?.cls; return LOOKS[c] ? (worn[c] ||= dye(LOOKS[c])) : dyed[(outfit + i) % dyed.length]; }; let outfit = 0;
   let agent, cam = null, hover = null, fade = 0, refuse = 0, bad = null;
   const api = { w: 0, h: 0 };
 
@@ -153,7 +154,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
     const end = g.goal(); if (end && g.path.length) diamond(end[0], end[1], ox, oy, '#e9c46a'); if (refuse > 0) { refuse -= dt; diamond(bad[0], bad[1], ox, oy, '#d6453d'); }
     if (hover?.at) diamond(hover.at[0], hover.at[1], ox, oy, 'rgba(240,232,205,.75)');
     if (m.fight && m.myTurn()) { const near = m.reachable(); if (near) { ctx.fillStyle = 'rgba(120,180,235,.2)'; for (const i of near.keys()) { const x = i % W, y = (i - x) / W, [a, b] = P(x, y), X = a + ox, Y = b + oy; for (let r = 1; r < 11; r++) { const q = r < 6 ? 2 * r - 1 : 2 * (11 - r) - 1; ctx.fillRect(X - q, Y + r, q * 2, 1); } } } }
-    for (const t of m.traps) if (t.f === g.f) diamond(t.x, t.y, ox, oy, '#b07ad0');
+    for (const t of m.traps) if (t.f === g.f) diamond(t.x, t.y, ox, oy, '#b07ad0'); for (const t of m.sensors) if (t.f === g.f) diamond(t.x, t.y, ox, oy, '#7fd0e0');
     const shown = m.watch.filter(w => !w.stowed && (w.kind === 'camera' ? w.f === g.f && (g.team || g.see)[w.f][g.id(w.x, w.y)] : visible(w) || w === m.load)); shown.forEach(w => cone(w, ox, oy));
     if (g.f && !g.inside(g.x, g.y)) { const [X, Y] = foot(g, ox, oy); ctx.fillStyle = '#8f7c5e'; ctx.fillRect(X - 9, Y + 1, 18, 2); ctx.fillStyle = '#3a3140'; ctx.fillRect(X - 9, Y + 3, 18, 1); } // the ledge
     const mates = others(); let rest = sets[g.f]; const r = 0.3, e = 1e-6, cast = [{ px: g.px, py: g.py, me: true }, ...mates.filter(o => !o.q.hid).map(o => ({ px: o.px, py: o.py, mate: o })), ...shown.filter(w => w.kind !== 'camera')].sort((a, b) => a.px + a.py - b.px - b.py);
@@ -166,6 +167,7 @@ export function painter(canvas, g, m, art, team) { // team: everyone in the miss
     if (api.show) api.all().forEach(h => arrow(h, ox, oy, h.thing ? '#e9c46a' : h.win ? '#8fd0ea' : h.door ? '#e0a06a' : '#fff2c4'));
     else if (!m.bug && m.goal !== 'rescue' && m.safeSeen()) { const t = m.things.find(t => t.safe); if (g.f === t.f && t.spots.some(q => g.known[t.f][g.id(...q)])) arrow({ thing: t }, ox, oy, '#e9c46a'); }
     if (hover && !hover.at) arrow(hover, ox, oy, '#ffffff');
+    for (const s of m.smoke) if (s.f === g.f) { const [a, b] = P(s.x + 0.5, s.y + 0.5), X = Math.round(a + ox), Y = Math.round(b + oy) - 10, now_ = quick ? 0 : performance.now() / 900; for (let i = 0; i < 26; i++) { const u = Math.round(X + Math.cos(i * 2.4) * (12 + i * 1.5) + Math.sin(now_ + i) * 2), v = Math.round(Y + Math.sin(i * 2.4) * (6 + i * 0.75) - (i % 5) * 4), r = 9 + i % 4 * 2; ctx.fillStyle = i % 3 ? 'rgba(150,156,168,.42)' : 'rgba(196,200,208,.4)'; for (let y = -r; y <= r; y += 1) { const w = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(u - w, v + y, w * 2, 1); } } }
     m.fx = m.fx.filter(q => (q.t -= dt) > 0); for (const q of m.fx) {
       if (q.k === 'ping') { // stays on screen: at the edge if the spot is out of view
         const same = q.f === g.f, [a, b] = P(q.x + 0.5, q.y + 0.5), X = Math.round(Math.max(26, Math.min(api.w - 26, a + ox))), Y = Math.round(Math.max(40, Math.min(api.h - 50, b + oy + (same ? 0 : g.below(g.f, q.f) ? -UP : UP)))), up = Math.round(Math.abs(Math.sin(q.t * 4)) * 4); if (same) diamond(q.x, q.y, ox, oy, '#7fd4ff');

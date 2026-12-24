@@ -24,6 +24,11 @@ test('ammo and fire modes', () => {
   const mg = make('Machine Gunner')[1].w[0]; assert.deepEqual([mg.max, mg.modes[0].cost, mg.modes[0].best], [40, 1, true]); assert.equal(make('Thug')[1].w[0].modes[0].cost, 0); assert.deepEqual(make('Rocket Gunner')[1].w[0].rounds.map(r => r.Round), ['Anti-tank', 'Fragmentation']);
 });
 test('a rogue agent carries what you give them, and a hand-typed enemy still works', () => {
-  const [f] = make('Rogue Agent'); f.state = { arms: ['MP5', 'M1014', 'M320', ''] }; const w = foeStats(R, f).w; assert.deepEqual(w.map(x => x.dice).slice(0, 2), ['1d6+3', '2d8']); assert.equal(w[0].modes[1].adv, -1); assert.equal(w[0].modes[1].dice[0][0], 2); assert.equal(w[2].rounds.length, 4);
+  const [f] = make('Rogue Agent'); f.state = { arms: ['MP5', 'M1014', 'M320', ''] }; const w = foeStats(R, f).w; assert.deepEqual(w.map(x => x.dice).slice(0, 2), ['2d4+3', '2d8']); assert.equal(w[0].modes[1].adv, -1); assert.equal(w[0].modes[1].dice[0][0], 3); assert.equal(w[2].rounds.length, 4);
   const s = foeStats(R, { block: null, hp: 5, ac: 10, atk: 0 }); assert.equal(s.w.length, 0); assert.equal(s.tier, 'Professional');
+});
+test('semi-auto pistols and SMGs roll 2d4 on sheets and stat blocks alike', async () => {
+  const { readFileSync } = await import('node:fs'), get = f => JSON.parse(readFileSync(new URL('../site/' + f, import.meta.url))), rules = get('rules.json'), foes = get('foes.json');
+  for (const [n, w] of Object.entries(rules.weapon)) if (/pistol|SMG/.test(w.Class)) assert.equal(w.Damage, n === 'Suppressed pistol' ? '1d6' : '2d4', n);
+  let seen = 0; for (const [n, f] of Object.entries(foes)) { for (const [name, dice] of f.w || []) if (name === 'Glock 17') { seen++; assert.match(dice, /^2d4/, n); } assert.ok(!/Glock 17 \(1d6/.test(f.gear || ''), n); } assert.equal(seen, 8);
 });

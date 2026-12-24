@@ -112,7 +112,7 @@
   "w": [
    [
     "Glock 17",
-    "1d6+2",
+    "2d4+2",
     "gun",
     {
      "r": "45/90",
@@ -123,7 +123,7 @@
    ]
   ],
   "about": "Rent-a-cops, paid by the hour and acting like it. Pay one to watch the door and he'll watch the door, and miss the man climbing in the window.",
-  "gear": "Glock 17 (1d6+2, 45/90, 9 attacks per mag), taser.",
+  "gear": "Glock 17 (2d4+2, 45/90, 9 attacks per mag), taser.",
   "traits": [
    {
     "n": "Paid by the Hour",
@@ -168,7 +168,7 @@
   "w": [
    [
     "Glock 17",
-    "1d6+1",
+    "2d4+1",
     "gun",
     {
      "r": "45/90",
@@ -179,7 +179,7 @@
    ]
   ],
   "about": "Protective details are everywhere in the world of espionage. Nearly every oligarch or billionaire has a hand-picked detail, usually former intelligence agents or special operators: the best of the best, at least in their price bracket.",
-  "gear": "Kevlar vest under a suit (torso hits from firearms can't be vital or bleed), Glock 17 (1d6+1, 45/90, 9 attacks per mag), radio.",
+  "gear": "Kevlar vest under a suit (torso hits from firearms can't be vital or bleed), Glock 17 (2d4+1, 45/90, 9 attacks per mag), radio.",
   "traits": [
    {
     "n": "The Principal",
@@ -287,7 +287,7 @@
    ],
    [
     "Glock 17",
-    "1d6+2",
+    "2d4+2",
     "gun",
     {
      "r": "45/90",
@@ -298,7 +298,7 @@
    ]
   ],
   "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
-  "gear": "Tactical vest, M4 (1d10+2, 100/600, 15 attacks per mag), Glock 17 (1d6+2, 45/90, 9 attacks per mag).",
+  "gear": "Tactical vest, M4 (1d10+2, 100/600, 15 attacks per mag), Glock 17 (2d4+2, 45/90, 9 attacks per mag).",
   "traits": [],
   "acts": [
    {
@@ -342,7 +342,7 @@
    ],
    [
     "Glock 17",
-    "1d6+1",
+    "2d4+1",
     "gun",
     {
      "r": "45/90",
@@ -353,7 +353,7 @@
    ]
   ],
   "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
-  "gear": "Tactical vest, M1014 shotgun (2d8+2, 30/60, 4 attacks per mag, Spread), Glock 17 (1d6+1, 45/90, 9 attacks per mag), flashbang pack.",
+  "gear": "Tactical vest, M1014 shotgun (2d8+2, 30/60, 4 attacks per mag, Spread), Glock 17 (2d4+1, 45/90, 9 attacks per mag), flashbang pack.",
   "traits": [],
   "acts": [
    {
@@ -400,7 +400,7 @@
    ],
    [
     "Glock 17",
-    "1d6+2",
+    "2d4+2",
     "gun",
     {
      "r": "45/90",
@@ -411,7 +411,7 @@
    ]
   ],
   "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
-  "gear": "Camouflage, M24 (2d10+2, 600/1400, 5 attacks per mag, Scoped), Glock 17 (1d6+2, 45/90, 9 attacks per mag).",
+  "gear": "Camouflage, M24 (2d10+2, 600/1400, 5 attacks per mag, Scoped), Glock 17 (2d4+2, 45/90, 9 attacks per mag).",
   "traits": [
    {
     "n": "Scope Glint",
@@ -462,7 +462,7 @@
    ],
    [
     "Glock 17",
-    "1d6+1",
+    "2d4+1",
     "gun",
     {
      "r": "45/90",
@@ -473,7 +473,7 @@
    ]
   ],
   "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
-  "gear": "Tactical vest, M249 SAW (1d10+2, 140/900, 40 attacks per belt), Glock 17 (1d6+1, 45/90, 9 attacks per mag).",
+  "gear": "Tactical vest, M249 SAW (1d10+2, 140/900, 40 attacks per belt), Glock 17 (2d4+1, 45/90, 9 attacks per mag).",
   "traits": [
    {
     "n": "Dug In",
@@ -577,7 +577,7 @@
    ],
    [
     "Glock 17",
-    "1d6+1",
+    "2d4+1",
     "gun",
     {
      "r": "45/90",
@@ -588,7 +588,7 @@
    ]
   ],
   "about": "The black-market version of a bodyguard: former special operators selling their skills in gray and black markets. Marek Spolka is a ready source. They all use the Tactical loadout and carry cheap radios that the team can hack.",
-  "gear": "Tactical vest, RPG-7 (6d6, 150/500, 3 rockets), Glock 17 (1d6+1, 45/90, 9 attacks per mag).",
+  "gear": "Tactical vest, RPG-7 (6d6, 150/500, 3 rockets), Glock 17 (2d4+1, 45/90, 9 attacks per mag).",
   "traits": [
    {
     "n": "Shouldered",
@@ -632,7 +632,7 @@
    ],
    [
     "Glock 17",
-    "1d6+2",
+    "2d4+2",
     "gun",
     {
      "r": "45/90",
@@ -643,7 +643,7 @@
    ]
   ],
   "about": "State-level shooters: spetsnaz, intelligence-agency direct action teams, the units sent when a government wants a problem gone. Where mercenaries are paid to fight, operators are trained to win. They move as a fireteam of 3 or 4, and they are the reason the team should never be in a fair fight.",
-  "gear": "Plate carrier (torso hits from firearms can't be vital or bleed), AKM (1d12+2, 120/800, 15 attacks per mag), Glock 17 (1d6+2, 45/90, 9 attacks per mag), flashbang pack, night-vision goggles, secure comms.",
+  "gear": "Plate carrier (torso hits from firearms can't be vital or bleed), AKM (1d12+2, 120/800, 15 attacks per mag), Glock 17 (2d4+2, 45/90, 9 attacks per mag), flashbang pack, night-vision goggles, secure comms.",
   "traits": [
    {
     "n": "Fireteam",

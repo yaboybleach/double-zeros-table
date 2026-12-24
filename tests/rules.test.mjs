@@ -28,7 +28,7 @@ test('old cover text is kept', () => { const d = clean({ covers: 'Elena, Canadia
 test('weapons add the right stat to hit and damage', () => {
   const w = (o, n) => { const x = derive(clean({ weapons: [n], cl: 3, ...o }, R), R).weapons[0]; return [x.stat, x.hit, x.dmg]; }, bruiser = { skillset: 'Bruiser', st: [15, 8, 8, 8, 8, 8] }, shooter = { skillset: 'Sharpshooter', st: [8, 14, 8, 8, 8, 8] };
   assert.deepEqual(w(bruiser, 'M1014'), ['STR', 5, '2d8+3']); assert.deepEqual(w(bruiser, 'AKM'), ['STR', 5, '1d12+3']); assert.deepEqual(w(bruiser, 'M24'), ['DEX', 1, '2d10−1']);
-  assert.deepEqual(w(shooter, 'AKM'), ['DEX', 5, '1d12+3']); assert.deepEqual(w(shooter, 'M1014'), ['STR', -1, '2d8−1']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'M1014'), ['DEX', 5, '2d8+3']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'MP5'), ['DEX', 5, '1d6+3']);
+  assert.deepEqual(w(shooter, 'AKM'), ['DEX', 5, '1d12+3']); assert.deepEqual(w(shooter, 'M1014'), ['STR', -1, '2d8−1']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'M1014'), ['DEX', 5, '2d8+3']); assert.deepEqual(w({ ...shooter, specs: ['Close Quarters'] }, 'MP5'), ['DEX', 5, '2d4+3']);
   assert.equal(w(bruiser, 'Throwing knives (3)')[2], '1d6+3 melee, 1d4+3 thrown'); assert.equal(w(bruiser, 'Brass knuckles')[2], '+1d4 to unarmed strikes'); assert.equal(w(bruiser, 'Garrote')[2], 'Grapple only');
   assert.equal(w({ skillset: 'Bruiser', st: [9, 10, 8, 8, 8, 8] }, 'M4')[2], '1d10');
 });
@@ -45,7 +45,7 @@ test('dice notation', () => { assert.deepEqual(parseDice(' 2d6 + 1d4 − 1'), { 
 test('every weapon can be rolled the ways its entry says', () => {
   const m = (n, o = {}) => { const d = clean({ skillset: 'Bruiser', st: [14, 10, 8, 8, 8, 8], weapons: [n], ...o }, R), x = derive(d, R); return modes(n === 'Unarmed strike' ? unarmed(d, x, R) : x.weapons[0], d); };
   for (const [n, w] of Object.entries(R.weapon)) if (n !== 'Garrote') { const l = m(n); assert.ok(l.length, n); assert.ok(l.every(q => Number.isFinite(q.mod) && (q.gun || q.cuts || q.blast || /Improvised/.test(w.Class))), n); }
-  assert.deepEqual(m('Garrote'), []); assert.deepEqual(m('MP5').map(q => [q.t, q.dice, q.mod]), [['Semi', [[1, 6]], 0], ['Burst', [[2, 6]], 0]]); assert.deepEqual(m('AA-12').map(q => [q.t, q.dice, !!q.best]), [['Semi', [[2, 8]], false], ['Full', [[2, 8]], true]]); assert.deepEqual(m('Throwing knives (3)').map(q => [q.t, q.dice[0][1], q.gun, q.cuts]), [['Melee', 6, false, true], ['Thrown', 4, false, true]]);
+  assert.deepEqual(m('Garrote'), []); assert.deepEqual(m('MP5').map(q => [q.t, q.dice, q.mod]), [['Semi', [[2, 4]], 0], ['Burst', [[3, 4]], 0]]); assert.deepEqual(m('AA-12').map(q => [q.t, q.dice, !!q.best]), [['Semi', [[2, 8]], false], ['Full', [[2, 8]], true]]); assert.deepEqual(m('Throwing knives (3)').map(q => [q.t, q.dice[0][1], q.gun, q.cuts]), [['Melee', 6, false, true], ['Thrown', 4, false, true]]);
   const s = derive(clean({ skillset: 'Bruiser', st: [14, 10, 8, 8, 8, 8] }, R), R).m[0]; assert.deepEqual(m('Unarmed strike').map(q => [q.dice, q.mod]), [[[], 1 + s]]); assert.deepEqual(m('Unarmed strike', { cl: 4, feats: ['Iron Fist'] })[0].dice, [[1, 6]]); assert.deepEqual(m('Brass knuckles')[0], { t: '', dice: [[1, 4]], mod: 1 + s, gun: false, cuts: false });
 });
 test('impact, vests and Mooks', () => {

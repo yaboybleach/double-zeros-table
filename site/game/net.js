@@ -4,6 +4,7 @@ import { MAX } from './party.js';
 import { squad } from './squad.js';
 import { tonight } from './night.js';
 
+const SHAPE = 2; // of a saved mission. An older one starts over: its agents and guns don't exist any more
 const EVERY = 170, BEAT = 1000, GONE = 7000, SAVE = 15000; // milliseconds between updates, heartbeats, giving up on someone, and saves
 // `net` carries messages: { send(msg), on: null, save(state), load() }. Without one, you're playing alone.
 // `nightly` shuffles the house: { goal, heat }. `intel` is what the station already knows about it.
@@ -13,7 +14,7 @@ export function session({ map, id, sheet, team = null, net, first, brief, ui, no
   const send = q => { if (net) { s.sent++; net.send(q); } }, say = q => JSON.parse(JSON.stringify(q)), events = () => (ev ||= { dice: [], log: [], fx: [] });
   const mine = q => q.id === id || q.with === id;
   const enter = seats => { s.w = world(map, seats.map(q => say(q.sheet)), rand, nightly ? tonight(s.run, nightly) : null); if (nightly && intel) s.w.m.recall(intel); s.seats = seats; s.me = Math.max(0, seats.findIndex(q => q.id === id)); s.w.p.me = s.me; s.w.p.use(s.me); if (s.squad) { s.squad.reset(); s.w.m.solo = s.w.p.squad = true; } logged = s.role === 'host' ? 0 : 1e9; wasFight = false; queue = []; ui.enter?.(s); };
-  const whole = () => ({ run: s.run, ep: s.ep, host: id, seats: s.seats, d: pack(s.w, true), log: s.w.m.log.map(l => ({ t: l.t, k: l.k, by: l.by, id: l.id })) });
+  const whole = () => ({ v: SHAPE, run: s.run, ep: s.ep, host: id, seats: s.seats, d: pack(s.w, true), log: s.w.m.log.map(l => ({ t: l.t, k: l.k, by: l.by, id: l.id })) });
   const full = () => { last = {}; const d = pack(s.w); for (const k in d) last[k] = JSON.stringify(d[k]); resend = false; lastSend = now(); if (ev) ev.log = []; logged = s.w.m.said || 0; send({ t: 'full', n, ...whole() }); };
   function host(state) { // start running the mission, fresh or from what's known of it
     s.role = 'host'; s.host = id; s.ep = (state?.ep || s.ep || 0) + 1;
@@ -69,7 +70,7 @@ export function session({ map, id, sheet, team = null, net, first, brief, ui, no
   // Called every frame, and from a timer while the tab is hidden
   s.step = (dt, paused) => {
     const t = now();
-    if (s.role === 'out') return; if (s.role === 'seek') { if (first || !net) { first = false; return host(null); } if (t - lastHi > 1000) { lastHi = t; send({ t: 'hi', id, sheet }); } if (t - began > 3500 && !queue.length && saved === undefined) { saved = null; const go = q => { if (s.role !== 'seek' || queue.length) return; const cells = Math.ceil(map.w * map.h / 6), fits = q?.d?.h?.known?.length === map.floors.length && q.d.h.known[0].length === cells; if (!fits && q?.ep) s.ep = q.ep; host(fits ? q : null); }, had = net.load?.(); if (had?.then) had.then(go, () => ui.shut?.('Couldn’t load the mission. Refresh the page to try again.')); else go(had); } return; }
+    if (s.role === 'out') return; if (s.role === 'seek') { if (first || !net) { first = false; return host(null); } if (t - lastHi > 1000) { lastHi = t; send({ t: 'hi', id, sheet }); } if (t - began > 3500 && !queue.length && saved === undefined) { saved = null; const go = q => { if (s.role !== 'seek' || queue.length) return; const cells = Math.ceil(map.w * map.h / 6), fits = q?.v === SHAPE && q.d?.h?.known?.length === map.floors.length && q.d.h.known[0].length === cells; if (!fits && q?.ep) s.ep = q.ep; host(fits ? q : null); }, had = net.load?.(); if (had?.then) had.then(go, () => ui.shut?.('Couldn’t load the mission. Refresh the page to try again.')); else go(had); } return; }
     if (s.role === 'watch') {
       drain(document_hidden()); if (!s.w) return; if (t - lastPing > 2000) { lastPing = t; send({ t: 'ping', id }); } if (!ui.busy?.()) glide(s.w, dt); const quiet = t - lastHost;
       if ((hostHi && t - hostHi > 1500 && quiet > 1500 && ranks() === 0) || (quiet > GONE && quiet > GONE + 1500 * Math.max(0, ranks()))) { const { m, p } = s.w; hostHi = 0; m.all(() => {}); drain(true); const d = pack(s.w, true); d.h = { ...d.h, ...(s.know ? { going: true, odd: s.know.odd, watch: d.h.watch.map((w, i) => ({ ...s.know.watch[i], fooled: w.fooled })) } : {}) }; d.h.sounds = []; host({ run: s.run, ep: s.ep, seats: s.seats, d, log: m.log }); m.say('The host dropped out, so another player’s browser has taken over.'); p.use(s.me); } if (s.role === 'watch' && hostHi && quiet < 1000) hostHi = 0; return;

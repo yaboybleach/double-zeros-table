@@ -41,9 +41,10 @@ The online table for the Double Zeros espionage RPG. Players log in with Discord
 - `vision.js`, `alarm.js` and `rules.js` are the table's own files, shared.
 - One player's browser (the host) runs the mission. `sync.js` packs up what changed and `net.js` sends it about six times a second over a private Realtime channel. If the host disappears, the next player's browser takes over.
 - Because a player's browser is the referee, a player could cheat with developer tools. That's a choice: it's for friends.
-- `plan.js` is Briefing and Planning: truthful questions, the plan and its +2, Requisition and contingencies, with budgets from `alarm.js`. `planroom.js` is Harker's conversation and the folder on her desk. What she says is in `LINES`, in `plan.js`.
+- `plan.js` is Briefing and Planning: truthful questions, the plan and its +2, and contingencies, with budgets from `alarm.js`. `planroom.js` is Harker's conversation and the folder on her desk. What she says is in `LINES`, in `plan.js`.
 - `starters.json` holds six ready-made agents, one for each skillset.
-- `agents.js` turns a saved sheet into game numbers. A teammate's browser gets those numbers (abilities, skills, HP, AC), but not the rest of the sheet. The game never writes to a sheet.
+- `station.js` is everything between missions: medals, cash, training, unlocks, loadouts, captures and the debrief. `base.js` draws it. It's saved in the player's own browser (`dz-station`), not in the database. Agents belong to the station, never to a tabletop sheet.
+- `kit.js` lists every weapon, armor and gadget with the handbook's numbers, except that semi-auto pistols and SMGs roll 2d4 in the game. `night.js` shuffles the house from a seed, so every browser in a mission builds the same night.
 - `game_missions` and `game_players` hold the codes, who joined and the last save. Missions untouched for 7 days are deleted when anyone starts a new one.
 - For the Discord login to come straight back to the game, `https://<site>/game/` has to be in Supabase's list of redirect URLs.
 

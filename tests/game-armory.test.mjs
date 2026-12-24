@@ -55,3 +55,14 @@ test('semi-auto pistols and SMGs roll 2d4, a single round rolls 1d6, and guardsâ
   for (const [n, q] of Object.entries(ITEMS)) if (q.mag && ['Pistol', 'SMG'].includes(q.c)) { assert.deepEqual(q.dice, n === 'Suppressed pistol' ? [1, 6] : [2, 4], n); assert.equal(q.r[0][1], q.dice.join('d'), n); }
   assert.match(readFileSync(new URL('../site/game/fight.js', import.meta.url), 'utf8'), /foe: w, label: 'Glock 17'[^}]*dice: GUNS\['Glock 17'\]\.dice/);
 });
+test('cards say what the rules do: openly carried kit, and what never runs out', () => {
+  for (const [n, q] of Object.entries(ITEMS)) { assert.equal(q.r.some(r => r[0] === 'Talking'), !!q.overt, n); if (q.uses === 0) assert.equal(q.r[0][1], 'Unlimited', n); }
+});
+test('a prisoner has nothing left in their pockets', () => {
+  const src = readFileSync(new URL('../site/game/base.js', import.meta.url), 'utf8'); assert.match(src, /c\.sheet\.captive = true; c\.sheet\.kit = \{ guns: \[\]/); const a = T.sheetOf(T.fresh(), 'a'), c = { ...a, id: 'b', captive: true, kit: { guns: [], melee: '', armor: '', shield: false, gear: {} } }, { m, p } = world(map, [a, c], () => 0.5, tonight('q', { goal: 'rescue', heat: 1 })); p.run(1, () => { assert.equal(m.gunNow().n, 'No gun'); assert.deepEqual(m.gear, {}); assert.equal(m.armor(), 10); m.swap(); m.reload(); assert.ok(m.abilities()); });
+});
+test('a mission saved before the armory starts over instead of loading agents that no longer exist', async () => {
+  const { session } = await import('../site/game/net.js'), go = old => { let t = 0; const net = { on: null, send() {}, save() {}, load: () => old }, s = session({ map, id: 'me', sheet: T.sheetOf(T.fresh(), 'a'), net, first: false, brief: true, ui: {}, now: () => t, rand: () => 0.5, nightly: { goal: 'folder', heat: 0 } }); for (; t < 5000; t += 100) s.step(0.1); return s; };
+  let kept = null; const a = go(null); assert.equal(a.role, 'host'); a.w.m.going = true; a.w.m.time = 400; { let t = 0; const net = { on: null, send() {}, save: q => { kept = q; }, load: () => null }, s = session({ map, id: 'me', sheet: T.sheetOf(T.fresh(), 'a'), net, first: true, brief: true, ui: {}, now: () => t, rand: () => 0.5, nightly: { goal: 'folder', heat: 0 } }); s.step(0.1); s.w.m.time = 400; t = 20000; s.step(0.1); s.bye(); }
+  kept = JSON.parse(JSON.stringify(kept)); assert.equal(go(kept).run, kept.run); const { v, ...old } = kept; assert.ok(v); assert.notEqual(go(old).run, kept.run); assert.equal(go(old).w.m.gun, 'Glock 17');
+});

@@ -16,7 +16,7 @@ async function wire(mission) {
 async function open() {
   const ready = await fetch(new URL('starters.json', import.meta.url)).then(r => r.json()), { data } = db ? await db.auth.getSession() : { data: {} }, user = data?.session?.user || null; let mem = null;
   const store = { load: () => { try { return JSON.parse(keep('dz-station')); } catch { return mem; } }, save: s => { mem = s; keep('dz-station', JSON.stringify(s)); } }, box = document.createElement('section'); document.body.append(box); wait.hidden = true;
-  // Everyone's agents are called r, i, b and so on at home, so in company they carry their owner's id as well
+  // Everyone's agents are called a, b, c and so on at home, so in company they carry their owner's id as well
   const enter = async (fn, args, first, { own, intel, leave }) => {
     try {
       const { data: rows, error } = await db.rpc(fn, args); if (error) return error.message + '.'; const [m] = rows; keep('dz-mission', m.code); online.code = m.code; let net; try { net = await wire(m); } catch (e) { console.error(e); return 'Couldn’t reach the other players. Check your connection and try again.'; }

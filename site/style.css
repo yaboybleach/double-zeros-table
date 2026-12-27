@@ -211,3 +211,4 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 
 /* Notes with tables and lists inside a manual card (Interrogation) */
 .det .tw,#card .tw{overflow-x:auto;margin:8px 0}.det table,#card table{border-collapse:collapse;font-size:14px;width:100%}.det th,.det td,#card th,#card td{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 30%,transparent);padding:4px 7px;text-align:left;vertical-align:top}.det p,.det ul{margin:6px 0}
+.paces{display:block;margin:6px 0 0}

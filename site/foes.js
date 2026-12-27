@@ -49,6 +49,7 @@ function body(f, live, tracker) {
   <div class="v4 num4"><div class="${live && !live.hp ? 'low' : ''}"><b>${live ? `${live.hp}<small> / ${live.max}</small>` : f.hp}</b><small>HP</small></div><div><b>${f.ac}</b><small>AC</small></div><div><b>${sign(f.atk)}</b><small>Attack</small></div>${rb('per', s.per, 'Perception')}</div>
   ${live && !tracker ? `<div class="row hit1"><input id="fh-${id}" type="number" inputmode="numeric" min="0" max="999" placeholder="Damage" aria-label="Damage to ${esc(live.name)}">${live.fight ? `<select id="fb-${id}" aria-label="Bleeding">${opts([[0, 'No bleeding'], [4, '1d4 bleed'], [6, '1d6 bleed']], 0)}</select>` : ''}${b('fbHurt', id, 'Take damage')}${live.hp < live.max ? b('fbHeal', id, 'Full HP', 'txt') : ''}</div>${bleed ? `<div class="row"><b class="bad">Bleeds ${bleed} a round</b>${b('fbStop', id, 'Stop it', 'txt')}</div>` : ''}` : ''}
   <div class="v6">${AB.map(a => rb(a, s.saves[a], a)).join('')}</div>
+  ${s.marksman ? '<p class="gr1"><b class="tag">Marksman</b> A 6 on impact with a firearm is a headshot: triple the dice.</p>' : '<p class="gr1"><small>Not a marksman: a 6 on impact with a firearm is only a vital hit, double the dice and a 1d6 bleed. Melee 6s are still decisive blows.</small></p>'}
   ${live ? `<div class="cnds1">${conds.map(c => `<div class="cnd"><p><b>${c}.</b> ${R.cond[c]}</p>${b('fbCond', `${id}|${c}`, 'Clear')}</div>`).join('')}<select id="fc-${id}" data-fb="cond|${id}" aria-label="Add a condition">${opts([['', 'Add a condition…'], ...Object.keys(R.cond).filter(c => !conds.includes(c) && !/^(Bleeding|Downed|Exhausted)$/.test(c)).map(c => [c, c])], '')}</select></div>` : ''}
   ${s.B?.gear || st.armor || s.v.includes('Lookout') ? `<p class="gr1"><b>Gear:</b> ${[s.B.gear.replace(/\.$/, ''), st.armor && `${st.armor} (variant)`, s.v.includes('Lookout') && 'radio'].filter(Boolean).join(', ')}.</p>` : ''}
   ${rogue && live ? training(st, id) : ''}
@@ -64,7 +65,7 @@ export function training(st, id, at = 'fb') {
 }
 export const page = f => body(f); // the block on its own, with nothing to press
 export const inTracker = id => { const q = foeOf(id); return q ? `<div class="blk">${body(q.f, q, true)}</div>` : ''; };
-const kind = (f, s, n) => [s.v.join(', '), f.block === n ? '' : f.block || 'No stat block', s.tier].filter(Boolean).join(' · ');
+const kind = (f, s, n) => [s.v.join(', '), f.block === n ? '' : f.block || 'No stat block', s.tier, s.marksman && 'Marksman'].filter(Boolean).join(' · ');
 
 /* Beside the map */
 export const shown = t => { const id = idOf(t); return !!id && (wide() ? U.off !== t.id : U.on === t.id); };
@@ -80,7 +81,7 @@ function one(t) {
 }
 function catalogue(M) {
   const n = U.pick, B = R.foe[n]; if (!B) { for (const k in tiers) tiers[k] = []; for (const [k, o] of Object.entries(R.foe)) tiers[o.tier].push([k, o]);
-    return `<div class="hd2"><div class="row"><b class="who2">${U.give ? 'Choose a stat block' : 'Enemies'}</b>${b('fbShut', 'list', 'Close', 'txt sp')}</div></div><div class="bd blk">${Object.entries(tiers).map(([t, l]) => `<h3>${t}</h3>${l.map(([k, o]) => b('fbPick', k, `<b>${k}</b><small>HP ${o.hp}, AC ${o.ac}, attack ${sign(o.atk)}, Perception ${o.per}</small>`, 'pk1')).join('')}`).join('')}</div>`; }
+    return `<div class="hd2"><div class="row"><b class="who2">${U.give ? 'Choose a stat block' : 'Enemies'}</b>${b('fbShut', 'list', 'Close', 'txt sp')}</div></div><div class="bd blk">${Object.entries(tiers).map(([t, l]) => `<h3>${t}</h3>${l.map(([k, o]) => b('fbPick', k, `<b>${k}</b><small>HP ${o.hp}, AC ${o.ac}, attack ${sign(o.atk)}, Perception ${o.per}${o.marksman ? ', Marksman' : ''}</small>`, 'pk1')).join('')}`).join('')}</div>`; }
   const f = buildFoe(R, n, { v: U.v, armor: U.armor }), s = foeStats(R, f), can = VARIANTS.filter(v => !(v === 'Bulky' && n === 'Bulky Thug')), give = U.give && M.tokens.find(t => t.id === U.give);
   return `<div class="hd2"><div class="row">${b('fbPick', '', '‹ All enemies', 'txt')}${b('fbShut', 'list', 'Close', 'txt sp')}</div><b class="who2">${esc(n)}</b><small>${esc(kind(f, s, n))}</small>
   ${M.place ? `<div class="plc"><b>Tap where ${esc(nextName(M.place.block))} goes</b>${b('mNo', 1, 'Done', 'go')}</div>` : `<small>Variants, up to two</small><div class="chips">${can.map(v => b('fbVar', v, v, U.v.includes(v) ? 'on' : '', `aria-pressed="${U.v.includes(v)}" ${U.v.length > 1 && !U.v.includes(v) ? 'disabled' : ''} title="${esc(R.fvar[v].t.replace(/<[^>]*>/g, ''))}"`)).join('')}</div>${U.v.includes('Armored') ? `<label class="lb1">Armor <select id="fa-armor" data-fb="armor|">${opts(Object.keys(R.armor).filter(a => a !== 'Riot shield').map(a => [a, a]), U.armor)}</select></label>` : ''}

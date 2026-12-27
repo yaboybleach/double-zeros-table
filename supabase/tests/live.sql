@@ -40,6 +40,11 @@ select roll(:'cid', jsonb_build_object('agent', :'wid', 'kind','attack','label',
 select pg_temp.ok('advantage keeps the higher, disadvantage the lower', (select (dice->>'sum')::int=greatest((dice#>>'{sets,0,0}')::int,(dice#>>'{sets,1,0}')::int) from rolls where id=:'r4') and (select (dice->>'sum')::int=least((dice#>>'{sets,0,0}')::int,(dice#>>'{sets,1,0}')::int) from rolls where id=:'r5'));
 select roll(:'cid', jsonb_build_object('agent', :'wid','kind','damage','label','d','dice','[[2,8]]'::jsonb,'mod',3,'typed',10,'impact',6,'gun',true)) as h, roll(:'cid', jsonb_build_object('agent', :'wid','kind','damage','label','d','dice','[[2,8]]'::jsonb,'mod',3,'typed',10,'impact',5,'gun',true)) as v, roll(:'cid', jsonb_build_object('agent', :'wid','kind','damage','label','d','dice','[[2,8]]'::jsonb,'mod',3,'typed',10,'impact',6)) as k, roll(:'cid', jsonb_build_object('agent', :'wid','kind','damage','label','d','dice','[[1,4]]'::jsonb,'mod',-9,'impact',1)) as l \gset
 select pg_temp.ok('headshot triples dice, vital doubles, melee 6 doesn''t, damage is at least 1', (select array_agg(total order by total)='{1,13,23,33}' from rolls where id in (:'h',:'v',:'k',:'l')));
+select roll(:'cid', jsonb_build_object('agent', :'wid','kind','damage','label','d','dice','[[2,8]]'::jsonb,'mod',3,'typed',10,'impact',6,'gun',true,'nohead',true)) as ph \gset
+select pg_temp.ok('only the spy master can mark a roll as not a marksman''s', (select total=33 and dice->'nohead' is null from rolls where id=:'ph'));
+select pg_temp.act(:'a'); select roll(:'cid', '{"kind":"damage","label":"d","dice":[[2,8]],"mod":3,"typed":10,"impact":6,"gun":true,"nohead":true}') as nh, roll(:'cid', '{"kind":"damage","label":"d","dice":[[2,8]],"mod":3,"typed":10,"impact":6,"gun":true}') as mh, roll(:'cid', '{"kind":"damage","label":"d","dice":[[2,8]],"mod":3,"typed":10,"impact":6,"nohead":true}') as nm \gset
+select pg_temp.ok('without the Marksman tag a firearm 6 doubles, with it it triples, and melee is unchanged', (select array_agg(total order by id = :'nh' desc, id = :'mh' desc)='{23,33,13}' and bool_and(coalesce((dice->>'nohead')::boolean, false) = (id = :'nh')) from rolls where id in (:'nh',:'mh',:'nm')));
+select pg_temp.act(:'b');
 select pg_temp.ok('what''s hidden about a roll is hidden', (select count(*)=0 from roll_secrets));
 
 -- private rolls

@@ -1,6 +1,7 @@
 {
  "Thug": {
   "tier": "Mook",
+  "marksman": false,
   "hp": 8,
   "ac": 11,
   "atk": 1,
@@ -48,6 +49,7 @@
  },
  "Bulky Thug": {
   "tier": "Mook",
+  "marksman": false,
   "hp": 20,
   "ac": 10,
   "atk": 1,
@@ -102,6 +104,7 @@
  },
  "Security Guard": {
   "tier": "Mook",
+  "marksman": false,
   "hp": 8,
   "ac": 12,
   "atk": 2,
@@ -158,6 +161,7 @@
  },
  "Bodyguard": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 18,
   "ac": 14,
   "atk": 3,
@@ -214,6 +218,7 @@
  },
  "Counter-spy": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 12,
   "ac": 14,
   "atk": 3,
@@ -266,6 +271,7 @@
  },
  "Assaulter": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 20,
   "ac": 14,
   "atk": 3,
@@ -321,6 +327,7 @@
  },
  "Breacher": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 22,
   "ac": 14,
   "atk": 2,
@@ -379,6 +386,7 @@
  },
  "Sniper": {
   "tier": "Professional",
+  "marksman": true,
   "hp": 16,
   "ac": 12,
   "atk": 3,
@@ -423,7 +431,7 @@
    },
    {
     "n": "No Deadeye",
-    "t": "Enemy snipers never get Deadeye-style features. A plain headshot already triples the dice, and one from an M24 can still down an agent."
+    "t": "Enemy snipers never get Deadeye-style features. As a Marksman, a plain headshot already triples the dice, and one from an M24 can still down an agent."
    }
   ],
   "acts": [
@@ -441,6 +449,7 @@
  },
  "Machine Gunner": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 22,
   "ac": 14,
   "atk": 3,
@@ -501,6 +510,7 @@
  },
  "Grenadier": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 18,
   "ac": 13,
   "atk": 2,
@@ -556,6 +566,7 @@
  },
  "Rocket Gunner": {
   "tier": "Professional",
+  "marksman": false,
   "hp": 18,
   "ac": 13,
   "atk": 2,
@@ -611,6 +622,7 @@
  },
  "Special Operator": {
   "tier": "Elite",
+  "marksman": true,
   "hp": 20,
   "ac": 15,
   "atk": 4,
@@ -682,6 +694,7 @@
  },
  "Rogue Agent": {
   "tier": "Named",
+  "marksman": true,
   "hp": 24,
   "ac": 15,
   "atk": 5,

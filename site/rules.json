@@ -1523,14 +1523,14 @@
    "Armor": "Riot gear",
    "Class": "Heavy",
    "AC": "15",
-   "Properties": "Overt. Disadvantage on Stealth. −5 yards speed",
+   "Properties": "Overt. Disadvantage on Stealth. −1 yard at every speed",
    "Cost": "4"
   },
   "Assault armor": {
    "Armor": "Assault armor",
    "Class": "Heavy",
    "AC": "17",
-   "Properties": "Overt. Disadvantage on Stealth. −5 yards speed. <i>Helmet:</i> the first headshot each mission becomes a vital hit instead",
+   "Properties": "Overt. Disadvantage on Stealth. −1 yard at every speed. <i>Helmet:</i> the first headshot each mission becomes a vital hit instead",
    "Cost": "6"
   },
   "Riot shield": {
@@ -1640,7 +1640,7 @@
   "Grapple / Takedown": "Seize or subdue someone. Contested, except for the Bruiser",
   "Interact": "Use an object: a door, a switch, a radio",
   "Help": "Give an ally advantage on their next roll",
-  "Dash / Escape": "Move again, or break free of a grapple",
+  "Dash / Escape": "Move again at your current speed, or break free of a grapple",
   "Disengage": "Move away without provoking attacks of opportunity",
   "Render Aid": "Put in a turn of work with a MedKit or first aid kit",
   "Spycraft maneuver": "Spend Spycraft Points (see below)"
@@ -1679,7 +1679,7 @@
   "Downed": "Unconscious, with temporary HP equal to your Armor Class. You die when they run out, or if an enemy executes you. <i>Ends:</i> You're stabilized with a MedKit.",
   "Unconscious": "You drop what you're holding and fall Prone. Can't move, act or react. You fail STR and DEX saves, and attacks against you have advantage. Any melee hit on you is an execution: it kills outright, unless the attacker says it's non-lethal. <i>Ends:</i> A knocked-out NPC wakes after 10 minutes, or 1 hour if tranquilized.",
   "Frightened": "Can't move closer to the source. Disadvantage on attacks while you can see it. <i>Ends:</i> The effect that caused it says so.",
-  "Prone": "You can only crawl, at half speed. Your melee attacks have disadvantage. Melee attacks against you have advantage, and attacks from more than 2 yards away have disadvantage. <i>Ends:</i> You spend half your speed to stand.",
+  "Prone": "You can only crawl: you move at Crawl speed. Your melee attacks have disadvantage. Melee attacks against you have advantage, and attacks from more than 2 yards away have disadvantage. <i>Ends:</i> You spend half your movement to stand.",
   "Grappled": "Speed 0. Disadvantage on attacks against anyone but the person holding you. You can't use rifles or heavy weapons. They can drag you at half speed. <i>Ends:</i> You use Dash / Escape and win Athletics or Acrobatics against their Athletics, or they let go, are stunned or go down. A Bruiser's grapple uses its own save.",
   "Restrained": "Cuffed, tied or strapped down. Speed 0, no use of your hands, and you fail DEX saves. Attacks against you have advantage. <i>Ends:</i> An ally frees you with an action, or you slip it with Acrobatics or Sleight of Hand: DC 10 for tape, 15 for rope or zip ties, 20 for handcuffs. A natural 1 alerts your captor.",
   "Blinded": "You can't see, and fail any check that needs sight. Your attacks have disadvantage, and attacks against you have advantage. <i>Ends:</i> The cause ends, or you leave the smoke or darkness.",

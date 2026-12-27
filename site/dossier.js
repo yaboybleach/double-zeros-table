@@ -21,7 +21,7 @@ function list(t) {
   return `<div class="row dhd"><h2>Enemy files</h2>${b('dsShut', 1, 'Close', 'txt')}</div>
   <input id="ds-q" type="search" value="${esc(D.q)}" placeholder="Search the files" aria-label="Search the enemy files" autocomplete="off">
   <div class="blk">${live.length && !q ? `<h3>In this fight</h3>${live.map(c => b('dsPick', 'c:' + c.id, `<b>${esc(c.name)}</b><small>HP ${c.foe.hp} / ${c.foe.max_hp}${c.hidden ? ' · hidden from players' : ''}${c.is_out ? ' · out' : ''}</small>`, 'pk1')).join('')}` : ''}
-  ${groups.map(([tier, l]) => `<h3>${tier}</h3>${l.map(([k, o]) => b('dsPick', k, `<b>${esc(k)}</b><small>HP ${o.hp}, AC ${o.ac}, attack ${sign(o.atk)}, Perception ${o.per}</small>`, 'pk1')).join('')}`).join('') || '<p>No file matches that.</p>'}</div>`;
+  ${groups.map(([tier, l]) => `<h3>${tier}</h3>${l.map(([k, o]) => b('dsPick', k, `<b>${esc(k)}</b><small>HP ${o.hp}, AC ${o.ac}, attack ${sign(o.atk)}, Perception ${o.per}${o.marksman ? ', Marksman' : ''}</small>`, 'pk1')).join('')}`).join('') || '<p>No file matches that.</p>'}</div>`;
 }
 
 function file(t) {
@@ -29,7 +29,7 @@ function file(t) {
   if (D.pick.startsWith('c:')) { id = D.pick.slice(2); const c = (t.order || []).find(c => c.id === id && c.foe); if (!c) { D.pick = ''; return list(t); } f = c.foe; name = c.name; }
   else { if (!R.foe[D.pick]) { D.pick = ''; return list(t); } f = buildFoe(R, D.pick, {}); name = D.pick; }
   const s = foeStats(R, f), blk = f.block || D.pick, no = String(Math.max(1, Object.keys(R.foe).indexOf(blk) + 1)).padStart(2, '0');
-  const kind = [s.v?.join(', '), blk !== name && blk, id && 'in this fight'].filter(Boolean).join(' · ');
+  const kind = [s.v?.join(', '), blk !== name && blk, s.marksman && 'Marksman', id && 'in this fight'].filter(Boolean).join(' · ');
   return `<div class="row dhd">${b('dsBack', 1, '‹ All files', 'txt')}${b('dsShut', 1, 'Close', 'txt')}</div>
   <article class="dfold"><div class="dlbl">FILE 99-07${no} / ${esc(blk.toUpperCase())}</div><div class="dsheet">
   <div class="dtop"><div><small class="dfile">IBSO · Personnel of interest</small><h2>${esc(name)}</h2>${kind ? `<small>${esc(kind)}</small>` : ''}</div><span class="dstamp">${esc(s.tier || '')}</span></div>

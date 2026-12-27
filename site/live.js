@@ -3,7 +3,7 @@
 import { swap, $, esc, b, opts, ask, db, toast, go, die, S, R, me, changed, once, confirmBox } from './app.js';
 import { LIVE_TABLE } from './config.js';
 import { sync, bars } from './map.js';
-import { AB, SKILL, derive, sign, hurt, parseDice, modes, modeText, unarmed, shoot, impact, endRounds, hasVest, foeStats, buildFoe } from './rules.js';
+import { AB, SKILL, derive, sign, hurt, parseDice, modes, modeText, unarmed, shoot, impact, endRounds, hasVest, foeStats, buildFoe, marksman, shaved, halved, SHAVE } from './rules.js';
 import * as MS from './mission.js';
 import * as FX from './files.js';
 import * as CX from './pursuit.js';
@@ -90,7 +90,7 @@ function dice(r) {
   const set = (q.d.length ? q.d.map(([n, f]) => `${n > 1 ? n : ''}d${f}`).join(' + ') + ': ' : '') + (q.mult > 1 && !q.typed && q.sets[q.keep].length > 1 && !many ? `(${got})` : got) + (q.mult > 1 ? ` × ${q.mult}` : '');
   return `${set}${m}${q.adv ? `, ${q.adv > 0 ? 'advantage' : 'disadvantage'}` : ''}${r.parts ? ` <i>(${esc(r.parts)})</i>` : ''}`;
 }
-const hitText = r => { const q = r.dice, t = impact(q, r.mod); return `Impact ${q.imp.length > 1 ? `${q.imp.join(' and ')}, kept ${q.hit}` : q.hit}${q.chosen ? ' (entered)' : ''}: ${t.name}${q.hit === 6 && !q.gun ? ', a knockout or a lethal blow' : ''}. ${q.crit ? 'Critical hit. ' : ''}`; };
+const hitText = r => { const q = r.dice, t = impact(q, r.mod); return `Impact ${q.imp.length > 1 ? `${q.imp.join(' and ')}, kept ${q.hit}` : q.hit}${q.chosen ? ' (entered)' : ''}: ${t.name}${q.nohead ? ' (not a marksman, so no headshot)' : ''}${q.hit === 6 && !q.gun ? ', a knockout or a lethal blow' : ''}. ${q.crit ? 'Critical hit. ' : ''}`; };
 function entry(r) {
   if (r.kind === 'event') return `<div class="ent ev${r.secret ? ' prv' : ''}">${r.who === 'Spy Master' ? '' : `<b>${esc(r.who)}</b> `}${esc(r.label)}</div>`;
   const s = L.t.secrets[r.id], own = agentHere() && r.character_id === S.id, me_ = mine(), dmg = r.kind === 'damage', atk = r.kind === 'attack'; let x = '';
@@ -105,7 +105,9 @@ function entry(r) {
     if (own && atk && r.ruling !== 'Miss' && r.dice.key && r.id === last('attack')) x += `<div class="row">${b('lvDmg', r.id, 'Roll damage and impact')}</div>`;
   }
   if (blastOf(r)) { x += blast(r); if (agentHere()) x += S.d.state.took.includes(r.id) ? '<div class="vs"><small>On your sheet</small></div>' : r.id === L.t.rolls.filter(blastOf).at(-1)?.id ? `<div class="row"><small>Caught in it?</small>${b('lvCaught', r.id + '|full', `Failed: take ${r.total}`)}${b('lvCaught', r.id + '|half', `Passed: take ${half(r.total)}`)}</div>` : ''; }
-  if (dmg && me_ && r.target_id === me_.id) x += S.d.state.took.includes(r.id) ? '<div class="vs"><small>On your sheet</small></div>' : `<div class="row">${b('lvTake', r.id, `Take ${impact(r.dice, r.mod, { vest: hasVest(S.d) }).dmg} damage`, 'go')}</div>`;
+  if (atk) x += shaveRow(r, me_);
+  const cs = dmg && r.target_id && order().find(c => c.id === r.target_id)?.character_id ? shaveFor(r) : null; if (cs) x += `<div class="vs"><small>${cs.ok ? `${SHAVE} passed: half damage${decisive(r) ? '. The decisive blow doesn\'t knock them out or down them: only 0 HP does' : ''}` : `${SHAVE} failed: full damage`}.</small></div>`;
+  if (dmg && me_ && r.target_id === me_.id) { const t = impact(r.dice, r.mod, { vest: hasVest(S.d) }); x += S.d.state.took.includes(r.id) ? '<div class="vs"><small>On your sheet</small></div>' : `<div class="row">${b('lvTake', r.id, cs?.ok ? `Take ${halved(t.dmg)} damage, halved by ${SHAVE}` : `Take ${t.dmg} damage`, 'go')}</div>`; }
   return `<div class="ent${r.secret ? ' prv' : ''}"><div class="hd"><div><b>${esc(r.who)}</b> ${esc(r.label)}${r.target ? ` <small>at ${esc(r.target)}</small>` : ''}${r.secret ? ' <small class="tag">Only you see this</small>' : ''}</div><b class="tot" aria-label="Total">${r.total}</b></div><small>${dice(r)}${dmg ? `. ${hitText(r)}` : ''}</small>${x}</div>`;
 }
 // A blast is one roll for everyone in it. Whoever was caught takes all of it or half.
@@ -115,6 +117,22 @@ function blast(r) {
   return '';
 }
 const last = k => L.t.rolls.filter(r => r.kind === k && r.character_id === S.id).at(-1)?.id;
+/* Close Shave: a CL5 reaction. The save's key names the attack it answers, so every browser reads it from the log. */
+const shaveOf = atk => L.t.rolls.find(q => q.kind === 'check' && q.dice?.key === 'shave|' + atk.id), decisive = r => r.dice.hit === 6 && !r.dice.gun;
+// The Close Shave that covers this damage roll: one made against the last attack on the same target, by the same attacker, with no damage rolled for it yet.
+function shaveFor(r) {
+  const l = L.t.rolls, i = l.indexOf(r), atk = l.slice(0, i).reverse().find(q => q.kind === 'attack' && q.target_id === r.target_id); if (!atk || (atk.dice.key && r.dice.key && atk.dice.key !== r.dice.key)) return null;
+  if (l.slice(l.indexOf(atk) + 1, i).some(q => q.kind === 'damage' && q.target_id === r.target_id)) return null; const sv = shaveOf(atk); return sv ? { ok: shaved(sv, atk), sv, atk } : null;
+}
+// Offered on an attack at your agent once the Spy Master tells you it hit, before any damage is rolled for it.
+function shaveRow(r, me_) {
+  const sv = shaveOf(r); if (sv) return `<div class="vs"><small>${SHAVE}: ${esc(sv.label.replace(/^Close Shave, /, ''))}, rolled ${sv.total}. ${shaved(sv, r) ? 'Passed: half damage from this hit' : 'Failed'}.</small></div>`;
+  if (!me_ || r.target_id !== me_.id || r.ruling !== 'Hit' || !agentHere()) return ''; const x = derive(S.d, R); if (!x.shave || !x.hp) return '';
+  const l = L.t.rolls; if (l.slice(l.indexOf(r) + 1).some(q => q.kind === 'damage' && q.target_id === r.target_id)) return '';
+  const f = L.t.fight, used = f && S.d.state.shave.f === f.id && S.d.state.shave.r === f.round; if (used) return `<div class="vs"><small>You've used your reaction this round, so no ${SHAVE}.</small></div>`;
+  const best = x.saves[2] > x.saves[1] ? 'CON' : 'DEX';
+  return `<div class="row"><small>${SHAVE}? A reaction: beat ${r.total} to take half.</small>${['DEX', 'CON'].map(a => b('lvShave', `${r.id}|${a}`, `${a} save ${sign(x.saves[AB.indexOf(a)])}`, a === best ? 'go' : '')).join('')}</div>`;
+}
 const effect = (r, id) => { const f = order().find(c => c.id === id)?.foe; if (!f) return ''; const t = impact(r.dice, r.mod, f); return `<small>${t.kill ? 'A headshot kills a Mook outright' : `${t.dmg} damage${t.bleed ? ` and a 1d${t.bleed} bleed` : ', no bleeding'}${t.name === 'stopped by the vest' ? '. The vest stops the vital hit' : ''}`}${r.dice.hit === 6 && !r.dice.gun ? '. On a decisive blow you can drop them instead' : ''}.</small>`; };
 function panel() {
   const t = L.t, n = t?.rolls.at(-1), calls = t ? t.calls.filter(c => !c.roll_id && c.character_id && (agentHere() && S.at === 'agent' ? c.character_id === S.id : !sm() && party(c.character_id)?.owner_id === viewer())) : [], c = mine(), own = agentHere(), hits = c ? t.rolls.filter(r => r.kind === 'damage' && r.target_id === c.id && !S.d.state.took.includes(r.id)).length : 0, news = calls.length ? `Roll called: ${calls[0].label}` : c && c.init == null ? 'Roll initiative' : L.notice && !P.open ? L.notice : sm() && EN.news(t) ? EN.news(t) : hits ? 'You\'re hit. Open to take the damage' : t ? CX.news(t) || FX.news(t) : '';
@@ -223,7 +241,7 @@ async function send() {
   if (D.kind === 'dice' || (dmg && m.other)) { p = parseDice(D.text); if (!p) return toast('Write the dice like 2d6+3'); if (D.kind === 'dice' && !D.blast && !D.fixed) r.label = D.text.trim(); } else if (dmg) p = m;
   if (p) { r.dice = dmg && D.crit ? p.dice.map(([n, f]) => [n * 2, f]) : p.dice; r.mod = p.mod + (D.extra || 0); r.parts = D.extra ? `extra ${sign(D.extra)}` : ''; } else { r.mod = total(); r.parts = [...D.parts, ...(D.extra ? [['extra', D.extra]] : [])].map(([n, v]) => `${n} ${sign(v)}`).join(', '); }
   if (D.gun && D.left < m.cost && m.adv && D.adv === m.adv) r.adv = 0;
-  if (dmg && m.blast) { r.kind = 'dice'; r.target = null; r.key = 'blast|' + m.blast; } else if (dmg) { r.adv = m.best ? 1 : 0; r.impact = /^\d$/.test(D.impact) ? +D.impact : D.impact; r.gun = !!m.gun; r.cuts = !!m.cuts; r.crit = D.crit; }
+  if (dmg && m.blast) { r.kind = 'dice'; r.target = null; r.key = 'blast|' + m.blast; } else if (dmg) { r.adv = m.best ? 1 : 0; r.impact = /^\d$/.test(D.impact) ? +D.impact : D.impact; r.gun = !!m.gun; r.cuts = !!m.cuts; r.crit = D.crit; if (D.npc && m.gun && !marksman(R, foeOf(D.npc)?.f)) r.nohead = true; }
   if (D.blast) r.key = 'blast|' + D.blast; if (m?.blast) r.label = `${m.t} blast`; else if (m?.t && !m.other) r.label = D.npc ? `${m.t} ${D.label}` : `${D.label}, ${m.t.toLowerCase()}`; if (D.say) r.label = D.say(r.label); if (D.typed !== '') r.typed = Math.round(+D.typed);
   const d = D; d.wait = true; show(); L.aim = { ...L.aim, [D.npc || 'me']: D.target }; if (D.npc && m) L.arm = { ...L.arm, [D.npc]: m.t };
   try { d.got = await act(async () => { const id = await rpc('roll', { cid: L.cid, r }); await d.after?.(id); return id; }); if (d.npc) (d.uses ? useUp(d.npc, d.uses) : m?.cost && (d.kind === 'attack' || m.blast) ? spend(d.npc, m.w, m.cost) : null)?.catch(e => toast(e.message)); if (d.gun && agentHere()) { const f = shoot(S.d, d.gun, R, m.t); if (f) { L.shot = { n: d.gun, mode: f.mode }; S.d.state.mode[d.gun] = m.t; changed(); d.note = (f.last ? `Last rounds. That's a normal attack, and the ${d.gun} is empty.` : `${derive(S.d, R).weapons.find(w => w.n === d.gun).left} rounds left.`); } } if (D === d) d.stage = 'done'; } finally { d.wait = false; if (D === d) show(); }
@@ -278,7 +296,10 @@ export const actions = {
   lvSend: x => upd('rolls', { secret: false }, x), lvDc: x => act(() => rpc('reveal_dc', { g: x })), lvDrop: x => act(async () => { for (const c of L.t.calls.filter(c => c.group_id === x && !c.roll_id)) await ask(db.from('calls').delete().eq('id', c.id)); }),
   lvDmg: x => open('d:' + L.t.rolls.find(r => r.id === x).dice.key),
   lvHit: x => { const r = L.t.rolls.find(r => r.id === x), id = $('#to-' + x).value, c = order().find(c => c.id === id); if (!c) return toast('Pick who takes it'); const t = impact(r.dice, r.mod, c.foe); kept.delete('to-' + x); return act(async () => { const n = await rpc('hit_foe', { foe: id, dmg: t.kill ? c.foe.hp : t.dmg, bleed_die: t.kill ? 0 : t.bleed, from_roll: x }); toast(t.kill ? `${c.name} is dead` : `${c.name} takes ${t.dmg}${n ? ` and bleeds ${n} a round` : ''}`); }); },
-  lvTake: async x => { const r = L.t.rolls.find(r => r.id === x), t = impact(r.dice, r.mod, { vest: hasVest(S.d) }), n = t.bleed ? die(t.bleed) : 0, round = L.t.fight?.round || 0; const ok = await once(d => { const s = d.state; if (s.took.includes(x)) return false; s.took = [...s.took, x].slice(-12); hurt(d, t.dmg, R); if (n && s.wounds.length < 12) s.wounds.push({ l: '', v: t.vital, b: n, r: round }); return true; }); if (ok) toast(`Took ${t.dmg}${n ? `. The wound bleeds ${n} a round` : ''}${t.name === 'stopped by the vest' ? '. Your vest stopped the vital hit' : ''}`); paint(); },
+  lvTake: async x => { const r = L.t.rolls.find(r => r.id === x), t = impact(r.dice, r.mod, { vest: hasVest(S.d) }), cs = shaveFor(r)?.ok; if (cs) t.dmg = halved(t.dmg); const n = t.bleed ? die(t.bleed) : 0, round = L.t.fight?.round || 0; const ok = await once(d => { const s = d.state; if (s.took.includes(x)) return false; s.took = [...s.took, x].slice(-12); hurt(d, t.dmg, R); if (n && s.wounds.length < 12) s.wounds.push({ l: '', v: t.vital, b: n, r: round }); return true; }); if (ok) toast(`Took ${t.dmg}${cs ? `, halved by ${SHAVE}` : ''}${n ? `. The wound bleeds ${n} a round` : ''}${t.name === 'stopped by the vest' ? '. Your vest stopped the vital hit' : ''}${cs && decisive(r) ? '. The decisive blow doesn\'t knock you out' : ''}`); paint(); },
+  lvShave: x => { const [id, a] = x.split('|'), r = L.t.rolls.find(q => q.id === id); if (!r || !agentHere()) return; const y = derive(S.d, R), i = AB.indexOf(a), s = S.d.state, f = L.t.fight;
+    rollFor({ who: { agent: S.id }, key: 'shave|' + id, label: `Close Shave, ${a} save against ${r.total}`, parts: [[a, y.m[i]], ...(y.saves[i] > y.m[i] ? [['proficiency', y.saves[i] - y.m[i]]] : []), ...(s.exh && s.exh < 4 ? [[`Exhausted level ${s.exh}`, -2 * s.exh]] : [])], conds: [...y.conds].filter(c => c !== 'Exhausted' && /dvantage|fail/.test(R.cond[c])),
+      after: () => once(d => { d.state.shave = { f: f?.id || '', r: f?.round || 0 }; return true; }) }); },
   lvBlast: x => { const r = L.t.rolls.find(r => r.id === x), hit = order().filter(c => c.foe).map(c => [c, $(`#bl-${x}-${c.id}`)?.value]).filter(q => q[1]); if (!hit.length) return toast('Pick who was caught'); return act(async () => { let first = x; for (const [c, w] of hit) { await rpc('hit_foe', { foe: c.id, dmg: w === 'full' ? r.total : half(r.total), bleed_die: w === 'full' && blastOf(r) === 'Fragmentation' ? 4 : 0, from_roll: first }); first = null; kept.delete(`bl-${x}-${c.id}`); } toast(`${hit.map(q => q[0].name).join(', ')} hit. Anyone who failed is Deafened and Prone`); }); },
   lvCaught: async x => { const [id, w] = x.split('|'), r = L.t.rolls.find(r => r.id === id), full = w === 'full', dmg = full ? r.total : half(r.total), n = full && blastOf(r) === 'Fragmentation' ? die(4) : 0, round = L.t.fight?.round || 0; const ok = await once(d => { const s = d.state; if (s.took.includes(id)) return false; s.took = [...s.took, id].slice(-12); hurt(d, dmg, R); if (full) s.conds = [...new Set([...s.conds, 'Deafened', 'Prone'])]; if (n && s.wounds.length < 12) s.wounds.push({ l: '', v: false, b: n, r: round }); return true; }); if (ok) toast(`Took ${dmg}${full ? `. You're Deafened and Prone${n ? `, and bleed ${n} a round` : ''}` : ''}`); paint(); },
   lvFight: () => act(async () => { const who = wait().filter(t => on('wt-' + t.id)).map(t => t.id); await rpc('start_combat', { cid: L.cid, agents: L.t.party.filter(p => on('in-' + p.id)).map(p => p.id) }); if (who.length) await rpc('join_fight', { cid: L.cid, who }); }), lvWait: () => act(() => { const v = val('late-e'); return rpc('join_fight', { cid: L.cid, who: v === 'all' ? wait().map(t => t.id) : [v] }); }), lvEnd: async () => { if (await confirmBox('End this fight? Enemies with a token stay on the map with the HP they have left. The rest are removed.', 'End the fight')) return act(() => rpc('end_combat', { cid: L.cid })); },

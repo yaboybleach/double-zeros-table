@@ -1,13 +1,16 @@
 import fs from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS, loadMag, useField, newMission } from '../site/rules.js';
+import { clean, derive, SKILLSETS, rollStats, rollHp, total, assign, hurt, heal, strike, recover, parseDice, modes, unarmed, impact, endRounds, hasVest, shoot, canSuppress, propOf, reload, COSTS, loadMag, useField, newMission, speeds, marksman, shaved, halved, SHAVE } from '../site/rules.js';
 const load = f => JSON.parse(fs.readFileSync(new URL('../site/' + f, import.meta.url))), R = { ...load('rules.json'), foe: load('foes.json') }, mk = o => { const d = clean(o, R); return [d, derive(d, R)]; };
 test('Wren, the prototype Infiltrator, comes out the same', () => {
   const [, x] = mk({ skillset: 'Infiltrator', cl: 3, st: [10, 15, 13, 10, 10, 14], bg: 'Stunt Performer', skills: ['Stealth', 'Deception', 'Sleight of Hand'], specs: ['Thief'], variant: 'Low Profile', armor: 'Armored suit lining', weapons: ['MP5', 'Throwing knives (3)'], gadgets: ['Smoke pellet pack'], special: ['Secure comms headset'], kit: 'Lockpicking kit' });
-  assert.deepEqual([x.st, x.max, x.ac, x.speed, x.sp, x.budget, x.spent, x.skill('Stealth'), x.skill('Perception'), x.saves[1], x.weapons[0].hit, x.points], [[10, 17, 13, 10, 10, 15], 17, 14, 20, 3, 6, 6, 7, 0, 5, 5, 0]);
+  assert.deepEqual([x.st, x.max, x.ac, x.speed, x.sp, x.budget, x.spent, x.skill('Stealth'), x.skill('Perception'), x.saves[1], x.weapons[0].hit, x.points], [[10, 17, 13, 10, 10, 15], 17, 14, 7, 3, 6, 6, 7, 0, 5, 5, 0]);
   assert.deepEqual(x.problems, []);
 });
 test('level table', () => { const at = cl => mk({ skillset: 'Bruiser', cl })[1]; assert.deepEqual([1, 4, 7, 10].map(l => [at(l).max, at(l).pb, at(l).sp, at(l).budget]), [[25, 2, 2, 4], [29, 3, 3, 6], [33, 4, 5, 10], [37, 5, 6, 12]]); });
-test('heavy armor, shield and speed', () => { const [, x] = mk({ skillset: 'Bruiser', variant: 'Assault', armor: 'Assault armor', shield: true, st: [8, 14, 8, 8, 8, 8] }); assert.equal(x.ac, 19); assert.equal(x.speed, 10); });
+test('heavy armor, shield and speed', () => { const [, x] = mk({ skillset: 'Bruiser', variant: 'Assault', armor: 'Assault armor', shield: true, st: [8, 14, 8, 8, 8, 8] }); assert.equal(x.ac, 19); assert.equal(x.speed, 5); assert.deepEqual(x.speeds, { crawl: 2, crouch: 3, walk: 5, run: 11 }); });
+test('four speeds from DEX', () => { const at = dex => speeds(dex); assert.deepEqual([8, 10, 11, 14, 18].map(at), [{ crawl: 2, crouch: 2, walk: 4, run: 8 }, { crawl: 2, crouch: 2, walk: 4, run: 8 }, { crawl: 2, crouch: 2, walk: 4, run: 8 }, { crawl: 3, crouch: 4, walk: 6, run: 12 }, { crawl: 4, crouch: 6, walk: 8, run: 16 }]); assert.deepEqual(speeds(10, true), { crawl: 1, crouch: 1, walk: 3, run: 7 }); assert.deepEqual(mk({ skillset: 'Faceman', st: [8, 14, 8, 8, 8, 8] })[1].speeds, speeds(14)); });
+test('Close Shave arrives at CL5 for every skillset, as a reaction', () => { for (const s of SKILLSETS) { assert.ok(!mk({ skillset: s, cl: 4 })[1].features.some(f => f.n === SHAVE), s); const x = mk({ skillset: s, cl: 5 })[1], f = x.features.find(f => f.n === SHAVE); assert.ok(x.shave && f && /\ba reaction\b/.test(f.text), s); }
+  const atk = { total: 15 }; assert.ok(shaved({ total: 15, dice: { sum: 9 } }, atk)); assert.ok(!shaved({ total: 14, dice: { sum: 9 } }, atk)); assert.ok(shaved({ total: 5, dice: { sum: 20 } }, atk)); assert.ok(!shaved({ total: 30, dice: { sum: 1 } }, atk)); assert.deepEqual([halved(17), halved(1)], [8, 1]); });
 test('no armor bonus without proficiency', () => { const [, x] = mk({ skillset: 'Faceman', armor: 'Assault armor', st: [8, 14, 8, 8, 8, 8] }); assert.equal(x.ac, 12); assert.ok(x.problems.some(p => /Not proficient with the Assault/.test(p))); });
 test('medium armor caps DEX', () => assert.equal(mk({ skillset: 'Sharpshooter', variant: 'Tactical', armor: 'Plate carrier', st: [8, 15, 8, 8, 8, 8] })[1].ac, 16));
 test('per-mission uses grow at CL5 and CL9', () => { const u = cl => mk({ skillset: 'Handler', cl })[1].features.find(f => f.n === 'Command Presence').uses[0].max; assert.deepEqual([4, 5, 9].map(u), [3, 4, 5]); });
@@ -52,6 +55,11 @@ test('impact, vests and Mooks', () => {
   const i = (hit, o = {}, t) => { const q = impact({ hit, sum: 5, gun: true, ...o }, 2, t); return [q.dmg, q.bleed, q.kill]; };
   assert.deepEqual([i(3), i(4), i(6)], [[7, 4, false], [12, 6, false], [17, 6, false]]); assert.deepEqual(i(5, {}, { vest: true }), [7, 0, false]); assert.deepEqual(i(3, {}, { vest: true }), [7, 4, false]); assert.deepEqual(i(6, {}, { vest: true, mook: true }), [17, 6, true]);
   assert.deepEqual(i(5, { gun: false, cuts: true }, { vest: true }), [12, 6, false]); assert.deepEqual(i(6, { gun: false, cuts: true }, { mook: true }), [7, 6, false]); assert.deepEqual(i(5, { gun: false }), [12, 0, false]); assert.equal(impact({ hit: 1, sum: 1 }, -5).dmg, 1); assert.ok(hasVest({ armor: 'Kevlar vest' }) && !hasVest({ armor: 'Tactical vest' }));
+});
+test('only Marksman enemies land headshots', () => {
+  const i = (hit, o = {}, t) => { const q = impact({ hit, sum: 5, gun: true, nohead: true, ...o }, 2, t); return [q.dmg, q.bleed, q.kill, q.name]; };
+  assert.deepEqual(i(6), [12, 6, false, 'vital']); assert.deepEqual(i(6, {}, { vest: true }), [12, 6, false, 'vital']); assert.deepEqual(i(5), [12, 6, false, 'vital']); assert.deepEqual(i(6, { gun: false, cuts: true }), [7, 6, false, 'decisive blow']);
+  assert.deepEqual(Object.entries(R.foe).filter(([, f]) => f.marksman).map(([k]) => k), ['Sniper', 'Special Operator', 'Rogue Agent']); assert.ok(marksman(R, { block: 'Sniper' }) && !marksman(R, { block: 'Thug' }) && !marksman(R, {}));
 });
 test('bleeding is paid once per round, from the round after the hit', () => {
   const d = clean({ skillset: 'Bruiser' }, R), f = r => ({ id: 'fight-1', round: r }), s = d.state, go = (r, from) => endRounds(d, f(r), from, R), w = (b, r) => s.wounds.push({ l: '', v: false, b, r });

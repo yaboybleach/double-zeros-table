@@ -59,6 +59,7 @@ ch=tabs(rd('Rules/Chases.md')); mn=lambda v:int(v.replace('−','-').replace('+'
 I['vehicle']={re.sub(r' \(.*\)','',r['Vehicle']):{'speed':mn(r['Speed']),'handling':mn(r['Handling']),'mass':r['Mass'],'dur':int(r['Durability']),'ac':int(r['AC']),'armor':int(r['Armor']),'seats':r['Seats'],'profile':r['Profile'],'cost':r['Cost']} for t in ch for r in t if 'Vehicle' in r}
 I['comp']={k:[r[c] for t in ch for r in t if 'On foot' in r] for k,c in (('foot','On foot'),('wheels','In a vehicle'))}
 # Enemies. A block is a stats table, weapons written as 'Name (dice, range, ammo)' or listed in a table, and bulleted abilities under Traits, Actions and Reactions.
+MARKS={'Sniper','Special Operator','Rogue Agent'} # the Marksman tag: only these land true headshots with a firearm
 ARMS=I['weapon']; TIER={'Thug':'Mook','Security Guard':'Mook','Bodyguard':'Professional','CounterSpy':'Professional','Mercenary':'Professional','Special Operator':'Elite','Rogue Agent':'Named'}; FOE={}
 AMMO=r'(\d+) (attacks per (?:mag|belt)|rounds|rockets)'
 def ability(n,t):  # what an ability lets the Spy Master press, read from its own words
@@ -96,7 +97,7 @@ for f,tier in TIER.items():
             W.append([a[0].upper()+a[1:],d,kind]+([{**({'r':rng} if rng else {}),**({'m':int(am[1]),'u':am[2].replace('attacks per ','')} if am else {}),**({'k':key} if key else {})}] if rng or am or key else []))
         sec={h:[ability(*q) for q in re.findall(r'(?m)^- \*\*(.+?)\.?\*\* (.*)$',x)] for h,x in re.findall(r'(?ms)^\*\*(Traits|Actions|Reactions)\*\*\n(.*?)(?=^\*\*|^## |\Z)',b)}
         after=b[b.rfind('\n- '):].strip().split('\n\n')[1:] if '\n- ' in b else []; note=' '.join(md(x) for x in after if not x.startswith('**'))
-        FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),'w':W,
+        FOE[re.sub(r' \(.*\)','',name)]={'tier':tier,'marksman':re.sub(r' \(.*\)','',name) in MARKS or bool(re.search(r'(?im)^\*\*Tags?:\*\*.*\bMarksman\b',b)),'hp':n(t['HP']),'ac':n(t['AC']),'atk':n(t['Attack']),'per':t['Perception'],'saves':t['Saves'],'dex':n((re.search(r'DEX (\S+)',t['Saves']) or [0,'0'])[1]),'vest':bool(re.search(r'Kevlar vest|Plate carrier',b)),'w':W,
             'about':intro(b) or intro(top),'gear':md(line),'traits':sec.get('Traits',[]),'acts':sec.get('Actions',[]),'reacts':sec.get('Reactions',[]),'alert':alert(b) or alert(top),**({'note':note} if note else {})}
 rub=tabs(rd('NPC Stat Blocks/Enemy Rubric.md')); I['fvar']={r['Variant']:{'t':r['Changes'],'use':r['Use for']} for t in rub for r in t if 'Variant' in r and 'Changes' in r}
 I['ftier']={r['Tier']:{'breaks':r['Breaks when'],'down':r['Silent Takedown']} for t in rub for r in t if 'Breaks when' in r}

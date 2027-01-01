@@ -3,7 +3,9 @@
 import { sideOpen, $, esc, b, opts, ask, db, toast, go, S, R, me, confirmBox, show, top } from './app.js';
 import { prep, view, light, clear, step, route, LIGHTS, outer, height, under, tall, COVER, coverOf } from './vision.js';
 import { findGrid } from './grid.js';
-import { clean, derive, PACES, PACE } from './rules.js';
+import { clean, derive, PACES, PACE, buildFoe } from './rules.js';
+import { makeBuilding, encounterFor, TYPES, READY, SIZES, TAGS, GOALS, newSeed } from './gen.js';
+import { THREATS } from './alarm.js';
 import { table, poke, act, actions as LIVE } from './live.js';
 import { waiting } from './plans.js';
 import { paintFoe, shown, blockButton, doneplacing, closeList } from './foes.js';
@@ -290,9 +292,9 @@ const fill = (e, h) => { if (!e || e.was === h) return; e.was = h; const a = doc
 const n_ = (k, v, label, x = '') => `<label class="mf"><span>${label}</span><input id="m-${k}" data-m="${k}" type="number" inputmode="decimal" value="${v}" ${x}></label>`, s_ = (k, l, v, label) => `<label class="mf"><span>${label}</span><select id="m-${k}" data-m="${k}">${opts(l, v)}</select></label>`, c_ = (k, v, label) => `<label class="mf ck"><input type="checkbox" id="m-${k}" data-m="${k}" ${v ? 'checked' : ''}><span>${label}</span></label>`, chips = (a, l, v) => `<div class="chips">${l.map(([k, t]) => b(a, k, t, String(v) === k ? 'on' : '', `aria-pressed="${String(v) === k}"`)).join('')}</div>`;
 let shut = false; // the tools beside the map, put away
 export function bars() {
-  if (held) { late = true; return; } const m = M.map, none = $('#mnone'); if (!none) return; const X = document.querySelector('.mapx').classList; X.toggle('busy', !!M.wiz); X.toggle('side', !!M.wiz || (plain() && !!m && !shut)); X.toggle('shut', plain() && shut && !M.wiz); X.toggle('foe', paintFoe(plain() && !!m && !M.wiz));
-  fill(none, m || M.wiz ? '' : M.boss ? `<div class="paper"><h2>Make your first map</h2><p>Start with an empty floor you can draw on. You can put a picture under it afterwards.</p>${b('mNew', 1, 'New map', 'go')}</div>` : '<div class="paper"><h2>No map on the table</h2><p>It appears here when your Spy Master puts one out.</p></div>');
-  fill($('#mtop'), M.wiz ? '' : !m ? (mySheet() ? `<div class="row">${mySheet()}</div>` : '') : plain() ? deskTop() : playerTop()); fill($('#mbar'), M.wiz ? wizBar() : plain() ? deskBar() : playerBar()); fill($('#msel'), !m || M.wiz ? '' : selBar());
+  if (held) { late = true; return; } const m = M.map, none = $('#mnone'); if (!none) return; const X = document.querySelector('.mapx').classList; X.toggle('busy', !!M.wiz); X.toggle('side', !!M.wiz || !!M.genOpen || (plain() && !!m && !shut)); X.toggle('shut', plain() && shut && !M.wiz); X.toggle('foe', paintFoe(plain() && !!m && !M.wiz));
+  fill(none, m || M.wiz || M.genOpen ? '' : M.boss ? `<div class="paper"><h2>Make your first map</h2><p>Start with an empty floor you can draw on. You can put a picture under it afterwards, or let the generator lay out a whole building.</p><div class="row">${b('mNew', 1, 'New map', 'go')}${b('mGen', 1, 'Generate a building')}</div></div>` : '<div class="paper"><h2>No map on the table</h2><p>It appears here when your Spy Master puts one out.</p></div>');
+  fill($('#mtop'), M.wiz ? '' : !m ? (mySheet() ? `<div class="row">${mySheet()}</div>` : '') : plain() ? deskTop() : playerTop()); fill($('#mbar'), M.wiz ? wizBar() : M.genOpen ? genBar() : plain() ? deskBar() : playerBar()); fill($('#msel'), !m || M.wiz ? '' : selBar());
 }
 const floorPick = () => (M.map?.floors.length > 1 ? s_('f', M.map.floors.map((f, i) => [i, f.name || (i ? `Floor ${i + 1}` : 'Ground floor')]), M.f, 'Floor') : '');
 function playerBar() {
@@ -303,7 +305,7 @@ const mySheet = () => (S.d && !M.as ? b('side', 1, 'My sheet', '', `aria-expande
 function playerTop() {
   if (M.as) return `<div class="row"><b>${esc(M.map.name)}</b>${floorPick()}${coverKey()}</div>`; return `<div class="row">${mySheet()}<b>${esc(M.map.name)}</b>${floorPick()}${M.map.locked ? '<small>Movement is locked</small>' : ''}${M.map.share ? '<small>The team shares what it sees</small>' : ''}${M.tokens.some(own) ? b('mFind', 1, 'Find me') : '<small>Your agent isn\'t on this map yet</small>'}${blastPick()}${coverKey()}</div>`;
 }
-const deskTop = () => { const m = M.map; return `<div class="row">${s_('map', [...M.list.map(q => [q.id, ((q.id === m.id ? m.live : q.live) ? '● ' : '') + q.name]), ['new', 'New map…']], m.id, 'Map')}${floorPick()}${m.live ? b('mLive', '', 'Take off the table') : b('mLive', m.id, 'Put on the table', 'go')}<button type="button" id="b-mTools" class="wideonly" data-a="mTools" aria-expanded="${!shut}">${shut ? 'Show tools' : 'Hide tools'}</button><span class="sp row">${M.undo.length ? b('mUndo', 1, 'Undo') : ''}<small id="msave">${M.dirty || M.saving ? 'Saving…' : 'Saved'}</small></span></div>`; };
+const deskTop = () => { const m = M.map; return `<div class="row">${s_('map', [...M.list.map(q => [q.id, ((q.id === m.id ? m.live : q.live) ? '● ' : '') + q.name]), ['new', 'New map…'], ['gen', 'Generate a building…']], m.id, 'Map')}${floorPick()}${m.live ? b('mLive', '', 'Take off the table') : b('mLive', m.id, 'Put on the table', 'go')}<button type="button" id="b-mTools" class="wideonly" data-a="mTools" aria-expanded="${!shut}">${shut ? 'Show tools' : 'Hide tools'}</button><span class="sp row">${M.undo.length ? b('mUndo', 1, 'Undo') : ''}<small id="msave">${M.dirty || M.saving ? 'Saving…' : 'Saved'}</small></span></div>`; };
 function deskBar() {
   const m = M.map; if (!m) return ''; const k = M.kind[M.tool], K = KINDS[M.tool], f = fl(); let h = '';
   if (M.tool === 'play') { const t = table(), on = new Set(M.tokens.flatMap(t => [t.character_id, t.combatant_id])), ag = (t?.party || []).filter(p => !on.has(p.id)), foe = (t?.order || []).filter(c => c.foe && !on.has(c.id)); h = M.place ? `<b>Tap where ${esc(M.place.block ? nextName(M.place.block) : M.place.name)} goes</b>${M.place.rest ? `<small>${M.place.all - M.place.rest.length} of ${M.place.all}</small>${b('mSkip', 1, 'Skip')}` : ''}${M.place.used?.size ? b('mNo', 1, 'Done', 'go') : b('mNo', 1, 'Cancel', 'txt')}` : `${b('fbList', 1, 'Add an enemy', 'go')}${whoPick(ag, foe)}${ag.length > 1 ? b('mAll', 1, 'Add all agents') : ''}${M.tokens.length ? b('mSee', 1, 'View as player') : ''}${blastPick()}`; }
@@ -315,6 +317,27 @@ function deskBar() {
     if (M.tool === 'floors') h += (k === 'stairs' ? '' : s_('size', [[1, '1 square'], [3, '3 wide'], [5, '5 wide'], ['box', 'Drag a box']], M.size === 9 ? 5 : M.size, 'Brush')) + b('mUp', 1, 'Add a floor') + b('mFName', 1, 'Rename floor', 'txt') + (m.floors.length > 1 && M.f === m.floors.length - 1 ? b('mDown', 1, 'Remove this floor', 'txt') : '');
     h += `<small class="hlp">${M.tool === 'fog' ? FOGH[k] : M.tool === 'floors' ? FLH[k] : HELP[k] || ''}${M.tool === 'light' ? (k === 'erase' ? '' : ' Drag a light to move it.') + ((f.amb ?? 2) > 1 ? ' This floor is fully lit, so lights change nothing until you make it dim or dark.' : '') : ''}${/draw|walls|fog|floors/.test(M.tool) && k !== 'pick' ? ' Two fingers move the map.' : ''}</small>`; }
   return `<div class="tls" role="tablist" aria-label="Map tools">${Object.entries(TOOLS).map(([q, t]) => `<button type="button" role="tab" id="b-mTool-${q}" data-a="mTool" data-x="${q}" aria-selected="${q === M.tool}">${t}</button>`).join('')}</div><div class="row opt">${h}</div>`;
+}
+// The building generator's settings, and what it made
+function genBar() {
+  const g = M.gen, made = g.made && g.made.mid === M.map?.id ? g.made : null, sel = (k, l, v, label, off = []) => `<label class="mf"><span>${label}</span><select id="m-${k}" data-m="${k}">${l.map(([q, t]) => `<option value="${q}"${String(q) === String(v) ? ' selected' : ''}${off.includes(q) ? ' disabled' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  return `<div class="row"><b>Generate a building</b>${b('mGenX', 1, 'Close', 'txt sp')}</div><div class="row opt">${sel('gtype', Object.entries(TYPES).map(([k, t]) => [k, READY.includes(k) ? t : `${t} (coming)`]), g.type, 'Type', Object.keys(TYPES).filter(k => !READY.includes(k)))}${sel('gsize', Object.entries(SIZES), g.size, 'Size')}${sel('gsec', THREATS.map((t, i) => [i, t]), g.security, 'Security')}${sel('ggoal', Object.entries(GOALS), g.goal, 'Objective')}
+  ${Object.entries(TAGS).map(([k, t]) => `<label class="mf ck"><input type="checkbox" id="m-gtag-${k}" data-m="gtag" value="${k}" ${g.tags.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+  <label class="mf"><span>Seed</span><input id="m-gseed" data-m="gseed" value="${esc(g.seed)}" maxlength="40" autocomplete="off"></label>${b('mGenSeed', 1, 'New seed', 'txt')}
+  ${b('mGenGo', 1, made ? 'Make another map' : 'Make the map', 'go')}${made ? b('mGenRe', 'rooms', 'Reroll the building') + b('mGenRe', 'guards', 'Reroll the guards') : ''}
+  <small class="hlp">${made ? 'Rerolling replaces this map and its guards, and updates the encounter.' : 'You get walls, doors, cover and lights, labels only you can see, the guards as tokens, and an encounter with a room key and checkpoints. The same seed and settings always give the same building.'}</small></div>
+  ${made ? `<details class="gkey" open><summary>Room key</summary><ol>${made.b.roomKey.map(t => `<li>${esc(t.replace(/^\d+\. /, ''))}</li>`).join('')}</ol></details><details class="gkey"><summary>Checkpoints</summary><ol>${made.b.checkpoints.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details><div class="row">${b('plans', M.cid, 'Open the encounter')}</div>` : ''}`;
+}
+// Makes the map, its guards and their encounter. Rerolling replaces the map it made last and its tokens, and rewrites the encounter.
+async function makeIt(over) {
+  const g = M.gen, b2 = makeBuilding(g), made = over && g.made?.mid === M.map?.id ? g.made : null, threat = g.security;
+  if (M.dirty) await save(); toast(over ? 'Rerolling…' : 'Laying it out…'); let mid;
+  if (made) { mid = made.mid; await ask(db.from('maps').update({ name: b2.name, w: b2.w, h: b2.h, floors: [b2.floor] }).eq('id', mid)); if (made.tokens.length) await ask(db.from('tokens').delete().in('id', made.tokens)); }
+  else mid = (await ask(db.from('maps').insert({ campaign_id: M.cid, name: b2.name, w: b2.w, h: b2.h, floors: [b2.floor] }).select('id').single())).id;
+  const n = {}, rows = b2.foes.map(f => { n[f.block] = (n[f.block] || 0) + 1; return { map_id: mid, campaign_id: M.cid, color: '#a8261f', name: n[f.block] > 1 ? `${f.block} ${n[f.block]}` : f.block, foe: buildFoe(R, f.block, { v: f.v, armor: 'Kevlar vest' }), hidden: false, x: f.x, y: f.y, f: 0 }; });
+  const toks = rows.length ? await ask(db.from('tokens').insert(rows).select('id')) : [], enc = encounterFor(b2, threat);
+  let plan = made?.plan; if (plan) await ask(db.from('setups').update({ name: enc.name, threat, data: enc.data }).eq('id', plan)); else plan = (await ask(db.from('setups').insert({ campaign_id: M.cid, name: enc.name, threat, agents: Math.min(12, table()?.party?.length || 4), data: enc.data }).select('id').single())).id;
+  g.made = { mid, tokens: toks.map(t => t.id), plan, b: b2 }; await openMap(mid); M.genOpen = true; bars(); toast(`${b2.name} is ready. Only you can see it until you put it on the table`);
 }
 function wizBar() {
   const w = M.wiz, W = Math.floor((w.bmp.width - w.ox) / (w.cw / w.per) + 0.1), H = Math.floor((w.bmp.height - w.oy) / (w.ch / w.per) + 0.1), nd = (k, v, t) => `<label class="mf"><span>${t}</span><span class="nud">${b('mNudge', k + '|-1', '−', '', `aria-label="${t}, less"`)}<input id="m-z${k}" data-m="z${k}" type="number" step="0.1" value="${+v.toFixed(2)}" aria-label="${t}">${b('mNudge', k + '|1', '+', '', `aria-label="${t}, more"`)}</span></label>`;
@@ -338,6 +361,8 @@ const tok = async v => { await ask(db.from('tokens').update(v).eq('id', M.sel));
 const openMap = async x => { if (M.dirty) await save(); M.mid = x; M.key = null; M.map = null; M.sel = M.pick = M.plan = M.place = M.as = null; M.z = 0; try { sessionStorage.setItem('dz-map', x); } catch { /* storage is blocked */ } await list(); await sync(); };
 const half = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((+v || 0) * 2) / 2));
 export const mapActions = {
+  mGen: () => { M.gen ||= { type: 'warehouse', size: 'm', security: table()?.mission?.threat ?? 1, tags: ['night'], goal: 'docs', seed: newSeed(), gs: 0 }; M.genOpen = true; M.tool = 'play'; M.pick = M.plan = M.place = null; bars(); redraw(); },
+  mGenX: () => { M.genOpen = false; bars(); }, mGenSeed: () => { M.gen.seed = newSeed(); bars(); }, mGenGo: () => makeIt(false), mGenRe: x => { if (x === 'rooms') M.gen.seed = newSeed(); else M.gen.gs = (M.gen.gs || 0) + 1; return makeIt(true); },
   mTurn: x => edit(() => { const q = picked(); q.a = ((q.a || 0) + +x + 360) % (q.k === 'ceiling' ? 180 : 360); if (q.k === 'ceiling') M.turn = q.a; }),
   mTools: () => { shut = !shut; bars(); }, mZoom: x => zoom(+x), mFit: () => { fit(); redraw(); }, mFind: () => { const t = M.tokens.find(own); M.sel = t.id; M.f = t.f; stale(); center(t); bars(); redraw(); },
   mTool: x => { M.tool = x; M.pick = M.plan = M.place = M.blast = null; stale(); bars(); redraw(); }, mKind: x => { M.kind[M.tool] = x; M.pick = null; bars(); redraw(); }, mUndo: () => { if (!M.undo.length) return; Object.assign(M.map, JSON.parse(M.undo.pop())); M.f = Math.min(M.f, M.map.floors.length - 1); M.pick = null; changed(); },
@@ -360,9 +385,11 @@ export const mapActions = {
 // How far an agent can move this round at the speed their player picked. Walk unless they choose another.
 const paceOf = t => M.pace?.[t.character_id] || 'walk', reach = t => M.stats[t.character_id]?.speeds?.[paceOf(t)] ?? M.stats[t.character_id]?.speed;
 const IN = {
+  gtype: x => { if (READY.includes(x)) M.gen.type = x; }, gsize: x => { if (SIZES[x]) M.gen.size = x; }, gsec: x => { M.gen.security = num(x, 0, 3); }, ggoal: x => { if (GOALS[x]) M.gen.goal = x; },
+  gseed: x => { M.gen.seed = x.trim().slice(0, 40) || newSeed(); }, gtag: (x, on) => { const t = new Set(M.gen.tags); on ? t.add(x) : t.delete(x); M.gen.tags = [...t].filter(k => TAGS[k]); },
   pace: x => { const t = sel(); if (t?.character_id && PACES.includes(x)) M.pace = { ...M.pace, [t.character_id]: x }; bars(); redraw(); },
   blast: x => { M.blast = x ? { r: +x } : null; M.plan = null; bars(); redraw(); },
-  map: x => (x === 'new' ? mapActions.mNew() : openMap(x)), f: x => { M.f = +x; M.pick = M.plan = null; stale(); bars(); redraw(); }, as: async x => { const t = M.tokens0.find(t => t.id === x); M.as = [x]; M.f = t.f; M.sel = x; M.key = null; M.seen = {}; S.as = x; S.who = table()?.party.find(p => p.id === t.character_id)?.owner_id || 'any'; await sync(); if (sel()) M.f = sel().f; center(); bars(); redraw(); },
+  map: x => (x === 'new' ? mapActions.mNew() : x === 'gen' ? mapActions.mGen() : openMap(x)), f: x => { M.f = +x; M.pick = M.plan = null; stale(); bars(); redraw(); }, as: async x => { const t = M.tokens0.find(t => t.id === x); M.as = [x]; M.f = t.f; M.sel = x; M.key = null; M.seen = {}; S.as = x; S.who = table()?.party.find(p => p.id === t.character_id)?.owner_id || 'any'; await sync(); if (sel()) M.f = sel().f; center(); bars(); redraw(); },
   who: async x => { if (!x) return; if (x === 'x') { const n = (await confirmBox('Who is it?', 'Next', 'Guard'))?.trim().slice(0, 60); if (n) M.place = { name: n }; } else { const i = x.slice(1), t = table(); if (x[0] === 'a') { const p = t.party.find(p => p.id === i); M.place = { name: p.codename, character_id: i, color: '#23457a', nv: !!M.stats[i]?.nv }; } else { const c = t.order.find(c => c.id === i); M.place = { name: c.name, combatant_id: i, hidden: c.hidden }; } } $('#mbar').was = ''; bars(); },
   w: x => { snap(); size2(num(x, 4, 150), M.map.h); changed(); fit(); }, h: x => { snap(); size2(M.map.w, num(x, 4, 150)); changed(); fit(); }, grid: (x, on) => edit(f => { f.nogrid = !on; }), ink: (x, on) => edit(f => { f.ink = on; }), share: (x, on) => setMap({ share: on }), locked: (x, on) => setMap({ locked: on }),
   snap: x => { M.snap = +x; }, color: x => { M.color = x; }, fill: (x, on) => { M.fill = on; }, note: (x, on) => { M.note = on; }, size: x => { M.size = x === 'box' ? x : +x; }, amb: x => edit(f => { f.amb = +x; }),

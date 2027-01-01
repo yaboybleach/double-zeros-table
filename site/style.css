@@ -212,3 +212,10 @@ table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font
 /* Notes with tables and lists inside a manual card (Interrogation) */
 .det .tw,#card .tw{overflow-x:auto;margin:8px 0}.det table,#card table{border-collapse:collapse;font-size:14px;width:100%}.det th,.det td,#card th,#card td{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 30%,transparent);padding:4px 7px;text-align:left;vertical-align:top}.det p,.det ul{margin:6px 0}
 .paces{display:block;margin:6px 0 0}
+
+/* The building generator's room key */
+.gkey{font-size:14px}.gkey summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.gkey ol{margin:4px 0 6px;padding-left:20px;display:grid;gap:5px;color:var(--dim)}
+/* On the map screen the enemy files tab sits at the edge of the map, not over the tools beside it */
+body:has(.mapx.side) #dossier .dtab{left:264px}
+@media(min-width:1000px) and (max-width:1699px){body:has(.mapx.side) #dossier .dtab{left:214px}}
+@media(max-width:999px){body:has(.mapx.side) #dossier .dtab{left:auto;right:0;transform:translateY(-50%);border-left:1px solid #9c8650;border-right:0;border-radius:6px 0 0 6px}}

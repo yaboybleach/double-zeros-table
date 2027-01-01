@@ -254,8 +254,8 @@ export const heads = g => g.foes.reduce((a, f) => a + f.q, 0);
    DR = the enemies' CF ÷ the team's average CF. Read it against the number of agents: a DR equal to the headcount is a Hard fight. */
 export const CF = {
   light: ['Faceman', 'Handler', 'Infiltrator', 'Tech Operative'],
-  agent: { light: [1.6, 1.6, 1.7, 1.9, 2.2, 2.2, 2.3, 2.6, 2.8, 3.0], Sharpshooter: [2.3, 2.3, 2.3, 2.5, 2.7, 2.9, 3.0, 3.2, 3.4, 3.7], Bruiser: [2.5, 2.7, 3.0, 3.3, 3.6, 3.9, 4.2, 4.4, 4.5, 4.7] },
-  foe: { Thug: 0.5, 'Bulky Thug': 0.75, 'Security Guard': 1, 'Counter-spy': 1.3, Grenadier: 1.5, Bodyguard: 2.3, Assaulter: 2.6, Sniper: 2.6, Breacher: 3, 'Machine Gunner': 3, 'Rocket Gunner': 3, 'Rogue Agent': 3.5, 'Special Operator': 3.9 },
+  agent: { light: [1.4, 1.4, 1.5, 1.7, 2.3, 2.3, 2.4, 2.8, 3.0, 3.2], Sharpshooter: [2.0, 2.0, 2.0, 2.2, 2.8, 3.1, 3.2, 3.5, 3.8, 4.1], Bruiser: [2.2, 2.4, 2.7, 2.9, 3.8, 4.1, 4.5, 4.8, 5.0, 5.3] },
+  foe: { Thug: 0.4, 'Bulky Thug': 0.7, 'Security Guard': 1, 'Counter-spy': 1.1, Grenadier: 1.5, Bodyguard: 2.3, Assaulter: 2.2, Sniper: 2.3, Breacher: 2.4, 'Machine Gunner': 2.4, 'Rocket Gunner': 2.9, 'Rogue Agent': 3.2, 'Special Operator': 3.4 },
   variant: { Bulky: 1.35, Veteran: 1.1, Lookout: 0.95, Armored: 1.2 },
   outnumbered: 1.3, // when there are more than twice as many enemies as agents
   bands: [[0.5, 'Easy', 'Agents rarely go down.'], [0.75, 'Medium', 'An agent may go down.'], [1.25, 'Hard', 'Expect about one agent in four to go down.'], [1.75, 'Deadly', 'Expect half the team to go down. The team can lose a straight fight.'], [Infinity, 'Suicidal', 'The team will most likely lose a straight fight.']],
